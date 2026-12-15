@@ -26,7 +26,7 @@ your money, and the food price index. The graphs are drawn in the GUI and also p
 
 # Random Events
 
-Every year something might happen. There are 70 events in `src/events.c` and some of them ask you to make a choice.
+Every year something might happen. There are 83 events in `src/events.c` and some of them ask you to make a choice.
 
 - Money: bandits, rich uncles, card games with strangers, snake oil salesmen, barn fires, bake sales
 - Weather: droughts, floods, hail, tornados, locusts, early frost. A drought or blight on a farm makes its harvest worth $0
@@ -36,7 +36,23 @@ Every year something might happen. There are 70 events in `src/events.c` and som
 - History: some things happen on their real year, like the Year Without Summer (1816), the Erie Canal (1825),
 the Gold Rush (1849), the Civil War (1861), the Homestead Act (1862) and the bank panics
 
-Events that last more than a year show up as "Ongoing:" in the Market Report. To add a new one, add a row to the
+Events that last more than a year show up as "Ongoing:" in the Market Report.
+Some last until you do something about them. If Boll Weevils move in nobody can plant that crop until Pesticide shows up,
+and a farm with a Dry Creek won't grow anything until you buy it an Aqueduct.
+
+# The General Store
+
+Pick 4-General Store on the buy/sell farms menu. There are 28 things in `src/items.c`, and every game is different.
+Each thing only has a chance of showing up, it shows up in a random year after it was invented, and prices change a little.
+
+- Tools and Machines: Seed Drill, Mule, Steel Plow, Mechanical Reaper, Steam Tractor, Telegraph. They make every harvest bigger
+- Soil and Bugs: Nitrogen Fertilizer and Potash keep minerals up, a Compost Heap fixes your lowest mineral, Pesticide lets you
+plant through bugs, and the Farmers Almanac tells you next year's weather
+- Farm Buildings: Aqueducts stop droughts, Windmills, Greenhouses, Silos, and Oil Derricks for farms that struck oil
+- Mills and Kitchens: a Grist Mill, Cotton Gin, Canning Jars and more make one crop sell for more. They only show up once that crop is around
+- Odds and Ends: a Guard Dog, Barbed Wire, a Lightning Rod and a Scarecrow each stop some bad events
+
+Traveling salesmen sometimes come by with a deal on something the store doesn't have. To add a new one, add a row to the
 `events` table in `src/events.c` with a name, an icon letter, a color, how likely it is, the years it can happen in, and a function
 that makes it happen.
 

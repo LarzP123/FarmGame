@@ -15,6 +15,8 @@ const unsigned int mineral_colors[MINERALCOUNT]={ RED,GREEN,BLUE,MAGENTA,YELLOW 
 struct farm {
     int minerals[MINERALCOUNT];
     int current_crop;
+    int upgrades; /* things from the General Store built on this farm. Bit n is item n */
+    int has_oil;
     char name;
     struct farm* next_farm;
 };
@@ -44,17 +46,43 @@ struct crop {
     struct crop* next_crop;
 };
 
+#define MAXFARMS 26 /* one for every letter */
+
+int count_farms(struct farm* farms) {
+    int count=0;
+    while (farms!=NULL) { count++;farms=farms->next_farm; }
+    return count;
+}
+
+int farm_name_used(struct farm* farms,char name) {
+    for (;farms!=NULL;farms=farms->next_farm) {
+        if (farms->name==name) { return 1; }
+    }
+    return 0;
+}
+
 struct farm* add_farm(struct farm* farms) {
     int i;
+    char name='A';
+    struct farm *new_farm;
 
-    struct farm *new_farm=(struct farm*)mem_alloc(sizeof(struct farm));
+    /* new farms get the first letter nobody is using */
+    while (name<='Z'&&farm_name_used(farms,name)) { name++; }
+    if (name>'Z') {
+        print_text("You can't run more than 26 farms. There aren't any letters left.\n");
+        return farms;
+    }
+
+    new_farm=(struct farm*)mem_alloc(sizeof(struct farm));
     if (new_farm==NULL) {
         print_text("Memory allocation failed\n");
         return farms;
     }
 
     new_farm->current_crop=0;
-    new_farm->name=(farms==NULL)?'A':farms->name+1;
+    new_farm->upgrades=0;
+    new_farm->has_oil=0;
+    new_farm->name=name;
 
     for (i=0;i<MINERALCOUNT;i++) {
         new_farm->minerals[i]=2;

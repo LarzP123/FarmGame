@@ -377,6 +377,7 @@ void gui_purchase_items_setup(int farm_price) {
     add_button(50,50,200,40,"Do Nothing",1,0,0);
     add_button(50,100,200,40,buy_text,2,0,0);
     add_button(50,150,200,40,sell_text,3,0,0);
+    add_button(50,200,200,40,"General Store",4,0,0);
 }
 
 #endif
