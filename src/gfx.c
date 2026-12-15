@@ -36,7 +36,7 @@ void gfx_hline(int x_0,int x_1,int y,unsigned int color) {
 void gfx_vline(int x,int y_0,int y_1,unsigned int color) {
     unsigned int *pixel;
     int pixel_iter;
-    if ((unsigned int)x >= SCREENW) { return; }
+    if ((unsigned int)x>=SCREENW) { return; }
     if (y_0<0) { y_0=0; }
     if (y_1>=SCREENH) { y_1=SCREENH-1; }
     pixel=frame_buffer+y_0*SCREENW+x;
@@ -62,7 +62,7 @@ void gfx_rect_hatch(int left_x,int top_y,int width,int height,unsigned int color
     int x_iter,y_iter;
     for (y_iter=0;y_iter<height;y_iter++) {
         for (x_iter=0;x_iter<width;x_iter++) {
-            if (((x_iter+y_iter)%spacing) == 0) {
+            if (((x_iter+y_iter)%spacing)==0) {
                 gfx_put_pixel(left_x+x_iter,top_y+y_iter,color);
             }
         }
@@ -111,7 +111,7 @@ static int button_detect(int* ans) {
             click_x=click_y=0;
         }
         but_iter=but_iter->next_button;
-    } while (but_iter!=NULL && but_iter!=but_head);
+    } while (but_iter!=NULL&&but_iter!=but_head);
 }
 
 void add_button(int set_left_x,int set_top_y,int set_width,int set_height,char* set_text,int set_user_input,int is_char,int selected) {
@@ -153,7 +153,7 @@ void free_buttons() {
         next=but_iter->next_button;
         mem_free(but_iter);
         but_iter=next;
-    } while (but_iter!=NULL && but_iter!=but_head);
+    } while (but_iter!=NULL&&but_iter!=but_head);
     but_iter=NULL;
 }
 
@@ -191,7 +191,7 @@ void gui_farm_minerals(struct farm* farm_iter,struct crop* crop_iter,char farm_s
     /* border around farm view window and buttons on top */
     gfx_rect(button_x,70,700,500,WHITE);
     while (farm_iter!=NULL) {
-        if (farm_iter->name == farm_view) {
+        if (farm_iter->name==farm_view) {
             /* bars showing minerals on farm */
             for (n=0;n<MINERALCOUNT;n++) {
                 bar_height=15*(farm_iter->minerals[n]);

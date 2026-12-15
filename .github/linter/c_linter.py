@@ -4,8 +4,9 @@ C Linter for FarmGame
 =====================
 Rules enforced for all .c files:
 
-  1.  NO_SPACE_IN_EXPR      - No spaces inside expressions (around = += -= *= /=
-                               ++ --, and no space between a name and its '(').
+  1.  NO_SPACE_IN_EXPR      - No spaces inside expressions (around = + - % / += -= *= /= %=
+                               ++ -- == != < > <= >= && || ? << >> | -> ;, and no space
+                               between a name and its '(').
   2.  SNAKE_CASE_VAR        - Variable declarations must be snake_case.
   3.  BRACE_OPEN_SPACE      - '{' must be preceded by a space or '=' and be followed by either a new line or a space
   4.  BRACE_CLOSE_NEWLINE   - '}' must be followed by a newline, ';', ',', or ' '
@@ -15,6 +16,9 @@ Rules enforced for all .c files:
   8.  SNAKE_CASE_FUNC       - Function definitions must have snake_case names.
   9.  NO_HEADER_FILES       - .h files are not allowed
  10. NO_COMMA_SPACING       - Commas must never have spaces before or after them.
+
+Rules 1, 3, 4 and 10 all come from one table (SPACING_RULES) that says what
+is allowed before and after each character.
 
 Exit code: 0 = clean, 1 = violations found.
 """
@@ -115,65 +119,149 @@ _C_TYPE_KEYWORDS = {
     'short', 'unsigned', 'signed', 'struct', 'enum', 'union',
 }
 
-_SPACE_IN_EXPR_PATTERNS = [
-    (r'(?<![=!<>])(\s)(=)(?!=)', "Space before '=' assignment operator"),
-    (r'(?<![=!<>])(=)(?!=)(\s)', "Space after '=' assignment operator"),
-    (r'(?<![+!<>])(\s)(\+)(?!\+)', "Space before '+' assignment operator"),
-    (r'(?<![+!<>])(\+)(?!\+)(\s)', "Space after '+' assignment operator"),
-    (r'(\s)(\+=|-=|\*=|/=|%=)', "Space before compound assignment operator"),
-    (r'(\+=|-=|\*=|/=|%=)(\s)', "Space after compound assignment operator"),
-    (r'(\+\+|--)(\s+)(?=[a-zA-Z_])', "Space between '++'/'--' and its operand"),
-    (r'(?<=[a-zA-Z_0-9])(\s+)(\+\+|--)', "Space between operand and '++'/'--'"),
-    (r'(?<=[a-zA-Z_0-9])( +)(\()', "Space between function/macro name and '('"),
+# ─────────────────────────────────────────────────────────────────────────────
+# Token spacing
+#
+# Every character (or group of characters) that cares about the spaces around
+# it is one row in SPACING_RULES. To make the linter stricter, add a row.
+#
+#   before / after say what is allowed right next to the token:
+#     NO_SPACE      - the neighbor can't be a space
+#     SPACE_OR(...) - the neighbor has to be a space or one of these chars
+#     EOL           - (inside SPACE_OR / ONE_OF) the token can end the line
+#     ONE_OF(...)   - the neighbor has to be one of these chars
+#     None          - anything goes
+#   when_before / when_after only apply the check when the nearest non-space
+#   char on that side matches the regex (e.g. '++' only cares about spaces
+#   between it and a variable name, not spaces between it and a ';').
+#   override is a comment string that toggles the rule off/on in a file.
+# ─────────────────────────────────────────────────────────────────────────────
+
+EOL = '\n'
+
+def NO_SPACE(char: str) -> bool:
+    return char not in (' ', '\t')
+
+def ONE_OF(*chars: str):
+    return lambda char: char in chars
+
+def SPACE_OR(*chars: str):
+    return ONE_OF(' ', *chars)
+
+@dataclass
+class SpacingRule:
+    token: str
+    rule: str
+    before: object = None
+    after: object = None
+    when_before: str = None
+    when_after: str = None
+    override: str = None
+    skip_after_keyword: bool = False
+
+_NAME = r'[a-zA-Z_0-9\]\)]'
+
+SPACING_RULES = [
+    # assignment and math
+    SpacingRule('=',   'NO_SPACE_IN_EXPR', before=NO_SPACE, after=NO_SPACE),
+    SpacingRule('+',   'NO_SPACE_IN_EXPR', before=NO_SPACE, after=NO_SPACE),
+    SpacingRule('-',   'NO_SPACE_IN_EXPR', before=NO_SPACE, after=NO_SPACE, when_before=_NAME, skip_after_keyword=True),
+    SpacingRule('%',   'NO_SPACE_IN_EXPR', before=NO_SPACE, after=NO_SPACE),
+    SpacingRule('/',   'NO_SPACE_IN_EXPR', before=NO_SPACE, after=NO_SPACE),
+    SpacingRule('+=',  'NO_SPACE_IN_EXPR', before=NO_SPACE, after=NO_SPACE),
+    SpacingRule('-=',  'NO_SPACE_IN_EXPR', before=NO_SPACE, after=NO_SPACE),
+    SpacingRule('*=',  'NO_SPACE_IN_EXPR', before=NO_SPACE, after=NO_SPACE),
+    SpacingRule('/=',  'NO_SPACE_IN_EXPR', before=NO_SPACE, after=NO_SPACE),
+    SpacingRule('%=',  'NO_SPACE_IN_EXPR', before=NO_SPACE, after=NO_SPACE),
+    SpacingRule('++',  'NO_SPACE_IN_EXPR', before=NO_SPACE, after=NO_SPACE, when_before=r'[a-zA-Z_0-9]', when_after=r'[a-zA-Z_]'),
+    SpacingRule('--',  'NO_SPACE_IN_EXPR', before=NO_SPACE, after=NO_SPACE, when_before=r'[a-zA-Z_0-9]', when_after=r'[a-zA-Z_]'),
+    # comparisons and logic
+    SpacingRule('==',  'NO_SPACE_IN_EXPR', before=NO_SPACE, after=NO_SPACE),
+    SpacingRule('!=',  'NO_SPACE_IN_EXPR', before=NO_SPACE, after=NO_SPACE),
+    SpacingRule('<=',  'NO_SPACE_IN_EXPR', before=NO_SPACE, after=NO_SPACE),
+    SpacingRule('>=',  'NO_SPACE_IN_EXPR', before=NO_SPACE, after=NO_SPACE),
+    SpacingRule('<',   'NO_SPACE_IN_EXPR', before=NO_SPACE, after=NO_SPACE),
+    SpacingRule('>',   'NO_SPACE_IN_EXPR', before=NO_SPACE, after=NO_SPACE),
+    SpacingRule('&&',  'NO_SPACE_IN_EXPR', before=NO_SPACE, after=NO_SPACE),
+    SpacingRule('||',  'NO_SPACE_IN_EXPR', before=NO_SPACE, after=NO_SPACE),
+    SpacingRule('?',   'NO_SPACE_IN_EXPR', before=NO_SPACE, after=NO_SPACE),
+    # bits
+    SpacingRule('<<',  'NO_SPACE_IN_EXPR', before=NO_SPACE, after=NO_SPACE),
+    SpacingRule('>>',  'NO_SPACE_IN_EXPR', before=NO_SPACE, after=NO_SPACE),
+    SpacingRule('|',   'NO_SPACE_IN_EXPR', before=NO_SPACE, after=NO_SPACE),
+    # members and calls
+    SpacingRule('->',  'NO_SPACE_IN_EXPR', before=NO_SPACE, after=NO_SPACE),
+    SpacingRule('(',   'NO_SPACE_IN_EXPR', before=NO_SPACE, when_before=r'[a-zA-Z_0-9]', skip_after_keyword=True),
+    SpacingRule(';',   'NO_SPACE_IN_EXPR', before=NO_SPACE),
+    # punctuation
+    SpacingRule(',',   'NO_COMMA_SPACING', before=NO_SPACE, after=NO_SPACE, override='comma spacing override'),
+    SpacingRule('{',   'BRACE_OPEN_SPACE', before=SPACE_OR('='), after=SPACE_OR(EOL)),
+    SpacingRule('}',   'BRACE_CLOSE_NEWLINE', after=SPACE_OR(';', ',', EOL)),
 ]
 
-_COMPILED_EXPR = [(re.compile(p), m) for p, m in _SPACE_IN_EXPR_PATTERNS]
+# tokens that look like rule tokens but aren't, longest match wins
+_IGNORED_TOKENS = ['/*', '*/', '//', '<<=', '>>=', '&=', '|=', '^=']
 
-def check_spaces_in_expressions(filepath, lines, clean_lines):
+_TOKEN_RE = re.compile('|'.join(
+    re.escape(t) for t in sorted([r.token for r in SPACING_RULES] + _IGNORED_TOKENS, key=len, reverse=True)
+))
+
+_RULES_BY_TOKEN = {r.token: r for r in SPACING_RULES}
+
+def _describe(check) -> str:
+    if check is NO_SPACE:
+        return "no space"
+    return "a space or newline" if check(EOL) else "a space"
+
+def _nearest(text: str) -> str:
+    stripped = text.strip()
+    return stripped[-1:] if stripped else ''
+
+def check_token_spacing(filepath, lines, clean_lines):
     violations = []
+    overridden = set()
     for line_idx, (raw, clean) in enumerate(zip(lines, clean_lines)):
         line_no = line_idx + 1
+        for rule in SPACING_RULES:
+            if rule.override and rule.override in raw:
+                overridden ^= {rule.token}
         stripped = clean.lstrip()
         if stripped.startswith('#') or not stripped:
             continue
-        for pattern, msg in _COMPILED_EXPR:
-            for m in pattern.finditer(clean):
-                col = m.start() + 1
-                if msg.startswith("Space between function"):
-                    before = clean[:m.start()]
-                    word_m = re.search(r'\b([a-zA-Z_]\w*)$', before)
-                    if word_m and word_m.group(1) in _C_CONTROL_KEYWORDS:
-                        continue
+        indent = len(clean) - len(stripped)
+
+        for m in _TOKEN_RE.finditer(clean):
+            rule = _RULES_BY_TOKEN.get(m.group(0))
+            if rule is None or rule.token in overridden:
+                continue
+            before_text, after_text = clean[:m.start()], clean[m.end():]
+            if rule.skip_after_keyword:
+                word_m = re.search(r'\b([a-zA-Z_]\w*)\s*$', before_text)
+                if word_m and word_m.group(1) in _C_CONTROL_KEYWORDS:
+                    continue
+
+            checks = []
+            if rule.before and m.start() > indent:
+                if not rule.when_before or re.match(rule.when_before, _nearest(before_text)):
+                    checks.append(('before', before_text[-1], rule.before))
+            if rule.after:
+                if not rule.when_after or re.match(rule.when_after, after_text.strip()[:1]):
+                    checks.append(('after', after_text[:1] or EOL, rule.after))
+
+            for side, neighbor, allowed in checks:
+                if allowed(neighbor):
+                    continue
+                if allowed is NO_SPACE:
+                    msg = f"Space {side} '{rule.token}'"
+                else:
+                    msg = f"'{rule.token}' must have {_describe(allowed)} {side} it"
+                    extra = [c for c in "=;," if allowed(c)]
+                    if extra:
+                        msg += f" (or one of {' '.join(extra)})"
                 violations.append(Violation(
-                    filepath=filepath, line_no=line_no, col=col,
-                    rule="NO_SPACE_IN_EXPR", message=msg,
-                    source_line=raw.rstrip(),
+                    filepath=filepath, line_no=line_no, col=m.start() + 1,
+                    rule=rule.rule, message=msg, source_line=raw.rstrip(),
                 ))
-    return violations
-
-def check_comma_spacing(filepath, lines, clean_lines):
-    violations = []
-    has_override = False
-    for line_idx, (raw, clean) in enumerate(zip(lines, clean_lines)):
-        line_no = line_idx + 1
-        stripped = clean.lstrip()
-        if ("comma spacing override" in raw):
-            has_override = not has_override
-        if stripped.startswith('#') or not stripped:
-            continue
-        if has_override:
-            continue
-
-        for m in re.finditer(r' ,|, ', clean):
-            col = m.start() + 1
-            violations.append(Violation(
-                filepath=filepath,
-                line_no=line_no,
-                col=col,
-                rule="NO_COMMA_SPACING",
-                message="Commas must not have spaces before or after them",
-                source_line=raw.rstrip(),
-            ))
     return violations
 
 _DECL_RE = re.compile(
@@ -227,58 +315,6 @@ def check_variable_names(filepath, lines, clean_lines):
                     message=f"Variable '{name}' is not snake_case",
                     source_line=raw.rstrip(),
                 ))
-    return violations
-
-def check_brace_open(filepath, lines, clean_lines):
-    violations = []
-    for line_idx, (raw, clean) in enumerate(zip(lines, clean_lines)):
-        line_no = line_idx + 1
-        stripped = clean.lstrip()
-        if stripped.startswith('#') or not stripped:
-            continue
-
-        for m in re.finditer(r'\{', clean):
-            col = m.start()
-
-            if col > 0 and clean[col - 1] not in (' ', '='):
-                violations.append(Violation(
-                    filepath=filepath, line_no=line_no, col=col + 1,
-                    rule="BRACE_OPEN_SPACE",
-                    message="'{' must be preceded by a space or '='",
-                    source_line=raw.rstrip(),
-                ))
-
-            if col + 1 < len(clean) and clean[col + 1] not in (' ',):
-                violations.append(Violation(
-                    filepath=filepath, line_no=line_no, col=col + 1,
-                    rule="BRACE_OPEN_SPACE",
-                    message="'{' must be followed by a space or newline",
-                    source_line=raw.rstrip(),
-                ))
-
-    return violations
-
-def check_brace_close(filepath, lines, clean_lines):
-    violations = []
-    for line_idx, (raw, clean) in enumerate(zip(lines, clean_lines)):
-        line_no = line_idx + 1
-        stripped = clean.lstrip()
-        if stripped.startswith('#') or not stripped:
-            continue
-
-        for m in re.finditer(r'\}', clean):
-            col = m.start()
-
-            if col + 1 < len(clean):
-                next_char = clean[col + 1]
-                if next_char not in (' ', ';', ','):
-                    violations.append(Violation(
-                        filepath=filepath, line_no=line_no, col=col + 1,
-                        rule="BRACE_CLOSE_NEWLINE",
-                        message="'}' must be followed by a newline, space, ';', or ','",
-                        source_line=raw.rstrip(),
-                    ))
-
     return violations
 
 _TYPEDEF_RE = re.compile(r'\btypedef\b')
@@ -400,15 +436,12 @@ def lint_file(filepath: str) -> List[Violation]:
     clean_lines = clean_source.splitlines()
     while len(clean_lines) < len(lines):
         clean_lines.append('')
-    violations.extend(check_spaces_in_expressions(filepath, lines, clean_lines))
+    violations.extend(check_token_spacing(filepath, lines, clean_lines))
     violations.extend(check_variable_names(filepath, lines, clean_lines))
-    violations.extend(check_brace_open(filepath, lines, clean_lines))
-    violations.extend(check_brace_close(filepath, lines, clean_lines))
     violations.extend(check_no_typedef(filepath, lines, clean_lines))
     violations.extend(check_define_uppercase(filepath, lines, clean_lines))
     violations.extend(check_include_ext(filepath, lines, clean_lines))
     violations.extend(check_function_names(filepath, lines, clean_lines))
-    violations.extend(check_comma_spacing(filepath, lines, clean_lines))
     violations.sort(key=lambda v: (v.line_no, v.col))
     return violations
 

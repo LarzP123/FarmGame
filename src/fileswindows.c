@@ -95,7 +95,7 @@ static void base64_encode(void* out,const unsigned char* in,unsigned long len) {
 
         line[0]=b64tab[a>>2];
         line[1]=b64tab[((a&3)<<4)|(b>>4)];
-        line[2]=(i+1<len)?b64tab[((b&15)<< 2)|(c>>6)]:'=';
+        line[2]=(i+1<len)?b64tab[((b&15)<<2)|(c>>6)]:'=';
         line[3]=(i+2<len)?b64tab[c&63]:'=';
 
         WriteFile(out,line,4,&tmp,0);
