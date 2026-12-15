@@ -2,6 +2,7 @@
 #define GFX
 
 extern void int_to_str(int num,char* buf);
+extern unsigned long my_strlen(const char* s);
 
 #ifdef _WIN32
     #include "gfxwindows.c"
@@ -169,6 +170,45 @@ int gfx_draw_string(int char_x,int char_y,const char *string,unsigned int color)
     return char_x;
 }
 
+/* draws a char blown up so every pixel of the font is a scale x scale square */
+int gfx_draw_big_char(int char_x,int char_y,char char_in,int scale,unsigned int color) {
+    int x_iter,y_iter,char_index=(unsigned char)char_in-32;
+    unsigned char char_bitmap;
+    if (char_index<0||char_index>95) { return char_x; }
+    for (y_iter=0;y_iter<8;y_iter++) {
+        char_bitmap=gfx_font[char_index][y_iter];
+        for (x_iter=0;x_iter<8;x_iter++) {
+            if (char_bitmap&(0x80>>x_iter)) {
+                gfx_rect_fill(char_x+x_iter*scale,char_y+y_iter*scale,scale,scale,color);
+            }
+        }
+    }
+    return char_x+8*scale;
+}
+
+int gfx_draw_big_string(int char_x,int char_y,const char *string,int scale,unsigned int color) {
+    while (*string) { char_x=gfx_draw_big_char(char_x,char_y,*string++,scale,color); }
+    return char_x;
+}
+
+/* draws text that wraps at spaces so words don't get cut in half. Returns the y below the last line */
+int gfx_draw_wrapped(int left_x,int top_y,int max_chars,const char *text,unsigned int color) {
+    int line_len=0,word_len,i,x=left_x;
+    while (*text) {
+        word_len=0;
+        while (text[word_len]!=' '&&text[word_len]!='\0'&&text[word_len]!='\n') { word_len++; }
+        if (line_len>0&&line_len+word_len>max_chars) { top_y+=12;x=left_x;line_len=0; }
+        for (i=0;i<word_len;i++) { x=gfx_draw_char(x,top_y,text[i],color);line_len++; }
+        text+=word_len;
+        if (*text=='\n') { top_y+=12;x=left_x;line_len=0;text++; }
+        if (*text==' ') {
+            if (line_len>0) { x+=8;line_len++; }
+            text++;
+        }
+    }
+    return top_y+12;
+}
+
 static int button_detect(int* ans) {
     struct button *but_head=but_iter;
     if (but_iter==NULL) { return 0; } /* they closed the GUI, so there are no buttons to click */
@@ -323,13 +363,20 @@ void gui_farm_minerals(struct farm* farm_iter,struct crop* crop_iter,char farm_s
     }
 }
 
-void gui_purchase_items_setup() {
+void gui_purchase_items_setup(int farm_price) {
+    char buy_text[30]="Buy Farm (-$";char sell_text[30]="Sell Farm (+$";
+    char num_buf[10];
+
     if (!gfx_present()) { return; }
     gfx_clear(15);
 
+    int_to_str(farm_price,num_buf);
+    copy_string(buy_text+12,num_buf);copy_string(buy_text+my_strlen(buy_text),")");
+    copy_string(sell_text+13,num_buf);copy_string(sell_text+my_strlen(sell_text),")");
+
     add_button(50,50,200,40,"Do Nothing",1,0,0);
-    add_button(50,100,200,40,"Buy Farm (-$50)",2,0,0);
-    add_button(50,150,200,40,"Sell Farm (+$50)",3,0,0);
+    add_button(50,100,200,40,buy_text,2,0,0);
+    add_button(50,150,200,40,sell_text,3,0,0);
 }
 
 #endif

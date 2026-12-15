@@ -81,8 +81,8 @@ void print_crop_prices(struct crop* crops) {
     print_text("\n\n");
 }
 
-int farm_growth_effects(struct farm* farms,struct crop* crops) {
-    int i,money_increase;
+int farm_growth_effects(struct farm* farms,struct crop* crops,struct effect* effects) {
+    int i,money_increase,profit;
     struct farm *farm_iter=farms;
     struct crop *crop_iter;
 
@@ -92,10 +92,14 @@ int farm_growth_effects(struct farm* farms,struct crop* crops) {
         for(i=0;i<farm_iter->current_crop;i++) {
             crop_iter=crop_iter->next_crop;
         }
+        profit=effect_percent(effects,EFFECTHARVEST,farm_iter->name,crop_iter->price);
+        if (effect_active(effects,EFFECTDROUGHT,farm_iter->name)||effect_active(effects,EFFECTBLIGHT,farm_iter->current_crop)) { profit=0; }
         print_text("Farm ");print_char(&farm_iter->name);
         print_text(" profits from ");print_text(crop_iter->name);print_text(" $");
-        print_int(crop_iter->price);print_text("\n");
-        money_increase+=crop_iter->price;
+        print_int(profit);
+        if (profit!=crop_iter->price) { print_text(" (normally $");print_int(crop_iter->price);print_text(")"); }
+        print_text("\n");
+        money_increase+=profit;
         farm_iter->minerals[crop_iter->mineral_add]++;
         farm_iter->minerals[crop_iter->mineral_del]--;
         farm_iter=farm_iter->next_farm;
@@ -142,7 +146,7 @@ static long prompt_num_async(void* arg) {
     return 0;
 }
 
-void prompt_new_crops(struct farm* farms,struct crop* crops,int* ans) {
+void prompt_new_crops(struct farm* farms,struct crop* crops,int* ans,struct effect* effects) {
     void *prompt_thread,*button_thread;
     struct farm *farm_iter=farms;
     int i;
@@ -179,6 +183,12 @@ void prompt_new_crops(struct farm* farms,struct crop* crops,int* ans) {
                 }
             }
             if (crop_iter==NULL) { continue; } /* crop ID was too big, ask again */
+            if (effect_active(effects,EFFECTBUGS,*ans-1)) {
+                feedback_update("Bugs are eating all of that crop. Nobody can plant it right now.\n");
+                *ans=0;
+                print_text(base_prompt);
+                continue;
+            }
             if (farm_iter->minerals[crop_iter->mineral_del]==0) {
                 feedback_update("Not enough minerals to grow crop.\n");
                 *ans=0;
@@ -212,24 +222,56 @@ void print_farm_minerals(struct farm* farms) {
     }
 }
 
-int expenses_effects(struct farm* farms) {
-    struct farm *farm_iter=farms;
-    int cost_acc=0;
+int expenses_effects(struct farm* farms,struct effect* effects,struct crop* crops) {
+    struct farm *farm_iter=farms;struct effect *effect_iter=effects;
+    int cost_acc=0,farm_cost=10+effect_total(effects,EFFECTEXPENSES,ALLTARGETS);
+    char effect_text[120];
+    if (farm_cost<0) { farm_cost=0; }
     while (farm_iter!=NULL) {
-        print_text("Farm ");print_char(&farm_iter->name);print_text(" expenses: $10\n");
-        cost_acc+=10;
+        print_text("Farm ");print_char(&farm_iter->name);print_text(" expenses: $");print_int(farm_cost);print_text("\n");
+        cost_acc+=farm_cost;
         farm_iter=farm_iter->next_farm;
+    }
+    while (effect_iter!=NULL) {
+        switch (effect_iter->category) {
+            case EFFECTLOAN: {
+                effect_description(effect_text,effect_iter,crops);
+                print_text(effect_text);print_text("\n");
+                cost_acc+=effect_iter->magnitude;
+                break;
+            }
+            default: { break; }
+        }
+        effect_iter=effect_iter->next_effect;
     }
     return cost_acc;
 }
 
-void purchase_items(struct farm** farms,int* money,int* ans) {
+int farm_price(struct effect* effects) {
+    int price=50+effect_total(effects,EFFECTLANDPRICE,ALLTARGETS);
+    return (price<10)?10:price;
+}
+
+void purchase_items(struct farm** farms,int* money,int* ans,struct effect* effects,struct crop* crops) {
     void *prompt_thread,*button_thread;
-    struct farm *sold_farm;
-    char* base_prompt="1-Do Nothing, 2-Purchase Farm(-$50), 3-Sell Farm(+$50). What do: ";
+    struct farm *sold_farm;struct effect *effect_iter=effects;
+    int price=farm_price(effects);
+    char base_prompt[100];char effect_text[120];
+
+    base_prompt[0]='\0';
+    text_add(base_prompt,"1-Do Nothing, 2-Purchase Farm(-$");text_add_int(base_prompt,price);
+    text_add(base_prompt,"), 3-Sell Farm(+$");text_add_int(base_prompt,price);text_add(base_prompt,"). What do: ");
+
+    for (;effect_iter!=NULL;effect_iter=effect_iter->next_effect) {
+        if (effect_iter->category==EFFECTLANDPRICE) {
+            effect_description(effect_text,effect_iter,crops);
+            print_text(effect_text);print_text("\n");
+        }
+    }
+    if (price!=50) { print_text("Farms normally cost $50. Right now they're $");print_int(price);print_text("\n"); }
     print_text("Money: $");print_int(*money);print_text("\n");
 
-    gui_purchase_items_setup();
+    gui_purchase_items_setup(price);
     print_text(base_prompt);
     *ans=0;
 
@@ -241,15 +283,15 @@ void purchase_items(struct farm** farms,int* money,int* ans) {
             case 0: { break; } /* no answer given yet. Keep looping */
             case 1: { break; }
             case 2: {
-                if(*money<50) {
-                    feedback_update("Do not have enough money ($50).\n");
+                if(*money<price) {
+                    feedback_update("Do not have enough money.\n");
                     *ans=0;
                     print_text(base_prompt);
                     continue;
                 }
                 *farms=add_farm(*farms);
-                *money-=50;
-                print_text("Farm Purchased -$50\n");
+                *money-=price;
+                print_text("Farm Purchased -$");print_int(price);print_text("\n");
                 print_text("Money after purchase: ");print_int(*money);print_text("\n");
                 break;
             }
@@ -263,8 +305,8 @@ void purchase_items(struct farm** farms,int* money,int* ans) {
                 sold_farm=*farms;
                 *farms=(*farms)->next_farm; /* grab the next farm before freeing, the memory is gone after */
                 mem_free(sold_farm);
-                *money+=50;
-                print_text("Farm Sold +$50\n");
+                *money+=price;
+                print_text("Farm Sold +$");print_int(price);print_text("\n");
                 break;
             }
             default: {
