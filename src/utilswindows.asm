@@ -235,8 +235,8 @@ read_text:
     ret
 
 
-; print_int(long long num) → rax
-; rcx = signed 64-bit integer
+; print_int(int num) → rax
+; rcx = signed 32-bit integer
 print_int:
     push    rbp
     mov     rbp, rsp
@@ -245,7 +245,7 @@ print_int:
     push    rsi
     sub     rsp, 40
 
-    mov     rbx, rcx
+    movsx   rbx, ecx            ; num is an int, so sign extend it or negatives print as huge numbers
 
     mov     rcx, STD_OUTPUT_HANDLE
     call    GetStdHandle

@@ -215,8 +215,8 @@ read_text:
     ret
 
 
-; print_int(long long num) → rax
-; rdi = signed 64-bit integer
+; print_int(int num) → rax
+; rdi = signed 32-bit integer
 print_int:
     push    rbx
     push    r12
@@ -224,7 +224,7 @@ print_int:
     push    r14
     push    r15
 
-    mov     rbx, rdi
+    movsx   rbx, edi            ; num is an int, so sign extend it or negatives print as huge numbers
 
     lea     r12, [rel int_buf]
     mov     byte [r12+31], 0

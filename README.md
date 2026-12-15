@@ -11,6 +11,19 @@ Ideally all gameplay should be doable and user friendly within the terminal
 
 ![Sample Image of Menu to Choose Crop to Plant on a Farm](sampleimages/ChooseCrop.PNG)
 
+# How the Economy Works
+
+Crop prices are set by supply and demand, so if you watch the market you can see what's coming.
+
+- Everybody in town eats. Every crop has a taste for how many farms worth of it every 1000 townsfolk want each year. That's the demand.
+- Rival farmers and your farms grow crops. That's the supply. Your own farms count, so if you plant everything as Corn you'll crash the Corn price yourself.
+- Price = base price * demand / supply. Merchants ship crops in when it gets over 3x the base price, and ship gluts away under 1/5.
+- After every harvest about half of the rival farmers switch to whatever paid best. They always chase last year's price, so if everybody piles into Squash, Squash crashes the next year.
+- If food gets expensive, folks eat other things and people move away. Cheap food makes the town grow. The weather changes how much everybody harvests.
+
+Every year there's a Market Report with graphs of crop prices, supply vs demand, what the rivals are planting next year, the town's population,
+your money, and the food price index. The graphs are drawn in the GUI and also printed as text graphs in the terminal.
+
 # Design Notes
 
 ### Most of this is bad for big projects, but is fun to do here
