@@ -11,6 +11,28 @@ Ideally all gameplay should be doable and user friendly within the terminal
 
 ![Sample Image of Menu to Choose Crop to Plant on a Farm](sampleimages/ChooseCrop.PNG)
 
+# Crops and Minerals
+
+Every farm has 5 minerals: N, K, Mo, P and C. Every crop adds 10% of one mineral and uses up 10% of another,
+and you can't plant a crop if its farm is out of what it uses up.
+
+| Crop     | Adds | Uses Up | Sells For About |
+|----------|------|---------|-----------------|
+| Corn     | C    | N       | $50             |
+| Beans    | N    | P       | $30             |
+| Squash   | K    | C       | $35             |
+| Potatoes | P    | K       | $45             |
+
+The four of them go in a circle, so if you rotate Beans, Corn, Squash, Potatoes a farm can go forever.
+Corn pays the best but eats Nitrogen, and only Beans put it back.
+
+- Crops grow better in rich soil. If a farm has 10% of what a crop uses up the harvest is 90%. At 40% or more it's 120%
+- If nothing will grow, let the farm rest for a year. It makes nothing, but its 2 lowest minerals go up 10%
+- Minerals can't go over 100%
+- New crops from random events fit in too. Wheat and Cotton eat Nitrogen, Peanuts make it, and Tobacco wears out the K
+- Every farm you own makes the next one cost $10 more, and every farm costs $1 more a year to run for every other farm you have
+- You can have up to 26 farms, one for every letter
+
 # How the Economy Works
 
 Crop prices are set by supply and demand, so if you watch the market you can see what's coming.

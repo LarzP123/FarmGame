@@ -353,6 +353,11 @@ void gui_farm_minerals(struct farm* farm_iter,struct crop* crop_iter,char farm_s
                 crop_iter=crop_iter->next_crop;
                 n++;
             }
+            if (farm_select==farm_view) {
+                add_button(300,100+40*n,100,20,"Rest",n+1,0,0);
+                gfx_draw_string(450,100+40*n,"Nothing grows. 2 lowest minerals +10%",GRAY);
+            }
+            gfx_draw_wrapped(50,270,28,"Crops grow better when there's lots of what they use up.",GRAY);
         }
 
         full_farm_name[5]=farm_iter->name;
@@ -363,21 +368,23 @@ void gui_farm_minerals(struct farm* farm_iter,struct crop* crop_iter,char farm_s
     }
 }
 
-void gui_purchase_items_setup(int farm_price) {
+void gui_purchase_items_setup(int buy_price,int sell_price) {
     char buy_text[30]="Buy Farm (-$";char sell_text[30]="Sell Farm (+$";
     char num_buf[10];
 
     if (!gfx_present()) { return; }
     gfx_clear(15);
 
-    int_to_str(farm_price,num_buf);
+    int_to_str(buy_price,num_buf);
     copy_string(buy_text+12,num_buf);copy_string(buy_text+my_strlen(buy_text),")");
+    int_to_str(sell_price,num_buf);
     copy_string(sell_text+13,num_buf);copy_string(sell_text+my_strlen(sell_text),")");
 
     add_button(50,50,200,40,"Do Nothing",1,0,0);
     add_button(50,100,200,40,buy_text,2,0,0);
     add_button(50,150,200,40,sell_text,3,0,0);
     add_button(50,200,200,40,"General Store",4,0,0);
+    gfx_draw_string(50,260,"Every farm you own makes the next one cost $10 more.",GRAY);
 }
 
 #endif

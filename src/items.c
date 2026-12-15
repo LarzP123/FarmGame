@@ -78,19 +78,19 @@ struct item_info {
 const struct item_info items_table[ITEMCOUNT]={
     /* Begin comma spacing override so the columns of the table line up */
     /* name                 icon color   aisle          price year chance farm harvest crop  bonus about */
-    { "Seed Drill",         'S',GREEN,  AISLETOOLS,     30,1800,60,0,10,"",0,        "Plants seeds in neat little rows. Every harvest is 10% bigger." },
+    { "Seed Drill",         'S',GREEN,  AISLETOOLS,     30,1800,60,0, 5,"",0,        "Plants seeds in neat little rows. Every harvest is 5% bigger." },
     { "Mule",               'M',BROWN,  AISLETOOLS,     25,1800,80,0, 5,"",0,        "Stubborn, but strong. Every harvest is 5% bigger." },
-    { "Steel Plow",         'P',GRAY,   AISLETOOLS,     60,1837,60,0,15,"",0,        "Cuts right through the sod. Every harvest is 15% bigger." },
-    { "Mechanical Reaper",  'R',RED,    AISLETOOLS,     90,1834,50,0,20,"",0,        "Cuts faster than 10 farm hands. Every harvest is 20% bigger." },
-    { "Steam Tractor",      'T',ORANGE, AISLETOOLS,    200,1868,40,0,40,"",0,        "Every harvest is 40% bigger. It eats $5 of coal a year." },
-    { "Telegraph",          'T',WHITE,  AISLETOOLS,     60,1844,50,0,10,"",0,        "Wire the big city to find the best buyer. Harvests sell 10% higher." },
+    { "Steel Plow",         'P',GRAY,   AISLETOOLS,     60,1837,60,0,10,"",0,        "Cuts right through the sod. Every harvest is 10% bigger." },
+    { "Mechanical Reaper",  'R',RED,    AISLETOOLS,     90,1834,50,0,10,"",0,        "Cuts faster than 10 farm hands. Every harvest is 10% bigger." },
+    { "Steam Tractor",      'T',ORANGE, AISLETOOLS,    200,1868,40,0,25,"",0,        "Every harvest is 25% bigger. It eats $5 of coal a year." },
+    { "Telegraph",          'T',WHITE,  AISLETOOLS,     60,1844,50,0, 5,"",0,        "Wire the big city to find the best buyer. Harvests sell 5% higher." },
     { "Nitrogen Fertilizer",'N',RED,    AISLESOIL,      80,1840,45,0, 0,"",0,        "Every farm gets topped up to 50% N every year." },
     { "Potash",             'K',GREEN,  AISLESOIL,      60,1800,45,0, 0,"",0,        "Every farm gets topped up to 50% K every year." },
     { "Compost Heap",       'C',BROWN,  AISLESOIL,      25,1800,60,0, 0,"",0,        "Every farm gets 10% more of its lowest mineral every year." },
     { "Pesticide",          '!',MAGENTA,AISLESOIL,      70,1867,30,0, 0,"",0,        "You can plant crops even while bugs are eating them." },
     { "Farmers Almanac",    'A',YELLOW, AISLESOIL,      15,1800,70,0, 0,"",0,        "Tells you how good the growing weather will be next year." },
     { "Aqueduct",           '~',BLUE,   AISLEBUILDINGS, 80,1800,40,1, 0,"",0,        "One farm never runs out of water again." },
-    { "Windmill",           'W',WHITE,  AISLEBUILDINGS, 40,1854,50,1,15,"",0,        "Pumps water all day. One farm's harvest is 15% bigger." },
+    { "Windmill",           'W',WHITE,  AISLEBUILDINGS, 40,1854,50,1,10,"",0,        "Pumps water all day. One farm's harvest is 10% bigger." },
     { "Greenhouse",         'G',CYAN,   AISLEBUILDINGS,120,1850,35,1, 0,"",0,        "Bad weather can't knock one farm's harvest under 75%." },
     { "Oil Derrick",        'O',GRAY,   AISLEBUILDINGS,100,1859, 0,1, 0,"",0,        "Pumps $50 of oil a year out of a farm that has oil." },
     { "Silo",               'S',YELLOW, AISLEBUILDINGS,100,1873,50,0, 0,"",0,        "Wait out bad prices. Crops never sell for under half the normal price." },
@@ -215,11 +215,12 @@ int crop_bonus(struct items* items,struct crop* crop) {
     return percent;
 }
 
-/* what one farm makes this year. The market price, then the Silo, then the tools and mills, then the weather */
+/* what one farm makes this year. The market price, then the Silo, then the mills, the soil and the tools, then the weather */
 int farm_profit(struct items* items,struct effect* effects,struct farm* farm,struct crop* crop) {
     int profit=crop->price,before_weather;
     if (items->owned[ITEMSILO]&&profit<crop->base_price/2) { profit=crop->base_price/2; }
     profit=profit*crop_bonus(items,crop)/100;
+    profit=profit*soil_percent(farm,crop)/100;
     profit=profit*harvest_bonus(items,farm)/100;
     before_weather=profit;
     profit=effect_percent(effects,EFFECTHARVEST,farm->name,profit);
@@ -236,7 +237,7 @@ void feed_soil(struct items* items,struct farm* farm) {
         for (n=1;n<MINERALCOUNT;n++) {
             if (farm->minerals[n]<farm->minerals[lowest]) { lowest=n; }
         }
-        farm->minerals[lowest]++;
+        add_mineral(farm,lowest,1);
     }
 }
 
