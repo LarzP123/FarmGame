@@ -7,6 +7,7 @@ extern int print_int(int num);
 extern int print_char(char* c);
 extern int text_to_int(char* buf,int* out);
 extern int has_newline(char *buf,int size);
+extern void log_bytes(const char* buf,int size);
 
 #include "gfx.c"
 #include "initfarmsetup.c"
@@ -156,6 +157,10 @@ static long prompt_num_async(void* arg) {
             print_text("Num less than 0, not valid.\n");
             continue;
         }
+        /* the terminal shows what they typed but it doesn't go through print_text, so put it in the log here */
+        for (text_filled_buffer=0;buf[text_filled_buffer]>='0'&&buf[text_filled_buffer]<='9';text_filled_buffer++) { }
+        log_bytes(buf,text_filled_buffer);
+        log_bytes("\n",1);
         *verified_ans=num_ans;
     }
     return 0;
@@ -277,16 +282,16 @@ int farm_price(struct effect* effects,int farm_count) {
     return (price<10)?10:price;
 }
 
-/* Returns what they picked. 4 means they want to go to the General Store */
+/* Returns what they picked. 4 means they want to go to the General Store, 5 is Save Game, and 6 is Quit to Menu */
 int purchase_items(struct farm** farms,int* money,int* ans,struct effect** effects,struct crop* crops) {
     void *prompt_thread,*button_thread;
     struct farm *sold_farm;struct effect *effect_iter=*effects;
     int price=farm_price(*effects,count_farms(*farms)),sell_price=farm_price(*effects,count_farms(*farms)-1);
-    char base_prompt[120];char effect_text[120];
+    char base_prompt[180];char effect_text[120];
 
     base_prompt[0]='\0';
     text_add(base_prompt,"1-Do Nothing, 2-Purchase Farm(-$");text_add_int(base_prompt,price);
-    text_add(base_prompt,"), 3-Sell Farm(+$");text_add_int(base_prompt,sell_price);text_add(base_prompt,"), 4-General Store. What do: ");
+    text_add(base_prompt,"), 3-Sell Farm(+$");text_add_int(base_prompt,sell_price);text_add(base_prompt,"), 4-General Store, 5-Save Game, 6-Quit to Menu. What do: ");
 
     for (;effect_iter!=NULL;effect_iter=effect_iter->next_effect) {
         if (effect_iter->category==EFFECTLANDPRICE) {
@@ -309,6 +314,8 @@ int purchase_items(struct farm** farms,int* money,int* ans,struct effect** effec
             case 0: { break; } /* no answer given yet. Keep looping */
             case 1: { break; }
             case 4: { break; }
+            case 5: { break; }
+            case 6: { break; }
             case 2: {
                 if(*money<price) {
                     feedback_update("Do not have enough money.\n");

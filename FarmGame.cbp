@@ -98,6 +98,11 @@
 			<Option link="0" />
 			<Option compiler="gcc" use="1" buildCommand='gcc -std=c90 &quot;$file&quot; &quot;obj\Debug\utilswindows.obj&quot; -o obj\Debug\pack.exe' />
 		</Unit>
+		<Unit filename="src/save.c">
+			<Option compilerVar="CC" />
+			<Option compile="0" />
+			<Option link="0" />
+		</Unit>
 		<Unit filename="src/startgame.c">
 			<Option compilerVar="CC" />
 			<Option link="0" />

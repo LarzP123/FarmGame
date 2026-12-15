@@ -3,16 +3,26 @@
 
 #include "store.c"
 
+extern void print_bytes(const char* buf,int size);
+extern void log_bytes(const char* buf,int size);
+
 /*
 The title screen, setting up a new game, How to Play, and the end of the game.
 */
 
 #define MENUNEWGAME 1
-#define MENUHOWTO 2
-#define MENUQUIT 3
+#define MENULOAD 2
+#define MENUHOWTO 3
+#define MENUQUIT 4
 
 #define HOWTOPAGES 5
 #define RANKCOUNT 7
+
+/* clears the terminal. The log just gets a blank line, so it reads top to bottom when it's printed back out */
+void clear_screen() {
+    print_bytes("\033[2J\033[H",7);
+    log_bytes("\n",1);
+}
 
 /* waits for them to pick 1 to option_count from the terminal or a button. Draw the buttons first */
 int wait_for_pick(const char* prompt,int option_count,int* ans) {
@@ -116,17 +126,17 @@ void gui_title_screen(const char** options,int option_count) {
     }
 }
 
-const char* title_options[]={ "New Game","How to Play","Quit" };
+const char* title_options[]={ "New Game","Load Game","How to Play","Quit" };
 
 int main_menu(int* ans) {
     char prompt[100];
     int n;
-    print_text("\033[2J\033[H");
+    clear_screen();
     for (n=0;title_art[n][0]!='\0';n++) { print_text(title_art[n]);print_text("\n"); }
     print_text("\nGrow crops. Get rich. Watch out for locusts.\n\n");
-    options_prompt(prompt,title_options,3);
-    gui_title_screen(title_options,3);
-    return wait_for_pick(prompt,3,ans);
+    options_prompt(prompt,title_options,4);
+    gui_title_screen(title_options,4);
+    return wait_for_pick(prompt,4,ans);
 }
 
 /* ─── a plain menu screen ───────────────────────────────────────── */
@@ -153,7 +163,9 @@ int menu_screen(const char* title,const char* text,const char** options,const ch
     if (text[0]!='\0') { print_text(text);print_text("\n"); }
     if (abouts!=NULL) {
         for (n=0;n<option_count;n++) {
-            print_int(n+1);print_text("-");print_text(options[n]);print_text(": ");print_text(abouts[n]);print_text("\n");
+            print_int(n+1);print_text("-");print_text(options[n]);
+            if (abouts[n][0]!='\0') { print_text(": ");print_text(abouts[n]); }
+            print_text("\n");
         }
     }
     options_prompt(prompt,options,option_count);
@@ -170,10 +182,12 @@ const char* howto_pages[HOWTOPAGES]={
     "2. Your farms harvest and you get paid for whatever they grew.\n"
     "3. You pay to run your farms.\n"
     "4. The Market Report shows what's going on in town.\n"
-    "5. You can buy a farm, sell a farm, or go to the General Store.\n"
+    "5. You can buy a farm, sell a farm, go to the General Store, or save.\n"
     "6. You pick what every farm plants next year.\n\n"
     "Type the number of what you want in the terminal, or click a button. "
-    "When the game is over you get a rank for how rich you are.",
+    "When the game is over you get a rank for how rich you are.\n\n"
+    "The game saves itself at the start of every year. Load Game on the main menu picks up where you left off "
+    "and prints everything that happened back out in the terminal.",
 
     "Every farm has 5 minerals: N, K, Mo, P and C. Every crop adds 10% of one and uses up 10% of another. "
     "You can't plant a crop on a farm that is out of what it uses up.\n\n"
@@ -307,7 +321,7 @@ int game_over(struct game* game,int* ans) {
     text_add(year_text,"It's ");text_add_int(year_text,game->last_year+1);text_add(year_text,". Time to retire!");
     game_stats(stats,game);
 
-    print_text("\033[2J\033[H");
+    clear_screen();
     print_text("\n=== ");print_text(year_text);print_text(" ===\n");
     print_text(stats);print_text("\n\nYou are a... ");print_text(rank_names[rank]);print_text("!\n");
     print_text(rank_jokes[rank]);print_text("\n");
