@@ -72,13 +72,13 @@ struct farm* add_farm(struct farm* farms) {
     /* new farms get the first letter nobody is using */
     while (name<='Z'&&farm_name_used(farms,name)) { name++; }
     if (name>'Z') {
-        print_text("You can't run more than 26 farms. There aren't any letters left.\n");
+        say("You can't run more than 26 farms. There aren't any letters left.\n");
         return farms;
     }
 
     new_farm=(struct farm*)mem_alloc(sizeof(struct farm));
     if (new_farm==NULL) {
-        print_text("Memory allocation failed\n");
+        say("Memory allocation failed\n");
         return farms;
     }
 
@@ -121,8 +121,8 @@ void rest_farm(struct farm* farm) {
     }
     add_mineral(farm,lowest,1);
     add_mineral(farm,second,1);
-    print_text("Farm ");print_char(&farm->name);print_text(" rested this year. Its ");
-    print_text(mineral_names[lowest]);print_text(" and ");print_text(mineral_names[second]);print_text(" went up 10%\n");
+    say("Farm ");print_char(&farm->name);say(" rested this year. Its ");
+    print_text(mineral_names[lowest]);say(" and ");print_text(mineral_names[second]);say(" went up 10%\n");
 }
 
 void set_crop(struct crop* crop_iter,char* name,int mineral_add,int mineral_del,int base_price,unsigned int color) {

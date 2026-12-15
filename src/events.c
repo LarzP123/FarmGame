@@ -152,14 +152,14 @@ int show_event(const struct event_info* event,const char* text,const char** opti
     prompt[0]='\0';
     for (n=0;n<option_count;n++) {
         if (n>0) { text_add(prompt,", "); }
-        text_add_int(prompt,n+1);text_add(prompt,"-");text_add(prompt,options[n]);
+        text_add_int(prompt,n+1);text_add(prompt,"-");text_add(prompt,tr(options[n]));
     }
-    text_add(prompt,". What do: ");
+    text_add(prompt,". ");text_add(prompt,tr("What do"));text_add(prompt,": ");
 
-    print_text("\n*** ");print_text(event->name);print_text(" ***\n");
-    print_text(text);print_text("\n");
+    say("\n*** ");say(event->name);say(" ***\n");
+    say(text);say("\n");
     gui_event(event,text,options,option_count);
-    print_text(prompt);
+    say(prompt);
     *ans=0;
 
     while (*ans==0) {
@@ -168,7 +168,7 @@ int show_event(const struct event_info* event,const char* text,const char** opti
         if (*ans>option_count||*ans<0) {
             feedback_update("Num too large.\n");
             *ans=0;
-            print_text(prompt);
+            say(prompt);
         }
     }
     free_buttons();

@@ -14,73 +14,93 @@ extern void log_bytes(const char* buf,int size);
 #include "economy.c"
 #include "items.c"
 
+/* prints spaces until a column that started str_len chars ago is width wide. Always at least one, so words never run together */
+void pad_column(int str_len,int width) {
+    do { say(" "); } while (++str_len<width);
+}
+
+/* the labels down the side of the crop table */
+const char* crop_table_labels[]={ "Crop ID:","Crop Names:","","Adds:","Depletes:","Rivals:","Demand:" };
+#define CROPTABLEROWS 7
+
 void print_crop_prices(struct crop* crops) {
     struct crop *crop_iter=crops;
-    int str_len,i;
+    int str_len,i,label_width=11,column_width=9;
+
+    /* the columns get wider when the labels or crop names are longer in another language. In English they're 11 and 9 */
+    for (i=0;i<CROPTABLEROWS;i++) {
+        if ((int)my_strlen(tr(crop_table_labels[i]))+1>label_width) { label_width=my_strlen(tr(crop_table_labels[i]))+1; }
+    }
+    for (crop_iter=crops;crop_iter!=NULL;crop_iter=crop_iter->next_crop) {
+        if ((int)my_strlen(tr(crop_iter->name))+1>column_width) { column_width=my_strlen(tr(crop_iter->name))+1; }
+    }
 
     /* --- PRINT PRICE TABLE --- */
     /* print crop names */
-    print_text("Crop ID:   ");
+    pad_column(say(crop_table_labels[0]),label_width);
     crop_iter=crops;
     i=1;
     while (crop_iter!=NULL) {
-        str_len=print_int(i);
-        while (str_len++<8) print_text(" ");
+        pad_column(print_int(i),column_width-1);
         crop_iter=crop_iter->next_crop;
         i++;
     }
 
-    print_text("\nCrop Names:");
+    say("\n");
+    str_len=say(crop_table_labels[1]);
+    if (str_len<label_width) { pad_column(str_len,label_width); }
     crop_iter=crops;
     while (crop_iter!=NULL) {
-        str_len=print_text(crop_iter->name);
-        while (str_len++<9) print_text(" ");
+        pad_column(say(crop_iter->name),column_width);
         crop_iter=crop_iter->next_crop;
     }
-    print_text("\n           ");
+    say("\n");
+    pad_column(0,label_width);
     /* print crop prices */
     crop_iter=crops;
     while (crop_iter!=NULL) {
-        print_text("$");
-        print_int(crop_iter->price);
-        print_text("      ");
+        str_len=say("$");
+        str_len+=print_int(crop_iter->price);
+        pad_column(str_len,column_width);
         crop_iter=crop_iter->next_crop;
     }
-    print_text("\nAdds:      ");
+    say("\n");
+    pad_column(say(crop_table_labels[3]),label_width);
     /* print mineral adds */
     crop_iter=crops;
     while (crop_iter!=NULL) {
-        print_text("^");
+        say("^");
         str_len=print_text(mineral_names[crop_iter->mineral_add]);
-        while (str_len++<8) print_text(" ");
+        pad_column(str_len,column_width-1);
         crop_iter=crop_iter->next_crop;
     }
-    print_text("\nDepletes:  ");
+    say("\n");
+    pad_column(say(crop_table_labels[4]),label_width);
     /* print mineral removals */
     crop_iter=crops;
     while (crop_iter!=NULL) {
-        print_text("v");
+        say("v");
         str_len=print_text(mineral_names[crop_iter->mineral_del]);
-        while (str_len++<8) print_text(" ");
+        pad_column(str_len,column_width-1);
         crop_iter=crop_iter->next_crop;
     }
-    print_text("\nRivals:    ");
+    say("\n");
+    pad_column(say(crop_table_labels[5]),label_width);
     /* print how many rival farms will grow it next year */
     crop_iter=crops;
     while (crop_iter!=NULL) {
-        str_len=print_int(crop_iter->rival_farms);
-        while (str_len++<9) print_text(" ");
+        pad_column(print_int(crop_iter->rival_farms),column_width);
         crop_iter=crop_iter->next_crop;
     }
-    print_text("\nDemand:    ");
+    say("\n");
+    pad_column(say(crop_table_labels[6]),label_width);
     /* print how much the town ate this year */
     crop_iter=crops;
     while (crop_iter!=NULL) {
-        str_len=print_int(crop_iter->demand);
-        while (str_len++<9) print_text(" ");
+        pad_column(print_int(crop_iter->demand),column_width);
         crop_iter=crop_iter->next_crop;
     }
-    print_text("\n\n");
+    say("\n\n");
 }
 
 int farm_growth_effects(struct farm* farms,struct crop* crops,struct effect* effects,struct items* items) {
@@ -91,7 +111,7 @@ int farm_growth_effects(struct farm* farms,struct crop* crops,struct effect* eff
     money_increase=0;
     while(farm_iter!=NULL) {
         if (farm_has(farm_iter,ITEMDERRICK)) {
-            print_text("Farm ");print_char(&farm_iter->name);print_text("'s Oil Derrick pumped $");print_int(DERRICKOIL);print_text("\n");
+            say("Farm ");print_char(&farm_iter->name);say("'s Oil Derrick pumped $");print_int(DERRICKOIL);say("\n");
             money_increase+=DERRICKOIL;
         }
         if (farm_iter->current_crop==FARMRESTING) {
@@ -107,13 +127,13 @@ int farm_growth_effects(struct farm* farms,struct crop* crops,struct effect* eff
         soil=soil_percent(farm_iter,crop_iter);
         profit=farm_profit(items,effects,farm_iter,crop_iter);
         if (effect_active(effects,EFFECTDROUGHT,farm_iter->name)||effect_active(effects,EFFECTNOWATER,farm_iter->name)||effect_active(effects,EFFECTBLIGHT,farm_iter->current_crop)) { profit=0; }
-        print_text("Farm ");print_char(&farm_iter->name);
-        print_text(" profits from ");print_text(crop_iter->name);print_text(" $");
+        say("Farm ");print_char(&farm_iter->name);
+        say(" profits from ");say(crop_iter->name);say(" $");
         print_int(profit);
-        if (profit!=crop_iter->price) { print_text(" (market price $");print_int(crop_iter->price);print_text(")"); }
-        if (soil>100) { print_text(" Rich soil +");print_int(soil-100);print_text("%"); }
-        if (soil<100) { print_text(" Tired soil -");print_int(100-soil);print_text("%"); }
-        print_text("\n");
+        if (profit!=crop_iter->price) { say(" (market price $");print_int(crop_iter->price);say(")"); }
+        if (soil>100) { say(" Rich soil +");print_int(soil-100);say("%"); }
+        if (soil<100) { say(" Tired soil -");print_int(100-soil);say("%"); }
+        say("\n");
         money_increase+=profit;
         add_mineral(farm_iter,crop_iter->mineral_add,1);
         add_mineral(farm_iter,crop_iter->mineral_del,-1);
@@ -141,20 +161,20 @@ static long prompt_num_async(void* arg) {
         if(!text_filled_buffer) {
             /* If user input overflowed the buffer, subsequent ReadConsoleAs will contain the rest of the text, so we have to drain it */
             do { read_text(buf,sizeof(buf)); } while(!has_newline(buf,sizeof(buf)));
-            print_text("Input too many chars. Try again\n");
+            say("Input too many chars. Try again\n");
             continue;
         }
 
         if (text_to_int(buf,&num_ans)!=1) {
-            print_text("Not a number. Try again.\n");
+            say("Not a number. Try again.\n");
             continue;
         }
         if (num_ans==0) {
-            print_text("Num is 0, not valid.\n");
+            say("Num is 0, not valid.\n");
             continue;
         }
         if (num_ans<0) {
-            print_text("Num less than 0, not valid.\n");
+            say("Num less than 0, not valid.\n");
             continue;
         }
         /* the terminal shows what they typed but it doesn't go through print_text, so put it in the log here */
@@ -170,15 +190,18 @@ void prompt_new_crops(struct farm* farms,struct crop* crops,int* ans,struct effe
     void *prompt_thread,*button_thread;
     struct farm *farm_iter=farms;
     int i,rest_id=count_crops(crops)+1;
-    char base_prompt[]="What crop to grow on farm _ (Crop ID): ";
+    char base_prompt[200];
 
     struct crop* crop_iter=crops;
 
-    print_text("Crop ID ");print_int(rest_id);print_text(" lets a farm rest. It makes nothing, but its 2 lowest minerals go up 10%.\n");
-    print_text("Crops grow better when there's lots of what they use up.\n");
+    say("Crop ID ");print_int(rest_id);say(" lets a farm rest. It makes nothing, but its 2 lowest minerals go up 10%.\n");
+    say("Crops grow better when there's lots of what they use up.\n");
     while (farm_iter!=NULL) {
-        base_prompt[26]=farm_iter->name;
-        print_text(base_prompt);
+        /* "What crop to grow on farm A (Crop ID): " */
+        base_prompt[0]='\0';
+        text_add(base_prompt,tr("What crop to grow on farm"));text_add(base_prompt," ");text_add_char(base_prompt,farm_iter->name);
+        text_add(base_prompt," (");text_add(base_prompt,tr("Crop ID"));text_add(base_prompt,"): ");
+        say(base_prompt);
 
         gui_farm_minerals(farms,crops,farm_iter->name,farm_iter->name);
         *ans=0;
@@ -201,7 +224,7 @@ void prompt_new_crops(struct farm* farms,struct crop* crops,int* ans,struct effe
                 if (crop_iter==NULL) {
                     feedback_update("Num greater than crop count, not valid.\n");
                     *ans=0;
-                    print_text(base_prompt);
+                    say(base_prompt);
                     break;
                 }
             }
@@ -209,13 +232,13 @@ void prompt_new_crops(struct farm* farms,struct crop* crops,int* ans,struct effe
             if (effect_active(effects,EFFECTBUGS,*ans-1)&&!items->owned[ITEMPESTICIDE]) {
                 feedback_update("Bugs are eating all of that crop. Nobody can plant it right now.\n");
                 *ans=0;
-                print_text(base_prompt);
+                say(base_prompt);
                 continue;
             }
             if (farm_iter->minerals[crop_iter->mineral_del]==0) {
                 feedback_update("Not enough minerals to grow crop.\n");
                 *ans=0;
-                print_text(base_prompt);
+                say(base_prompt);
                 continue;
             }
         }
@@ -226,22 +249,26 @@ void prompt_new_crops(struct farm* farms,struct crop* crops,int* ans,struct effe
 }
 
 void print_farm_minerals(struct farm* farms) {
-    int mineral_n,str_len;
+    int mineral_n,str_len,label_width=13;
     struct farm *farm_iter=farms;
 
-    print_text("Minerals:    ");
+    /* "Farm A:" and "Minerals:" are different lengths in other languages, so the first column fits the longest */
+    if ((int)my_strlen(tr("Minerals:"))+1>label_width) { label_width=my_strlen(tr("Minerals:"))+1; }
+    if ((int)my_strlen(tr("Farm"))+6>label_width) { label_width=my_strlen(tr("Farm"))+6; }
+    pad_column(say("Minerals:"),label_width);
     for (mineral_n=0;mineral_n<MINERALCOUNT;mineral_n++) {
         str_len=print_text(mineral_names[mineral_n]);
-        while (str_len++<7) print_text(" ");
+        while (str_len++<7) say(" ");
     }
-    print_text("\n");
+    say("\n");
     while (farm_iter!=NULL) {
-        print_text("Farm");print_char(&farm_iter->name);print_text(":     ");
+        str_len=say("Farm");str_len+=say(" ");str_len+=print_char(&farm_iter->name);str_len+=say(":");
+        pad_column(str_len,label_width-2); /* the numbers have 2 spaces in front of them */
         for (mineral_n=0;mineral_n<MINERALCOUNT;mineral_n++) {
-            print_text("  ");print_int(farm_iter->minerals[mineral_n]);print_text("0%  ");
+            say("  ");print_int(farm_iter->minerals[mineral_n]);say("0%  ");
         }
         farm_iter=farm_iter->next_farm;
-        print_text("\n");
+        say("\n");
     }
 }
 
@@ -249,10 +276,10 @@ int expenses_effects(struct farm* farms,struct effect* effects,struct crop* crop
     struct farm *farm_iter=farms;struct effect *effect_iter=effects;
     /* every farm costs $10 to run, plus $1 for every other farm you have. Big farms need foremen and bookkeepers */
     int cost_acc=0,farm_cost=10+(count_farms(farms)-1)+effect_total(effects,EFFECTEXPENSES,ALLTARGETS);
-    char effect_text[120];
+    char effect_text[200];
     if (farm_cost<0) { farm_cost=0; }
     while (farm_iter!=NULL) {
-        print_text("Farm ");print_char(&farm_iter->name);print_text(" expenses: $");print_int(farm_cost);print_text("\n");
+        say("Farm ");print_char(&farm_iter->name);say(" expenses: $");print_int(farm_cost);say("\n");
         cost_acc+=farm_cost;
         farm_iter=farm_iter->next_farm;
     }
@@ -260,7 +287,7 @@ int expenses_effects(struct farm* farms,struct effect* effects,struct crop* crop
         switch (effect_iter->category) {
             case EFFECTLOAN: {
                 effect_description(effect_text,effect_iter,crops);
-                print_text(effect_text);print_text("\n");
+                say(effect_text);say("\n");
                 cost_acc+=effect_iter->magnitude;
                 break;
             }
@@ -269,7 +296,7 @@ int expenses_effects(struct farm* farms,struct effect* effects,struct crop* crop
         effect_iter=effect_iter->next_effect;
     }
     if (items->owned[ITEMTRACTOR]) {
-        print_text("Coal for the Steam Tractor: $");print_int(TRACTORCOAL);print_text("\n");
+        say("Coal for the Steam Tractor: $");print_int(TRACTORCOAL);say("\n");
         cost_acc+=TRACTORCOAL;
     }
     return cost_acc;
@@ -287,23 +314,27 @@ int purchase_items(struct farm** farms,int* money,int* ans,struct effect** effec
     void *prompt_thread,*button_thread;
     struct farm *sold_farm;struct effect *effect_iter=*effects;
     int price=farm_price(*effects,count_farms(*farms)),sell_price=farm_price(*effects,count_farms(*farms)-1);
-    char base_prompt[180];char effect_text[120];
+    char base_prompt[300];char effect_text[200];
 
+    /* "1-Do Nothing, 2-Purchase Farm(-$50), 3-Sell Farm(+$40), ..." with every option translated on its own */
     base_prompt[0]='\0';
-    text_add(base_prompt,"1-Do Nothing, 2-Purchase Farm(-$");text_add_int(base_prompt,price);
-    text_add(base_prompt,"), 3-Sell Farm(+$");text_add_int(base_prompt,sell_price);text_add(base_prompt,"), 4-General Store, 5-Save Game, 6-Quit to Menu. What do: ");
+    text_add(base_prompt,"1-");text_add(base_prompt,tr("Do Nothing"));
+    text_add(base_prompt,", 2-");text_add(base_prompt,tr("Purchase Farm"));text_add(base_prompt,"(-$");text_add_int(base_prompt,price);
+    text_add(base_prompt,"), 3-");text_add(base_prompt,tr("Sell Farm"));text_add(base_prompt,"(+$");text_add_int(base_prompt,sell_price);
+    text_add(base_prompt,"), 4-");text_add(base_prompt,tr("General Store"));text_add(base_prompt,", 5-");text_add(base_prompt,tr("Save Game"));
+    text_add(base_prompt,", 6-");text_add(base_prompt,tr("Quit to Menu"));text_add(base_prompt,". ");text_add(base_prompt,tr("What do"));text_add(base_prompt,": ");
 
     for (;effect_iter!=NULL;effect_iter=effect_iter->next_effect) {
         if (effect_iter->category==EFFECTLANDPRICE) {
             effect_description(effect_text,effect_iter,crops);
-            print_text(effect_text);print_text("\n");
+            say(effect_text);say("\n");
         }
     }
-    print_text("Every farm you own makes the next one cost $10 more.\n");
-    print_text("Money: $");print_int(*money);print_text("\n");
+    say("Every farm you own makes the next one cost $10 more.\n");
+    say("Money: $");print_int(*money);say("\n");
 
     gui_purchase_items_setup(price,sell_price);
-    print_text(base_prompt);
+    say(base_prompt);
     *ans=0;
 
     while (*ans==0) {
@@ -320,26 +351,26 @@ int purchase_items(struct farm** farms,int* money,int* ans,struct effect** effec
                 if(*money<price) {
                     feedback_update("Do not have enough money.\n");
                     *ans=0;
-                    print_text(base_prompt);
+                    say(base_prompt);
                     continue;
                 }
                 if (count_farms(*farms)>=MAXFARMS) {
                     feedback_update("You already have 26 farms. There aren't any letters left.\n");
                     *ans=0;
-                    print_text(base_prompt);
+                    say(base_prompt);
                     continue;
                 }
                 *farms=add_farm(*farms);
                 *money-=price;
-                print_text("Farm Purchased -$");print_int(price);print_text("\n");
-                print_text("Money after purchase: ");print_int(*money);print_text("\n");
+                say("Farm Purchased -$");print_int(price);say("\n");
+                say("Money after purchase: ");print_int(*money);say("\n");
                 break;
             }
             case 3: {
                 if((*farms)->next_farm==NULL) {
                     feedback_update("You only have one farm, there are no excess to sell.\n");
                     *ans=0;
-                    print_text(base_prompt);
+                    say(base_prompt);
                     continue;
                 }
                 sold_farm=*farms;
@@ -347,13 +378,13 @@ int purchase_items(struct farm** farms,int* money,int* ans,struct effect** effec
                 *effects=forget_farm(*effects,sold_farm->name);
                 mem_free(sold_farm);
                 *money+=sell_price;
-                print_text("Farm Sold +$");print_int(sell_price);print_text("\n");
+                say("Farm Sold +$");print_int(sell_price);say("\n");
                 break;
             }
             default: {
                 feedback_update("Num too large.\n");
                 *ans=0;
-                print_text(base_prompt);
+                say(base_prompt);
                 continue;
             }
         }
