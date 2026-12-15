@@ -153,3 +153,18 @@ Then click all the check boxes on all of the themes on the left and hit transfer
 Open Codeblocks. In CodeBlocks go to `Settings -> Editor -> Syntax highlighting`
 Select Syntax highlighting for C/C++. Then select whatever theme you prefer.
 I find `modnokai night shift v2` and `son of obsidian` to be good dark themes.
+
+# Making Issues and Pull Requests
+
+There are templates for issues and pull requests in the `.github` folder, so GitHub will fill in a starting point for you.
+
+- **Bug Report** - for crashes, freezes, and things being drawn or printed wrong
+- **Feature Request** - for new things to add to the game
+- **Random Event Idea** - for new things that could randomly happen during a year
+
+Pull requests get a checklist for building on Windows and Linux and running the linter.
+You can run the linter locally the same way the pipeline does:
+
+```bash
+python .github/linter/c_linter.py src/
+```
