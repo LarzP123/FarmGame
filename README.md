@@ -115,6 +115,10 @@ Invoke-WebRequest $asset.browser_download_url -OutFile $outPath
 Start-Process "cmd.exe" -ArgumentList "/c `"$outPath`""
 ```
 
+The game starts at the main menu. Pick New Game, then how long you want to farm (25, 50 or 100 years) and how you want to start
+(Rich Uncle, Regular Farmer, or Dirt Poor). How to Play explains everything. When the game is over you get a rank from Flat Broke
+all the way up to Emperor of Agriculture, based on your money and farms.
+
 # Contributing
 
 Please make issues and pull requests. That'd be neat.

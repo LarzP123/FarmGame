@@ -88,6 +88,11 @@
 			<Option compile="0" />
 			<Option link="0" />
 		</Unit>
+		<Unit filename="src/mainmenu.c">
+			<Option compilerVar="CC" />
+			<Option compile="0" />
+			<Option link="0" />
+		</Unit>
 		<Unit filename="src/pack.c">
 			<Option compilerVar="CC" />
 			<Option link="0" />

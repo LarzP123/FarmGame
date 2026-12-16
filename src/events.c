@@ -25,6 +25,7 @@ To add an event: write an event_ function, add a row to the table, and bump EVEN
 
 struct game {
     int year;
+    int last_year; /* the game is over after this year */
     int money;
     struct farm* farms;
     struct crop* crops;
@@ -48,6 +49,7 @@ struct event_info {
 
 void new_game(struct game* game) {
     game->year=1800;
+    game->last_year=1899;
     game->money=50;
     game->crops=create_initial_crops();
     game->farms=add_farm(NULL);
