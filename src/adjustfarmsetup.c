@@ -10,22 +10,13 @@ extern int has_newline(char *buf,int size);
 
 #include "gfx.c"
 #include "initfarmsetup.c"
+#include "economy.c"
 
-void update_crop_prices(struct crop* crops) {
+void print_crop_prices(struct crop* crops) {
     struct crop *crop_iter=crops;
     int str_len,i;
-    while (crop_iter!=NULL) {
-        if (crop_iter->price<10) {
-            crop_iter->price+=get_rand()%10;
-        } else if (crop_iter->price>100) {
-            crop_iter->price-=get_rand()%10;
-        } else {
-            crop_iter->price+=(get_rand()%21)-10;
-        }
-        crop_iter=crop_iter->next_crop;
-    }
 
-    /* --- PRINT NEW PRICE TABLE --- */
+    /* --- PRINT PRICE TABLE --- */
     /* print crop names */
     print_text("Crop ID:   ");
     crop_iter=crops;
@@ -69,6 +60,22 @@ void update_crop_prices(struct crop* crops) {
         print_text("v");
         str_len=print_text(mineral_names[crop_iter->mineral_del]);
         while (str_len++<8) print_text(" ");
+        crop_iter=crop_iter->next_crop;
+    }
+    print_text("\nRivals:    ");
+    /* print how many rival farms will grow it next year */
+    crop_iter=crops;
+    while (crop_iter!=NULL) {
+        str_len=print_int(crop_iter->rival_farms);
+        while (str_len++<9) print_text(" ");
+        crop_iter=crop_iter->next_crop;
+    }
+    print_text("\nDemand:    ");
+    /* print how much the town ate this year */
+    crop_iter=crops;
+    while (crop_iter!=NULL) {
+        str_len=print_int(crop_iter->demand);
+        while (str_len++<9) print_text(" ");
         crop_iter=crop_iter->next_crop;
     }
     print_text("\n\n");
@@ -171,6 +178,7 @@ void prompt_new_crops(struct farm* farms,struct crop* crops,int* ans) {
                     break;
                 }
             }
+            if (crop_iter==NULL) { continue; } /* crop ID was too big, ask again */
             if (farm_iter->minerals[crop_iter->mineral_del]==0) {
                 feedback_update("Not enough minerals to grow crop.\n");
                 *ans=0;
@@ -217,6 +225,7 @@ int expenses_effects(struct farm* farms) {
 
 void purchase_items(struct farm** farms,int* money,int* ans) {
     void *prompt_thread,*button_thread;
+    struct farm *sold_farm;
     char* base_prompt="1-Do Nothing, 2-Purchase Farm(-$50), 3-Sell Farm(+$50). What do: ";
     print_text("Money: $");print_int(*money);print_text("\n");
 
@@ -251,8 +260,9 @@ void purchase_items(struct farm** farms,int* money,int* ans) {
                     print_text(base_prompt);
                     continue;
                 }
-                mem_free(*farms);
-                *farms=(*farms)->next_farm;
+                sold_farm=*farms;
+                *farms=(*farms)->next_farm; /* grab the next farm before freeing, the memory is gone after */
+                mem_free(sold_farm);
                 *money+=50;
                 print_text("Farm Sold +$50\n");
                 break;

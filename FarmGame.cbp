@@ -43,6 +43,11 @@
 			<Option compile="0" />
 			<Option link="0" />
 		</Unit>
+		<Unit filename="src/economy.c">
+			<Option compilerVar="CC" />
+			<Option compile="0" />
+			<Option link="0" />
+		</Unit>
 		<Unit filename="src/fileswindows.c">
 			<Option compilerVar="CC" />
 			<Option compile="0" />

@@ -19,11 +19,28 @@ struct farm {
     struct farm* next_farm;
 };
 
+/* One year of a crop's market. These are kept newest first so graphs can look back in time */
+struct crop_year {
+    int year;
+    int price;
+    int supply;
+    int demand;
+    int rival_farms;
+    struct crop_year* next_year;
+};
+
 struct crop {
     int price;
+    int base_price;  /* what it sells for when supply matches demand */
     int mineral_add;
     int mineral_del;
-    char name[8];
+    int taste;       /* how many farms worth of it every 1000 townsfolk want to eat each year */
+    int rival_farms; /* how many farms other farmers are growing it on */
+    int supply;
+    int demand;
+    unsigned int color;
+    char name[12];
+    struct crop_year* history;
     struct crop* next_crop;
 };
 
@@ -47,33 +64,35 @@ struct farm* add_farm(struct farm* farms) {
     return new_farm;
 }
 
+void set_crop(struct crop* crop_iter,char* name,int mineral_add,int mineral_del,int base_price,unsigned int color) {
+    copy_string(crop_iter->name,name);
+    crop_iter->mineral_add=mineral_add;
+    crop_iter->mineral_del=mineral_del;
+    crop_iter->base_price=base_price;
+    crop_iter->price=base_price;
+    crop_iter->color=color;
+    crop_iter->taste=10;
+    crop_iter->rival_farms=9;
+    crop_iter->supply=0;
+    crop_iter->demand=0;
+    crop_iter->history=NULL;
+}
+
 struct crop* create_initial_crops() {
     int crop_length=4;
     struct crop *crops=(struct crop*)mem_alloc(crop_length*sizeof(struct crop));
     struct crop *crop_iter=crops;
 
-    copy_string(crop_iter->name,"Corn");
-    crop_iter->mineral_add=0;
-    crop_iter->mineral_del=1;
-    crop_iter->price=40;
+    set_crop(crop_iter,"Corn",0,1,40,YELLOW);
     crop_iter->next_crop=crop_iter+1;
     crop_iter=crop_iter->next_crop;
-    copy_string(crop_iter->name,"Beans");
-    crop_iter->mineral_add=1;
-    crop_iter->mineral_del=2;
-    crop_iter->price=40;
+    set_crop(crop_iter,"Beans",1,2,40,GREEN);
     crop_iter->next_crop=crop_iter+1;
     crop_iter=crop_iter->next_crop;
-    copy_string(crop_iter->name,"Squash");
-    crop_iter->mineral_add=3;
-    crop_iter->mineral_del=4;
-    crop_iter->price=40;
+    set_crop(crop_iter,"Squash",3,4,40,RED);
     crop_iter->next_crop=crop_iter+1;
     crop_iter=crop_iter->next_crop;
-    copy_string(crop_iter->name,"Potatoes");
-    crop_iter->mineral_add=4;
-    crop_iter->mineral_del=0;
-    crop_iter->price=40;
+    set_crop(crop_iter,"Potatoes",4,0,40,CYAN);
     crop_iter->next_crop=NULL;
 
     return crops;
