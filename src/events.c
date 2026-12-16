@@ -91,10 +91,12 @@ void say_farm(char* text,struct farm* farm) {
 
 void change_minerals(struct farm* farm,int change) {
     int n;
-    for (n=0;n<MINERALCOUNT;n++) {
-        farm->minerals[n]+=change;
-        if (farm->minerals[n]<0) { farm->minerals[n]=0; }
-    }
+    for (n=0;n<MINERALCOUNT;n++) { add_mineral(farm,n,change); }
+}
+
+/* the crop a farm is growing, or a random one if the farm is resting */
+struct crop* farm_crop(struct game* game,struct farm* farm) {
+    return crop_at(game->crops,(farm->current_crop==FARMRESTING)?random_crop(game):farm->current_crop);
 }
 
 void pay(struct game* game,char* text,int amount) {
@@ -220,7 +222,7 @@ void event_buried_treasure(struct game* game,const struct event_info* event,int*
 
 void event_county_fair(struct game* game,const struct event_info* event,int* ans,char* text) {
     struct farm *farm=random_farm(game);
-    text_add(text,"The ");text_add(text,crop_at(game->crops,farm->current_crop)->name);text_add(text," from ");say_farm(text,farm);
+    text_add(text,"The ");text_add(text,farm_crop(game,farm)->name);text_add(text," from ");say_farm(text,farm);
     text_add(text," won a blue ribbon at the county fair!");
     get_paid(game,text,25);
     tell_event(event,text,ans);
@@ -309,7 +311,7 @@ void event_fence_dispute(struct game* game,const struct event_info* event,int* a
 
 const char* option_bake_sale[]={ "Donate $10","Pretend you didn't see the sign" };
 void event_bake_sale(struct game* game,const struct event_info* event,int* ans,char* text) {
-    struct crop *crop=crop_at(game->crops,random_farm(game)->current_crop);
+    struct crop *crop=farm_crop(game,random_farm(game));
     text_add(text,"The church is having a bake sale. They'd love some help.");
     if (show_event(event,text,option_bake_sale,2,ans)==1) {
         game->money-=10;
@@ -669,32 +671,32 @@ void tell_new_crop(const struct event_info* event,int* ans,char* text,struct cro
 
 void event_new_wheat(struct game* game,const struct event_info* event,int* ans,char* text) {
     text_add(text,"Settlers brought Wheat seeds from back east. The mill in town will grind it into flour.");
-    tell_new_crop(event,ans,text,discover_crop(game,"Wheat",2,3,45,GOLD));
+    tell_new_crop(event,ans,text,discover_crop(game,"Wheat",2,0,45,GOLD));
 }
 
 void event_new_tomatoes(struct game* game,const struct event_info* event,int* ans,char* text) {
     text_add(text,"Everybody thought Tomatoes were poison until a man ate a whole basket of them on the courthouse steps and didn't die.");
-    tell_new_crop(event,ans,text,discover_crop(game,"Tomatoes",0,3,50,MAGENTA));
+    tell_new_crop(event,ans,text,discover_crop(game,"Tomatoes",4,1,50,MAGENTA));
 }
 
 void event_new_cotton(struct game* game,const struct event_info* event,int* ans,char* text) {
     text_add(text,"A cotton gin opened up in the next county over.");
-    tell_new_crop(event,ans,text,discover_crop(game,"Cotton",1,3,60,WHITE));
+    tell_new_crop(event,ans,text,discover_crop(game,"Cotton",1,0,60,WHITE));
 }
 
 void event_new_peanuts(struct game* game,const struct event_info* event,int* ans,char* text) {
     text_add(text,"A scientist figured out 300 things you can make out of Peanuts.");
-    tell_new_crop(event,ans,text,discover_crop(game,"Peanuts",0,4,40,BROWN));
+    tell_new_crop(event,ans,text,discover_crop(game,"Peanuts",0,2,40,BROWN));
 }
 
 void event_new_pumpkins(struct game* game,const struct event_info* event,int* ans,char* text) {
     text_add(text,"A traveling salesman sold you giant Pumpkin seeds. The kids want to carve faces in them.");
-    tell_new_crop(event,ans,text,discover_crop(game,"Pumpkins",2,1,35,ORANGE));
+    tell_new_crop(event,ans,text,discover_crop(game,"Pumpkins",3,4,35,ORANGE));
 }
 
 void event_new_tobacco(struct game* game,const struct event_info* event,int* ans,char* text) {
     text_add(text,"Folks in the city can't get enough Tobacco. A buyer is paying top dollar.");
-    tell_new_crop(event,ans,text,discover_crop(game,"Tobacco",4,2,65,OLIVE));
+    tell_new_crop(event,ans,text,discover_crop(game,"Tobacco",2,1,65,OLIVE));
 }
 
 /* the market */

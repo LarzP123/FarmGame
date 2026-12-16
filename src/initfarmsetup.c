@@ -4,11 +4,14 @@
 #define NULL ((void *)0)
 
 extern int print_text(const char* s);
+extern int print_char(char* c);
 extern void copy_string(char* s,char* d);
 extern void* mem_alloc(unsigned long size);
 extern void  mem_free(void* ptr);
 
 #define MINERALCOUNT 5
+#define MINERALMAX 10    /* 100% */
+#define FARMRESTING -2   /* current_crop when a farm is taking a year off */
 const char mineral_names[MINERALCOUNT][3]={ "N","K","Mo","P","C" };
 const unsigned int mineral_colors[MINERALCOUNT]={ RED,GREEN,BLUE,MAGENTA,YELLOW };
 
@@ -92,6 +95,36 @@ struct farm* add_farm(struct farm* farms) {
     return new_farm;
 }
 
+/* minerals stay between 0% and 100% */
+void add_mineral(struct farm* farm,int mineral,int amount) {
+    farm->minerals[mineral]+=amount;
+    if (farm->minerals[mineral]<0) { farm->minerals[mineral]=0; }
+    if (farm->minerals[mineral]>MINERALMAX) { farm->minerals[mineral]=MINERALMAX; }
+}
+
+/* a crop grows better when there's lots of what it uses up. 10% of it makes a 90% harvest, 40% or more makes 120% */
+int soil_percent(struct farm* farm,struct crop* crop) {
+    int level=farm->minerals[crop->mineral_del];
+    if (level>4) { level=4; }
+    return 80+10*level;
+}
+
+/* a farm taking the year off. Its two lowest minerals come back a little */
+void rest_farm(struct farm* farm) {
+    int n,lowest=0,second;
+    for (n=1;n<MINERALCOUNT;n++) {
+        if (farm->minerals[n]<farm->minerals[lowest]) { lowest=n; }
+    }
+    second=(lowest==0)?1:0;
+    for (n=0;n<MINERALCOUNT;n++) {
+        if (n!=lowest&&farm->minerals[n]<farm->minerals[second]) { second=n; }
+    }
+    add_mineral(farm,lowest,1);
+    add_mineral(farm,second,1);
+    print_text("Farm ");print_char(&farm->name);print_text(" rested this year. Its ");
+    print_text(mineral_names[lowest]);print_text(" and ");print_text(mineral_names[second]);print_text(" went up 10%\n");
+}
+
 void set_crop(struct crop* crop_iter,char* name,int mineral_add,int mineral_del,int base_price,unsigned int color) {
     copy_string(crop_iter->name,name);
     crop_iter->mineral_add=mineral_add;
@@ -111,16 +144,21 @@ struct crop* create_initial_crops() {
     struct crop *crops=(struct crop*)mem_alloc(crop_length*sizeof(struct crop));
     struct crop *crop_iter=crops;
 
-    set_crop(crop_iter,"Corn",0,1,40,YELLOW);
+    /* The four of them go in a circle: Beans make N, Corn turns N into C, Squash turns C into K, Potatoes turn K into P, and Beans need P.
+    Corn pays the best but eats Nitrogen, so you need Beans to keep it going */
+    set_crop(crop_iter,"Corn",4,0,50,YELLOW);
+    crop_iter->taste=12;
     crop_iter->next_crop=crop_iter+1;
     crop_iter=crop_iter->next_crop;
-    set_crop(crop_iter,"Beans",1,2,40,GREEN);
+    set_crop(crop_iter,"Beans",0,3,30,GREEN);
     crop_iter->next_crop=crop_iter+1;
     crop_iter=crop_iter->next_crop;
-    set_crop(crop_iter,"Squash",3,4,40,RED);
+    set_crop(crop_iter,"Squash",1,4,35,RED);
+    crop_iter->taste=9;
     crop_iter->next_crop=crop_iter+1;
     crop_iter=crop_iter->next_crop;
-    set_crop(crop_iter,"Potatoes",4,0,40,CYAN);
+    set_crop(crop_iter,"Potatoes",3,1,45,CYAN);
+    crop_iter->taste=11;
     crop_iter->next_crop=NULL;
 
     return crops;
