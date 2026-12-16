@@ -113,8 +113,9 @@ static void base64_encode(void* out,const unsigned char* in,unsigned long len) {
 
 static unsigned long b64_encoded_size(unsigned long raw) {
     unsigned long chars=((raw+2)/3)*4;
-    unsigned long newlines=chars/76;
-    return chars+newlines+1;
+    /* base64_encode puts a newline after every line, and a full last line already got one */
+    unsigned long newlines=(chars+75)/76;
+    return chars+newlines;
 }
 
 
