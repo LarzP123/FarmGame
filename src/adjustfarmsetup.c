@@ -314,6 +314,7 @@ int purchase_items(struct farm** farms,int* money,int* ans,struct effect** effec
     void *prompt_thread,*button_thread;
     struct farm *sold_farm;struct effect *effect_iter=*effects;
     int price=farm_price(*effects,count_farms(*farms)),sell_price=farm_price(*effects,count_farms(*farms)-1);
+    int effect_count_hit=0;
     char base_prompt[300];char effect_text[200];
 
     /* "1-Do Nothing, 2-Purchase Farm(-$50), 3-Sell Farm(+$40), ..." with every option translated on its own */
@@ -324,12 +325,16 @@ int purchase_items(struct farm** farms,int* money,int* ans,struct effect** effec
     text_add(base_prompt,"), 4-");text_add(base_prompt,tr("General Store"));text_add(base_prompt,", 5-");text_add(base_prompt,tr("Save Game"));
     text_add(base_prompt,", 6-");text_add(base_prompt,tr("Quit to Menu"));text_add(base_prompt,". ");text_add(base_prompt,tr("What do"));text_add(base_prompt,": ");
 
+    /* the base price, then every land boom or bust on top of it, then what it all adds up to */
+    say("Base farm price: $");print_int(farm_price(NULL,count_farms(*farms)));say("\n");
     for (;effect_iter!=NULL;effect_iter=effect_iter->next_effect) {
         if (effect_iter->category==EFFECTLANDPRICE) {
             effect_description(effect_text,effect_iter,crops);
             say(effect_text);say("\n");
+            effect_count_hit++;
         }
     }
+    if (effect_count_hit!=0) { say("Total farm price: $");print_int(price);say("\n"); }
     say("Every farm you own makes the next one cost $10 more.\n");
     say("Money: $");print_int(*money);say("\n");
 

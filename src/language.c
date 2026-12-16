@@ -95,6 +95,8 @@ const struct phrase phrases[]={
     { "General Store","Tienda General","Bazar","Gemischtwarenladen" },
     { "Save Game","Guardar Juego","Sauvegarder","Spiel Speichern" },
     { "Quit to Menu","Salir al Menu","Retour au Menu","Zum Hauptmenu" },
+    { "Base farm price","Precio base de granja","Prix de base d'une ferme","Grundpreis fuer einen Hof" },
+    { "Total farm price","Precio total de granja","Prix total d'une ferme","Gesamtpreis fuer einen Hof" },
     { "Every farm you own makes the next one cost $10 more","Cada granja que tienes hace que la siguiente cueste $10 mas","Chaque ferme que vous avez rend la suivante $10 plus chere","Jeder Hof, den du hast, macht den naechsten $10 teurer" },
     { "Farm Purchased","Granja Comprada","Ferme Achetee","Hof Gekauft" },
     { "Farm Sold","Granja Vendida","Ferme Vendue","Hof Verkauft" },
