@@ -8,6 +8,7 @@ extern unsigned long my_strlen(const char* s);
 
 #include "gfx.c"
 #include "initfarmsetup.c"
+#include "effects.c"
 
 /*
 How the market works:
@@ -18,6 +19,7 @@ How the market works:
   They always chase last year's price, so if everybody piles into Corn the Corn price crashes the next year.
 - If food gets too expensive folks switch to other crops and people move away. Cheap food makes the town boom.
 - The weather changes how much everybody harvests.
+- Random events can mess with all of it (see effects.c and events.c).
 If you watch the graphs you can see where the rivals are going and plant the other thing.
 */
 
@@ -106,15 +108,16 @@ void add_news(struct market* market,const char* part_1,const char* part_2,const 
     if (market->news_count>=MAXNEWS) { return; }
     line=market->news[market->news_count++];
     /* NEWSLEN is long enough for the longest headline + crop name */
-    copy_string(line,(char*)part_1);
-    copy_string(line+my_strlen(line),(char*)part_2);
-    copy_string(line+my_strlen(line),(char*)part_3);
+    line[0]='\0';
+    text_add(line,part_1);
+    text_add(line,part_2);
+    text_add(line,part_3);
 }
 
-int player_farms_growing(struct farm* farms,int crop_n) {
+int player_farms_growing(struct farm* farms,int crop_n,struct effect* effects) {
     int count=0;
     while (farms!=NULL) {
-        if (farms->current_crop==crop_n) { count++; }
+        if (farms->current_crop==crop_n&&!effect_active(effects,EFFECTDROUGHT,farms->name)) { count++; }
         farms=farms->next_farm;
     }
     return count;
@@ -127,27 +130,30 @@ int count_crops(struct crop* crops) {
 }
 
 /* Every crop gets sold. Supply and demand set this year's price */
-void market_harvest(struct market* market,struct farm* farms,struct crop* crops,int year) {
+void market_harvest(struct market* market,struct farm* farms,struct crop* crops,struct effect* effects,int year) {
     struct crop *crop_iter=crops;
     struct crop_year *new_year;
-    int crop_n=0,index_acc=0,old_price;
+    int crop_n=0,index_acc=0,old_price,rival_supply;
 
     market->news_count=0;
-    market->weather=rand_range(85,115);
+    market->weather=effect_percent(effects,EFFECTWEATHER,ALLTARGETS,rand_range(85,115));
     if (market->weather>=110) { add_news(market,"Great growing weather! Everybody harvested extra.","",""); }
     if (market->weather<=90) { add_news(market,"A rough growing season. Harvests came in light.","",""); }
 
     while (crop_iter!=NULL) {
         old_price=crop_iter->price;
 
-        crop_iter->supply=crop_iter->rival_farms*(market->weather+rand_range(-10,10))/100+player_farms_growing(farms,crop_n);
+        rival_supply=effect_percent(effects,EFFECTRIVALS,crop_n,crop_iter->rival_farms*(market->weather+rand_range(-10,10))/100);
+        if (effect_active(effects,EFFECTBUGS,crop_n)||effect_active(effects,EFFECTBLIGHT,crop_n)) { rival_supply/=2; }
+        crop_iter->supply=rival_supply+player_farms_growing(farms,crop_n,effects);
         if (crop_iter->supply<1) { crop_iter->supply=1; }
-        crop_iter->demand=market->population*crop_iter->taste/1000;
+        crop_iter->demand=effect_percent(effects,EFFECTDEMAND,crop_n,market->population*crop_iter->taste/1000);
         if (crop_iter->demand<1) { crop_iter->demand=1; }
 
         crop_iter->price=crop_iter->base_price*crop_iter->demand/crop_iter->supply;
         if (crop_iter->price>crop_iter->base_price*3) { crop_iter->price=crop_iter->base_price*3; }
         if (crop_iter->price<crop_iter->base_price/5) { crop_iter->price=crop_iter->base_price/5; }
+        if (effect_active(effects,EFFECTCRASH,crop_n)) { crop_iter->price=0; }
         index_acc+=crop_iter->price*100/crop_iter->base_price;
 
         if (crop_iter->price>=old_price*13/10) { add_news(market,crop_iter->name,news_shortage[rand_range(0,4)],""); }
@@ -409,7 +415,7 @@ void print_market_graph(struct market* market,struct crop* crops,int graph) {
     }
 }
 
-void print_market_report(struct market* market,struct crop* crops) {
+void print_market_report(struct market* market,struct crop* crops,struct effect* effects) {
     struct crop *crop_iter;
     int i,old_price;
 
@@ -435,6 +441,7 @@ void print_market_report(struct market* market,struct crop* crops) {
     for (i=0;i<market->news_count;i++) {
         print_text(" * ");print_text(market->news[i]);print_text("\n");
     }
+    print_effects(effects,crops);
 }
 
 /* ─── GUI graphs ─────────────────────────────────────────────────── */
@@ -553,13 +560,15 @@ void gui_rival_pie(struct crop* crops) {
     }
 }
 
-void gui_market_report(struct market* market,struct crop* crops,int graph) {
+void gui_market_report(struct market* market,struct crop* crops,struct effect* effects,int graph) {
     char* labels[]={ "Continue","Crop Prices","Supply/Demand","Rival Plans","Population","Your Money","Food Prices" };
     int values[MAXCROPS*GRAPHYEARS];
     unsigned int colors[MAXCROPS];
     struct crop *crop_iter;
     int n,count=0,series=0;
     unsigned int line_color[1];
+    char effect_text[120];
+    int news_y=440;
 
     if (!gfx_present()) { return; }
     gfx_clear(15);
@@ -600,16 +609,22 @@ void gui_market_report(struct market* market,struct crop* crops,int graph) {
     }
 
     for (n=0;n<market->news_count;n++) {
-        gfx_draw_string(10,440+n*12,market->news[n],YELLOW);
+        gfx_draw_string(10,news_y,market->news[n],YELLOW);
+        news_y+=12;
+    }
+    for (;effects!=NULL&&news_y<580;effects=effects->next_effect) {
+        effect_description(effect_text,effects,crops);
+        gfx_draw_string(gfx_draw_string(10,news_y,"Ongoing: ",CYAN),news_y,effect_text,CYAN);
+        news_y+=12;
     }
 }
 
-void market_report_menu(struct market* market,struct crop* crops,int money,int year,int* ans) {
+void market_report_menu(struct market* market,struct crop* crops,struct effect* effects,int money,int year,int* ans) {
     char* base_prompt="1-Continue, 2-Crop Prices, 3-Supply/Demand, 4-Rival Plans, 5-Population, 6-Your Money, 7-Food Prices. What do: ";
     int graph=2;
 
-    print_market_report(market,crops);
-    gui_market_report(market,crops,graph);
+    print_market_report(market,crops,effects);
+    gui_market_report(market,crops,effects,graph);
     print_text(base_prompt);
     *ans=0;
 
@@ -626,7 +641,7 @@ void market_report_menu(struct market* market,struct crop* crops,int money,int y
             print_market_graph(market,crops,graph);
             free_buttons();
             gui_basic_utils(money,year);
-            gui_market_report(market,crops,graph);
+            gui_market_report(market,crops,effects,graph);
         }
         *ans=0;
         print_text(base_prompt);

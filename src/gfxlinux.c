@@ -155,6 +155,11 @@ extern int XPutImage(struct _XDisplay *,unsigned long,struct _XGC *,struct XImag
 #define YELLOW  COLRGB(255,255,0  )
 #define CYAN    COLRGB(0  ,255,255)
 #define MAGENTA COLRGB(255,0  ,255)
+#define ORANGE  COLRGB(255,140,0  )
+#define GOLD    COLRGB(255,215,120)
+#define BROWN   COLRGB(170,100,40 )
+#define OLIVE   COLRGB(130,170,40 )
+#define GRAY    COLRGB(128,128,128)
 
 /* utils.asm */
 extern int  abs_val(int x);

@@ -1,0 +1,174 @@
+#ifndef EFFECTS
+#define EFFECTS
+
+extern unsigned long my_strlen(const char* s);
+extern int print_int(int num);
+extern int print_char(char* c);
+
+#include "gfx.c"
+#include "initfarmsetup.c"
+
+/*
+Effects are things that last a while after a random event, like a drought or a bank loan.
+They're kept in a linked list and every year their duration ticks down until they go away.
+target says what they hit: a farm's letter, a crop's spot in the crop list, or ALLTARGETS for everything.
+Percent effects stack by multiplying, so two 50% harvests makes a 25% harvest.
+*/
+
+#define ALLTARGETS -1
+
+/* farm effects. target is a farm's letter */
+#define EFFECTDROUGHT 0   /* the farm makes $0 */
+#define EFFECTHARVEST 1   /* the farm makes magnitude percent of normal */
+/* crop effects. target is the crop's spot in the list */
+#define EFFECTBUGS 2      /* nobody can plant it, and rivals only harvest half */
+#define EFFECTBLIGHT 3    /* it rots in the field. Your farms make $0 from it and rivals only harvest half */
+#define EFFECTDEMAND 4    /* townsfolk want magnitude percent of what they normally do */
+#define EFFECTCRASH 5     /* it sells for $0 */
+#define EFFECTRIVALS 6    /* rivals and merchants bring in magnitude percent of what they normally do */
+/* everything effects */
+#define EFFECTLOAN 7      /* pay magnitude every year */
+#define EFFECTLANDPRICE 8 /* farms cost magnitude more to buy and sell */
+#define EFFECTWEATHER 9   /* everybody's harvest weather is magnitude percent of normal */
+#define EFFECTEXPENSES 10 /* every farm costs magnitude more to run each year */
+
+struct effect {
+    int category;
+    int duration;  /* years left */
+    int magnitude;
+    int target;
+    const char* name;
+    struct effect* next_effect;
+};
+
+/* ─── text building, used for event and effect text ─────────────── */
+
+void text_add(char* text,const char* add) {
+    copy_string(text+my_strlen(text),(char*)add);
+}
+
+void text_add_int(char* text,int num) {
+    char num_buf[12];
+    int_to_str(num,num_buf);
+    text_add(text,num_buf);
+}
+
+void text_add_char(char* text,char add) {
+    char char_buf[2];
+    char_buf[0]=add;char_buf[1]='\0';
+    text_add(text,char_buf);
+}
+
+/* ─── effects ──────────────────────────────────────────────────── */
+
+struct effect* add_effect(struct effect* effects,int category,int duration,int magnitude,int target,const char* name) {
+    struct effect *new_effect=(struct effect*)mem_alloc(sizeof(struct effect));
+    new_effect->category=category;
+    new_effect->duration=duration;
+    new_effect->magnitude=magnitude;
+    new_effect->target=target;
+    new_effect->name=name;
+    new_effect->next_effect=effects;
+    return new_effect;
+}
+
+int effect_hits(struct effect* effect,int category,int target) {
+    return effect->category==category&&(effect->target==target||effect->target==ALLTARGETS||target==ALLTARGETS);
+}
+
+int effect_active(struct effect* effects,int category,int target) {
+    while (effects!=NULL) {
+        if (effect_hits(effects,category,target)) { return 1; }
+        effects=effects->next_effect;
+    }
+    return 0;
+}
+
+int effect_total(struct effect* effects,int category,int target) {
+    int total=0;
+    while (effects!=NULL) {
+        if (effect_hits(effects,category,target)) { total+=effects->magnitude; }
+        effects=effects->next_effect;
+    }
+    return total;
+}
+
+int effect_percent(struct effect* effects,int category,int target,int value) {
+    while (effects!=NULL) {
+        if (effect_hits(effects,category,target)) { value=value*effects->magnitude/100; }
+        effects=effects->next_effect;
+    }
+    return value;
+}
+
+int effect_targets_farm(int category) {
+    return category==EFFECTDROUGHT||category==EFFECTHARVEST;
+}
+
+int effect_targets_crop(int category) {
+    return category>=EFFECTBUGS&&category<=EFFECTRIVALS;
+}
+
+struct crop* crop_at(struct crop* crops,int index) {
+    while (crops!=NULL&&index-->0) { crops=crops->next_crop; }
+    return crops;
+}
+
+/* builds something like "Drought on Farm B (2 years left)" */
+void effect_description(char* text,struct effect* effect,struct crop* crops) {
+    struct crop *target_crop;
+    text[0]='\0';
+    text_add(text,effect->name);
+    if (effect->target!=ALLTARGETS&&effect_targets_farm(effect->category)) {
+        text_add(text," on Farm ");
+        text_add_char(text,(char)effect->target);
+    }
+    target_crop=crop_at(crops,effect->target);
+    if (effect->target!=ALLTARGETS&&effect_targets_crop(effect->category)&&target_crop!=NULL) {
+        text_add(text," (");text_add(text,target_crop->name);text_add(text,")");
+    }
+    if (effect->category==EFFECTLOAN) { text_add(text,": $");text_add_int(text,effect->magnitude);text_add(text," a year"); }
+    if (effect->category==EFFECTLANDPRICE) {
+        text_add(text,": farms ");text_add(text,(effect->magnitude>=0)?"+$":"-$");text_add_int(text,abs_val(effect->magnitude));
+    }
+    if (effect->category==EFFECTEXPENSES) {
+        text_add(text,": ");text_add(text,(effect->magnitude>=0)?"+$":"-$");text_add_int(text,abs_val(effect->magnitude));text_add(text," per farm");
+    }
+    if (effect->duration==1) {
+        text_add(text," - this year");
+    } else {
+        text_add(text," - ");text_add_int(text,effect->duration);text_add(text," years left");
+    }
+}
+
+void print_effects(struct effect* effects,struct crop* crops) {
+    char text[120];
+    if (effects!=NULL) { print_text("Ongoing:\n"); }
+    while (effects!=NULL) {
+        effect_description(text,effects,crops);
+        print_text(" ~ ");print_text(text);print_text("\n");
+        effects=effects->next_effect;
+    }
+}
+
+/* every effect gets one year closer to ending. Returns the new start of the list */
+struct effect* tick_effects(struct effect* effects) {
+    struct effect *effect_iter=effects,*prev_effect=NULL,*next;
+    while (effect_iter!=NULL) {
+        next=effect_iter->next_effect;
+        effect_iter->duration--;
+        if (effect_iter->duration<=0) {
+            if (effect_iter->duration==0) {
+                print_text(effect_iter->name);print_text(" is over.\n");
+            }
+            if (prev_effect==NULL) { effects=next; } else { prev_effect->next_effect=next; }
+            mem_free(effect_iter);
+        } else {
+            prev_effect=effect_iter;
+        }
+        effect_iter=next;
+    }
+    return effects;
+}
+
+#endif

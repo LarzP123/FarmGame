@@ -24,6 +24,22 @@ Crop prices are set by supply and demand, so if you watch the market you can see
 Every year there's a Market Report with graphs of crop prices, supply vs demand, what the rivals are planting next year, the town's population,
 your money, and the food price index. The graphs are drawn in the GUI and also printed as text graphs in the terminal.
 
+# Random Events
+
+Every year something might happen. There are 70 events in `src/events.c` and some of them ask you to make a choice.
+
+- Money: bandits, rich uncles, card games with strangers, snake oil salesmen, barn fires, bake sales
+- Weather: droughts, floods, hail, tornados, locusts, early frost. A drought or blight on a farm makes its harvest worth $0
+- Land: land booms and busts change what farms cost. Strike oil and somebody might buy the farm
+- New crops: Wheat, Tomatoes, Cotton, Peanuts, Pumpkins and Tobacco can show up in the county (up to 8 crops)
+- Market: fads, health scares, army contracts, cheap imports that crash a crop to $0
+- History: some things happen on their real year, like the Year Without Summer (1816), the Erie Canal (1825),
+the Gold Rush (1849), the Civil War (1861), the Homestead Act (1862) and the bank panics
+
+Events that last more than a year show up as "Ongoing:" in the Market Report. To add a new one, add a row to the
+`events` table in `src/events.c` with a name, an icon letter, a color, how likely it is, the years it can happen in, and a function
+that makes it happen.
+
 # Design Notes
 
 ### Most of this is bad for big projects, but is fun to do here
