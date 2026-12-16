@@ -129,19 +129,18 @@ void gui_event(const struct event_info* event,const char* text,const char** opti
     int n,text_bottom;
 
     if (!gfx_present()) { return; }
-    gfx_clear(15);
+    ui_screen(event->name,event->color);
 
-    gfx_rect(40,30,720,540,WHITE);
-    gfx_draw_string(60,40,"News from around the county",WHITE);
-    gfx_rect(60,60,100,100,event->color);
-    gfx_rect_hatch(61,61,98,98,event->color,6);
-    gfx_draw_big_char(70,70,event->icon,10,event->color);
-    gfx_draw_big_string(190,70,event->name,2,event->color);
-    text_bottom=gfx_draw_wrapped(190,100,64,text,WHITE);
+    /* the event's picture goes in the corner, where every event puts it */
+    gfx_rect(SCREENW-UILEFT-100,UITITLEY,100,100,event->color);
+    gfx_rect_hatch(SCREENW-UILEFT-99,UITITLEY+1,98,98,event->color,6);
+    gfx_draw_big_char(SCREENW-UILEFT-90,UITITLEY+10,event->icon,10,event->color);
 
-    for (n=0;n<option_count;n++) {
-        add_button(190,(text_bottom>180?text_bottom:180)+20+n*45,450,35,(char*)options[n],n+1,0,0);
-    }
+    text_bottom=gfx_draw_wrapped(UILEFT,UITOP,76,text,WHITE);
+    if (text_bottom<UITITLEY+110) { text_bottom=UITITLEY+110; }
+    /* event choices can be long, so these buttons go most of the way across */
+    for (n=0;n<option_count;n++) { add_button(UILEFT,text_bottom+10+n*UIROW,SCREENW-2*UILEFT-120,UIBUTTONH,(char*)options[n],n+1,0,0); }
+    ui_hint("News from around the county");
 }
 
 /* shows the event in the terminal and GUI. Returns which option they picked */
@@ -158,6 +157,8 @@ int show_event(const struct event_info* event,const char* text,const char** opti
 
     say("\n*** ");say(event->name);say(" ***\n");
     say(text);say("\n");
+    /* news that only needs an OK waits for the Year Report, so it doesn't stop you every time */
+    if (option_count==1&&year_news_add(event->name,event->color,text)) { return 1; }
     gui_event(event,text,options,option_count);
     say(prompt);
     *ans=0;
@@ -856,7 +857,8 @@ void event_traveling_salesman(struct game* game,const struct event_info* event,i
         }
     }
     price=game->items.price[item]*3/4;
-    text_add(text,"A traveling salesman has a ");text_add(text,items_table[item].name);text_add(text," in his wagon. ");
+    /* "an Aqueduct", "a Mule" */
+    text_add(text,is_vowel(items_table[item].name[0])?"A traveling salesman has an ":"A traveling salesman has a ");text_add(text,items_table[item].name);text_add(text," in his wagon. ");
     text_add(text,items_table[item].about);
     text_add(text," He'll sell it for $");text_add_int(text,price);text_add(text,". The General Store doesn't have one.");
     if (farm!=NULL) { text_add(text," He'll set it up on ");say_farm(text,farm);text_add(text,"."); }

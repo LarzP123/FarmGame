@@ -65,6 +65,17 @@ void text_add_char(char* text,char add) {
     text_add(text,char_buf);
 }
 
+/* builds "1-New Game, 2-How to Play. What do: " */
+void options_prompt(char* prompt,const char** options,int option_count) {
+    int n;
+    prompt[0]='\0';
+    for (n=0;n<option_count;n++) {
+        if (n>0) { text_add(prompt,", "); }
+        text_add_int(prompt,n+1);text_add(prompt,"-");text_add(prompt,tr(options[n]));
+    }
+    text_add(prompt,". ");text_add(prompt,tr("What do"));text_add(prompt,": ");
+}
+
 /* ─── effects ──────────────────────────────────────────────────── */
 
 struct effect* add_effect(struct effect* effects,int category,int duration,int magnitude,int target,const char* name) {

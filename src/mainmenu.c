@@ -43,16 +43,6 @@ int wait_for_pick(const char* prompt,int option_count,int* ans) {
     return *ans;
 }
 
-/* builds "1-New Game, 2-How to Play. What do: " */
-void options_prompt(char* prompt,const char** options,int option_count) {
-    int n;
-    prompt[0]='\0';
-    for (n=0;n<option_count;n++) {
-        if (n>0) { text_add(prompt,", "); }
-        text_add_int(prompt,n+1);text_add(prompt,"-");text_add(prompt,tr(options[n]));
-    }
-    text_add(prompt,". ");text_add(prompt,tr("What do"));text_add(prompt,": ");
-}
 
 /* ─── the title screen ──────────────────────────────────────────── */
 
@@ -124,7 +114,7 @@ void gui_title_screen(const char** options,int option_count) {
     }
 
     for (n=0;n<option_count;n++) {
-        add_button(480,180+n*44,260,36,(char*)options[n],n+1,0,0);
+        add_button(480,180+n*UIROW,UIBUTTONW,UIBUTTONH,(char*)options[n],n+1,0,0);
     }
 }
 
@@ -148,15 +138,9 @@ void gui_menu(const char* title,const char* text,const char** options,const char
     int n,text_bottom;
 
     if (!gfx_present()) { return; }
-    gfx_clear(15);
-    /* long titles in some languages don't fit big, so they're drawn small */
-    gfx_draw_big_string(40,30,title,(my_strlen(tr(title))*16>720)?1:2,YELLOW);
-    text_bottom=gfx_draw_wrapped(40,60,90,text,WHITE);
-    if (text_bottom<100) { text_bottom=100; }
-    for (n=0;n<option_count;n++) {
-        add_button(40,text_bottom+10+n*45,260,35,(char*)options[n],n+1,0,0);
-        if (abouts!=NULL) { gfx_draw_wrapped(315,text_bottom+16+n*45,58,abouts[n],GRAY); }
-    }
+    ui_screen(title,YELLOW);
+    text_bottom=(text[0]!='\0')?gfx_draw_wrapped(UILEFT,UITOP,92,text,WHITE)+8:UITOP;
+    for (n=0;n<option_count;n++) { ui_button(text_bottom,n,options[n],(abouts!=NULL)?abouts[n]:NULL,0); }
 }
 
 int menu_screen(const char* title,const char* text,const char** options,const char** abouts,int option_count,int* ans) {
@@ -184,9 +168,9 @@ const char* howto_pages[HOWTOPAGES]={
     "1. Something might happen. Bandits, droughts, rich uncles, who knows.\n"
     "2. Your farms harvest and you get paid for whatever they grew.\n"
     "3. You pay to run your farms.\n"
-    "4. The Market Report shows what's going on in town.\n"
-    "5. You can buy a farm, sell a farm, go to the General Store, or save.\n"
-    "6. You pick what every farm plants next year.\n\n"
+    "4. The Year Report shows what your farms made, the news, and what's going on in town.\n"
+    "5. In Town you can buy a farm, sell a farm, go to the General Store, or save.\n"
+    "6. You pick what every farm plants next year, or hit Plant for Me and it picks the best crop for you.\n\n"
     "Type the number of what you want in the terminal, or click a button. "
     "When the game is over you get a rank for how rich you are.\n\n"
     "The game saves itself at the start of every year. Load Game on the main menu picks up where you left off "
@@ -202,15 +186,15 @@ const char* howto_pages[HOWTOPAGES]={
     "Crop prices come from supply and demand. Everybody in town eats, and rival farmers grow crops too. "
     "Your farms count, so if every farm you have grows Corn you will crash the Corn price yourself.\n\n"
     "Rival farmers chase last year's prices. Whatever paid great this year will have lots of farmers next year, "
-    "and then the price drops. Check Rival Plans in the Market Report to see what they're planting.\n\n"
+    "and then the price drops. Check Rival Plans in the Year Report to see what they're planting.\n\n"
     "Every farm you own makes the next one cost $10 more.",
 
     "Lots of things can happen: droughts, locusts, card games, snake oil, new crops showing up, "
-    "and real history like the Gold Rush. Some events ask you what to do.\n\n"
-    "Some things stick around for a while. They show up as Ongoing in the Market Report. "
+    "and real history like the Gold Rush. Some events ask you what to do. The rest wait for you as News in the Year Report.\n\n"
+    "Some things stick around for a while. They show up as Ongoing in the Year Report. "
     "A few stay until you do something about them, like a Dry Creek that needs an Aqueduct.",
 
-    "Pick General Store on the buy and sell farms menu. New things show up as the years go by, "
+    "Pick General Store in Town. New things show up as the years go by, "
     "and every game gets a different set.\n\n"
     "Tools make harvests bigger. Fertilizer keeps minerals up. Mills and kitchens make one crop sell for more. "
     "A Guard Dog keeps the bandits away.\n\n"
@@ -224,9 +208,9 @@ const char* howto_translated[TABLELANGS][HOWTOPAGES]={
         "1. Puede pasar algo. Bandidos, sequias, tios ricos, quien sabe.\n"
         "2. Tus granjas cosechan y te pagan por lo que crecio.\n"
         "3. Pagas para mantener tus granjas.\n"
-        "4. El Informe del Mercado muestra lo que pasa en el pueblo.\n"
-        "5. Puedes comprar una granja, vender una, ir a la Tienda General o guardar.\n"
-        "6. Eliges lo que cada granja planta la proxima temporada.\n\n"
+        "4. El Informe Anual muestra lo que ganaron tus granjas, las noticias y lo que pasa en el pueblo.\n"
+        "5. En el Pueblo puedes comprar una granja, vender una, ir a la Tienda General o guardar.\n"
+        "6. Eliges lo que cada granja planta la proxima temporada, o tocas Planta por Mi y elige el mejor cultivo.\n\n"
         "Escribe el numero de lo que quieres en la terminal, o haz clic en un boton. "
         "Al final del juego te dan un rango segun lo rico que seas.\n\n"
         "El juego se guarda solo al inicio de cada temporada. Cargar Juego en el menu principal sigue donde lo dejaste "
@@ -242,15 +226,15 @@ const char* howto_translated[TABLELANGS][HOWTOPAGES]={
         "Los precios vienen de la oferta y la demanda. Todo el pueblo come, y los granjeros rivales tambien cultivan. "
         "Tus granjas cuentan, asi que si todas tus granjas plantan Maiz tu mismo vas a hundir el precio del Maiz.\n\n"
         "Los rivales persiguen los precios de la temporada pasada. Lo que pago bien esta temporada tendra muchos granjeros la proxima, "
-        "y luego el precio baja. Mira Planes Rivales en el Informe del Mercado para ver que van a plantar.\n\n"
+        "y luego el precio baja. Mira Planes Rivales en el Informe Anual para ver que van a plantar.\n\n"
         "Cada granja que tienes hace que la siguiente cueste $10 mas.",
 
         "Pueden pasar muchas cosas: sequias, langostas, partidas de cartas, remedios milagrosos, cultivos nuevos, "
-        "e historia de verdad como la Fiebre del Oro. Algunos eventos te preguntan que hacer.\n\n"
-        "Algunas cosas duran un tiempo. Salen como En curso en el Informe del Mercado. "
+        "e historia de verdad como la Fiebre del Oro. Algunos eventos te preguntan que hacer. Los demas te esperan como Noticias en el Informe Anual.\n\n"
+        "Algunas cosas duran un tiempo. Salen como En curso en el Informe Anual. "
         "Unas pocas se quedan hasta que hagas algo, como un Arroyo Seco que necesita un Acueducto.",
 
-        "Elige Tienda General en el menu de comprar y vender granjas. Llegan cosas nuevas con el tiempo, "
+        "Elige Tienda General en el Pueblo. Llegan cosas nuevas con el tiempo, "
         "y cada juego tiene cosas distintas.\n\n"
         "Las herramientas agrandan las cosechas. El abono mantiene los minerales. Los molinos y cocinas hacen que un cultivo "
         "se venda por mas. Un Perro Guardian espanta a los bandidos.\n\n"
@@ -261,9 +245,9 @@ const char* howto_translated[TABLELANGS][HOWTOPAGES]={
         "1. Il peut arriver quelque chose. Bandits, secheresses, oncles riches, qui sait.\n"
         "2. Vos fermes recoltent et on vous paie pour ce qui a pousse.\n"
         "3. Vous payez pour faire tourner vos fermes.\n"
-        "4. Le Rapport du Marche montre ce qui se passe en ville.\n"
-        "5. Vous pouvez acheter une ferme, en vendre une, aller au Bazar ou sauvegarder.\n"
-        "6. Vous choisissez ce que chaque ferme plante l'annee prochaine.\n\n"
+        "4. Le Bilan de l'Annee montre ce que vos fermes ont gagne, les nouvelles et ce qui se passe en ville.\n"
+        "5. En Ville vous pouvez acheter une ferme, en vendre une, aller au Bazar ou sauvegarder.\n"
+        "6. Vous choisissez ce que chaque ferme plante l'annee prochaine, ou Plantez pour Moi choisit la meilleure culture.\n\n"
         "Tapez le numero de ce que vous voulez dans le terminal, ou cliquez sur un bouton. "
         "A la fin de la partie vous recevez un rang selon votre richesse.\n\n"
         "La partie se sauvegarde toute seule au debut de chaque annee. Charger dans le menu principal reprend ou vous en etiez "
@@ -279,15 +263,15 @@ const char* howto_translated[TABLELANGS][HOWTOPAGES]={
         "Les prix viennent de l'offre et de la demande. Toute la ville mange, et les fermiers rivaux cultivent aussi. "
         "Vos fermes comptent, donc si toutes vos fermes font du Mais vous ferez vous-meme chuter le prix du Mais.\n\n"
         "Les rivaux courent apres les prix de l'an dernier. Ce qui a bien paye cette annee aura plein de fermiers l'an prochain, "
-        "et puis le prix baisse. Regardez Plans Rivaux dans le Rapport du Marche pour voir ce qu'ils plantent.\n\n"
+        "et puis le prix baisse. Regardez Plans Rivaux dans le Bilan de l'Annee pour voir ce qu'ils plantent.\n\n"
         "Chaque ferme que vous avez rend la suivante $10 plus chere.",
 
         "Plein de choses peuvent arriver: secheresses, sauterelles, parties de cartes, remedes miracles, nouvelles cultures, "
-        "et de la vraie histoire comme la Ruee vers l'Or. Certains evenements vous demandent quoi faire.\n\n"
-        "Certaines choses durent un moment. Elles apparaissent comme En cours dans le Rapport du Marche. "
+        "et de la vraie histoire comme la Ruee vers l'Or. Certains evenements vous demandent quoi faire. Les autres vous attendent dans les Nouvelles du Bilan de l'Annee.\n\n"
+        "Certaines choses durent un moment. Elles apparaissent comme En cours dans le Bilan de l'Annee. "
         "Quelques-unes restent jusqu'a ce que vous agissiez, comme un Ruisseau a Sec qui a besoin d'un Aqueduc.",
 
-        "Choisissez Bazar dans le menu pour acheter et vendre des fermes. De nouvelles choses arrivent au fil des ans, "
+        "Choisissez Bazar en Ville. De nouvelles choses arrivent au fil des ans, "
         "et chaque partie en a des differentes.\n\n"
         "Les outils agrandissent les recoltes. L'engrais garde les mineraux. Les moulins et cuisines font mieux vendre "
         "une culture. Un Chien de Garde eloigne les bandits.\n\n"
@@ -298,9 +282,9 @@ const char* howto_translated[TABLELANGS][HOWTOPAGES]={
         "1. Vielleicht passiert etwas. Banditen, Duerren, reiche Onkel, wer weiss.\n"
         "2. Deine Hoefe ernten und du bekommst Geld fuer alles, was gewachsen ist.\n"
         "3. Du bezahlst, um deine Hoefe zu betreiben.\n"
-        "4. Der Marktbericht zeigt, was in der Stadt los ist.\n"
-        "5. Du kannst einen Hof kaufen, einen verkaufen, in den Gemischtwarenladen gehen oder speichern.\n"
-        "6. Du waehlst, was jeder Hof naechstes Jahr anpflanzt.\n\n"
+        "4. Der Jahresbericht zeigt, was deine Hoefe verdient haben, die Neuigkeiten und was in der Stadt los ist.\n"
+        "5. In der Stadt kannst du einen Hof kaufen, einen verkaufen, in den Gemischtwarenladen gehen oder speichern.\n"
+        "6. Du waehlst, was jeder Hof naechstes Jahr anpflanzt, oder Pflanz fuer Mich nimmt die beste Pflanze.\n\n"
         "Tipp die Nummer von dem, was du willst, ins Terminal, oder klick auf einen Knopf. "
         "Am Ende bekommst du einen Rang, je nachdem wie reich du bist.\n\n"
         "Das Spiel speichert sich am Anfang jedes Jahres selbst. Spiel Laden im Hauptmenu macht da weiter, wo du aufgehoert hast, "
@@ -316,15 +300,15 @@ const char* howto_translated[TABLELANGS][HOWTOPAGES]={
         "Preise kommen von Angebot und Nachfrage. Die ganze Stadt isst, und rivalisierende Bauern pflanzen auch. "
         "Deine Hoefe zaehlen mit, also wenn alle deine Hoefe Mais anbauen, ruinierst du den Maispreis selbst.\n\n"
         "Die Rivalen jagen den Preisen vom letzten Jahr hinterher. Was dieses Jahr gut bezahlt hat, hat naechstes Jahr viele Bauern, "
-        "und dann faellt der Preis. Schau dir Rivalenplaene im Marktbericht an, um zu sehen, was sie pflanzen.\n\n"
+        "und dann faellt der Preis. Schau dir Rivalenplaene im Jahresbericht an, um zu sehen, was sie pflanzen.\n\n"
         "Jeder Hof, den du hast, macht den naechsten $10 teurer.",
 
         "Vieles kann passieren: Duerren, Heuschrecken, Kartenspiele, Wundermittel, neue Pflanzen, "
-        "und echte Geschichte wie der Goldrausch. Manche Ereignisse fragen dich, was du tun willst.\n\n"
-        "Manches bleibt eine Weile. Es steht als Laufend im Marktbericht. "
+        "und echte Geschichte wie der Goldrausch. Manche Ereignisse fragen dich, was du tun willst. Der Rest wartet als Neuigkeiten im Jahresbericht.\n\n"
+        "Manches bleibt eine Weile. Es steht als Laufend im Jahresbericht. "
         "Ein paar Sachen bleiben, bis du etwas dagegen tust, wie ein Ausgetrockneter Bach, der ein Aquaedukt braucht.",
 
-        "Waehle Gemischtwarenladen im Menu zum Kaufen und Verkaufen von Hoefen. Mit den Jahren kommen neue Sachen, "
+        "Waehle Gemischtwarenladen in der Stadt. Mit den Jahren kommen neue Sachen, "
         "und jedes Spiel hat andere.\n\n"
         "Werkzeuge machen die Ernte groesser. Duenger haelt die Mineralien oben. Muehlen und Kuechen lassen eine Pflanze "
         "teurer verkaufen. Ein Wachhund haelt die Banditen fern.\n\n"
@@ -458,16 +442,15 @@ int game_over(struct game* game,int* ans) {
 
     gui_basic_utils(game->money,game->last_year+1);
     if (gfx_present()) {
-        gfx_clear(15);
-        gfx_draw_big_string(10,25,year_text,2,YELLOW);
-        gfx_draw_wrapped(10,70,30,stats,WHITE);
+        ui_screen(year_text,YELLOW);
+        gfx_draw_wrapped(UILEFT,UITOP,30,stats,WHITE);
         count=market_history(game->market,FIELDMONEY,values);
         if (count>1) { gui_line_graph(values,1,count,money_color,"Your Money","$",first_graph_year(game->market,count)); }
-        gfx_draw_string(10,410,"You are a...",WHITE);
-        gfx_draw_big_string(10,425,rank_names[rank],3,GOLD);
-        gfx_draw_string(10,455,rank_jokes[rank],WHITE);
-        add_button(10,490,260,35,(char*)over_options[0],1,0,0);
-        add_button(10,535,260,35,(char*)over_options[1],2,0,0);
+        gfx_draw_string(UILEFT,416,"You are a...",WHITE);
+        gfx_draw_big_string(UILEFT,430,rank_names[rank],3,GOLD);
+        gfx_draw_wrapped(UILEFT,460,92,rank_jokes[rank],WHITE);
+        ui_button(482,0,over_options[0],NULL,0);
+        ui_button(482,1,over_options[1],NULL,0);
     }
     return wait_for_pick(prompt,2,ans);
 }

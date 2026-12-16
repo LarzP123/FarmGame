@@ -160,6 +160,7 @@ extern int XPutImage(struct _XDisplay *,unsigned long,struct _XGC *,struct XImag
 #define BROWN   COLRGB(170,100,40 )
 #define OLIVE   COLRGB(130,170,40 )
 #define GRAY    COLRGB(128,128,128)
+#define NAVY    COLRGB(20 ,32 ,90 )
 
 /* utils.asm */
 extern int  abs_val(int x);

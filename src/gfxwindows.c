@@ -22,6 +22,7 @@
 #define BROWN   COLRGB(170,100,40 )
 #define OLIVE   COLRGB(130,170,40 )
 #define GRAY    COLRGB(128,128,128)
+#define NAVY    COLRGB(20 ,32 ,90 )
 
 /* Win32 structs */
 struct wind_class { /* WNDCLASSEXA */

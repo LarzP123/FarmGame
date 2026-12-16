@@ -104,19 +104,20 @@ void print_crop_prices(struct crop* crops) {
 }
 
 int farm_growth_effects(struct farm* farms,struct crop* crops,struct effect* effects,struct items* items) {
-    int i,money_increase,profit,soil;
+    int i,money_increase,profit,soil,ruined;
     struct farm *farm_iter=farms;
     struct crop *crop_iter;
 
     money_increase=0;
     while(farm_iter!=NULL) {
         if (farm_has(farm_iter,ITEMDERRICK)) {
-            say("Farm ");print_char(&farm_iter->name);say("'s Oil Derrick pumped $");print_int(DERRICKOIL);say("\n");
+            year_oil_add(DERRICKOIL);
             money_increase+=DERRICKOIL;
         }
         if (farm_iter->current_crop==FARMRESTING) {
             rest_farm(farm_iter);
             feed_soil(items,farm_iter);
+            year_harvest_add(farm_iter->name,NULL,0,100,0);
             farm_iter=farm_iter->next_farm;
             continue;
         }
@@ -126,14 +127,9 @@ int farm_growth_effects(struct farm* farms,struct crop* crops,struct effect* eff
         }
         soil=soil_percent(farm_iter,crop_iter);
         profit=farm_profit(items,effects,farm_iter,crop_iter);
-        if (effect_active(effects,EFFECTDROUGHT,farm_iter->name)||effect_active(effects,EFFECTNOWATER,farm_iter->name)||effect_active(effects,EFFECTBLIGHT,farm_iter->current_crop)) { profit=0; }
-        say("Farm ");print_char(&farm_iter->name);
-        say(" profits from ");say(crop_iter->name);say(" $");
-        print_int(profit);
-        if (profit!=crop_iter->price) { say(" (market price $");print_int(crop_iter->price);say(")"); }
-        if (soil>100) { say(" Rich soil +");print_int(soil-100);say("%"); }
-        if (soil<100) { say(" Tired soil -");print_int(100-soil);say("%"); }
-        say("\n");
+        ruined=effect_active(effects,EFFECTDROUGHT,farm_iter->name)||effect_active(effects,EFFECTNOWATER,farm_iter->name)||effect_active(effects,EFFECTBLIGHT,farm_iter->current_crop);
+        if (ruined) { profit=0; }
+        year_harvest_add(farm_iter->name,crop_iter,profit,soil,ruined);
         money_increase+=profit;
         add_mineral(farm_iter,crop_iter->mineral_add,1);
         add_mineral(farm_iter,crop_iter->mineral_del,-1);
@@ -186,24 +182,188 @@ static long prompt_num_async(void* arg) {
     return 0;
 }
 
-void prompt_new_crops(struct farm* farms,struct crop* crops,int* ans,struct effect* effects,struct items* items) {
-    void *prompt_thread,*button_thread;
+/* ─── planting ──────────────────────────────────────────────────── */
+
+/* 1 if the farm can plant the crop at spot crop_n this year */
+int can_plant(struct items* items,struct effect* effects,struct farm* farm,struct crop* crop,int crop_n) {
+    if (effect_active(effects,EFFECTBUGS,crop_n)&&!items->owned[ITEMPESTICIDE]) { return 0; }
+    return farm->minerals[crop->mineral_del]>0;
+}
+
+/* about what the crop sells for next year, going by what rivals plan to plant and how many of your farms grow it.
+It's the same supply and demand market_harvest uses, just without the weather */
+int next_price(struct crop* crop,int my_farms) {
+    int supply=crop->rival_farms+my_farms,price;
+    if (supply<1) { supply=1; }
+    price=crop->base_price*crop->demand/supply;
+    if (price>crop->base_price*3) { price=crop->base_price*3; }
+    if (price<crop->base_price/5) { price=crop->base_price/5; }
+    return price;
+}
+
+/* how many farms before this one are already down for the crop. Farms get planted in order, so the ones after it haven't picked yet */
+int planted_before(struct farm* farms,struct farm* farm,int crop_n) {
+    int count=0;
+    for (;farms!=NULL&&farms!=farm;farms=farms->next_farm) {
+        if (farms->current_crop==crop_n) { count++; }
+    }
+    return count;
+}
+
+/* about what the crop would make on this farm next year. Every farm you put on a crop makes it sell for less */
+int crop_estimate(struct items* items,struct effect* effects,struct farm* farms,struct farm* farm,struct crop* crop,int crop_n) {
+    int profit,price_now=crop->price;
+    crop->price=next_price(crop,planted_before(farms,farm,crop_n)+1);
+    profit=farm_profit(items,effects,farm,crop);
+    crop->price=price_now;
+    return profit;
+}
+
+/* what Plant for Me picks: whatever should make the most on this farm. It stays away from using up the last of a
+mineral when there's something else that pays. Returns the crop's spot in the list, or FARMRESTING */
+int best_crop(struct items* items,struct effect* effects,struct farm* farms,struct farm* farm,struct crop* crops) {
+    int n,score,best=FARMRESTING,best_score=0;
+    for (n=0;crops!=NULL;crops=crops->next_crop,n++) {
+        if (!can_plant(items,effects,farm,crops,n)) { continue; }
+        score=crop_estimate(items,effects,farms,farm,crops,n)+1;
+        if (farm->minerals[crops->mineral_del]<=1) { score/=2; }
+        if (score>best_score) { best_score=score;best=n; }
+    }
+    return best;
+}
+
+struct farm* find_farm(struct farm* farms,char name) {
+    while (farms!=NULL&&farms->name!=name) { farms=farms->next_farm; }
+    return farms;
+}
+
+/* the farm tabs, the crops with what they'd make on the farm you're looking at, and its minerals */
+void gui_plant(struct farm* farms,struct crop* crops,struct effect* effects,struct items* items,char farm_select,char farm_view) {
+    char full_farm_name[40],num_buf[12];
+    int tab_x=UILEFT,tab_width,n,y,best,bar_height,column;
+    struct farm *farm_iter,*view=find_farm(farms,farm_view);
+    struct crop *crop_iter;
+    int planting=(farm_select==farm_view);
+
+    if (!gfx_present()||view==NULL) { return; }
+    ui_screen("What to Plant",YELLOW);
+
+    /* a tab for every farm. With lots of farms they get skinny and only show the letter */
+    tab_width=(SCREENW-2*UILEFT)/count_farms(farms);
+    if (tab_width>100) { tab_width=100; }
+    for (farm_iter=farms;farm_iter!=NULL;farm_iter=farm_iter->next_farm) {
+        copy_string(full_farm_name,(char*)tr("Farm"));
+        full_farm_name[my_strlen(full_farm_name)+2]='\0';
+        full_farm_name[my_strlen(full_farm_name)+1]=farm_iter->name;
+        full_farm_name[my_strlen(full_farm_name)]=' ';
+        add_button(tab_x,46,tab_width-2,28,(tab_width==100)?full_farm_name:"",farm_iter->name,1,farm_iter->name==farm_view);
+        /* a yellow line under the farm you're looking at */
+        if (farm_iter->name==farm_view) { gfx_rect_fill(tab_x,76,tab_width-2,3,YELLOW); }
+        tab_x+=tab_width;
+    }
+
+    /* the crops. The one Plant for Me would pick is green */
+    column=UINOTEX;
+    gfx_draw_string(UILEFT,82,planting?"Pick a crop":"Crop",WHITE);
+    gfx_draw_string(column,82,"Next year",WHITE);
+    gfx_draw_string(column+120,82,"Adds",WHITE);
+    gfx_draw_string(column+175,82,"Uses",WHITE);
+    gfx_draw_string(column+240,82,"Rivals",WHITE);
+    best=best_crop(items,effects,farms,view,crops);
+    for (crop_iter=crops,n=0;crop_iter!=NULL;crop_iter=crop_iter->next_crop,n++) {
+        y=96+n*UIROW;
+        if (planting) { ui_button(96,n,crop_iter->name,NULL,0); } else { gfx_draw_string(UILEFT+10,y+12,crop_iter->name,crop_iter->color); }
+        if (!can_plant(items,effects,view,crop_iter,n)) {
+            gfx_draw_string(column,y+12,(view->minerals[crop_iter->mineral_del]==0)?"No minerals":"Bugs",RED);
+        } else {
+            int_to_str(crop_estimate(items,effects,farms,view,crop_iter,n),num_buf);
+            gfx_draw_raw(gfx_draw_raw(column,y+12,"$",(n==best)?GREEN:WHITE),y+12,num_buf,(n==best)?GREEN:WHITE);
+            if (n==best) { gfx_draw_string(column+48,y+12,"best",GREEN); }
+        }
+        gfx_draw_raw(gfx_draw_char(column+120,y+12,'^',WHITE),y+12,mineral_names[crop_iter->mineral_add],mineral_colors[crop_iter->mineral_add]);
+        gfx_draw_raw(gfx_draw_char(column+175,y+12,'v',WHITE),y+12,mineral_names[crop_iter->mineral_del],mineral_colors[crop_iter->mineral_del]);
+        int_to_str(crop_iter->rival_farms,num_buf);gfx_draw_raw(column+240,y+12,num_buf,crop_iter->color);
+    }
+    if (planting) {
+        ui_button(96,n,"Rest",NULL,best==FARMRESTING);
+        gfx_draw_wrapped(column,96+n*UIROW+4,34,"Nothing grows. 2 lowest minerals +10%",GRAY);
+        ui_button(96,n+1,"Plant for Me",NULL,0);
+        gfx_draw_wrapped(column,96+(n+1)*UIROW+4,34,"The best crop here and on every farm after this one",GRAY);
+    }
+
+    /* minerals on the farm you're looking at */
+    gfx_draw_string(600,82,"Minerals",WHITE);
+    gfx_rect(600,96,170,130,WHITE);
+    for (n=0;n<MINERALCOUNT;n++) {
+        bar_height=12*view->minerals[n];
+        if (bar_height>120) { bar_height=120; }
+        if (bar_height>0) {
+            gfx_rect_hatch(612+n*32,222-bar_height,20,bar_height,mineral_colors[n],4);
+            gfx_rect(612+n*32,222-bar_height,20,bar_height,mineral_colors[n]);
+        }
+        gfx_draw_raw(612+n*32,230,mineral_names[n],mineral_colors[n]);
+        int_to_str(view->minerals[n]*10,num_buf);
+        gfx_draw_raw(gfx_draw_raw(612+n*32,242,num_buf,GRAY),242,"%",GRAY);
+    }
+    gfx_draw_wrapped(600,262,21,"Crops grow better when there's lots of what they use up.",GRAY);
+
+    if (planting&&farms->next_farm!=NULL) { ui_hint("The tabs show your other farms. Clicking one just looks, it doesn't change who's planting."); }
+}
+
+/* "Farm A would make: 1-Corn $57, 2-Beans $41, 3-Squash no minerals. 4-Rest, 5-Plant for Me" */
+void print_plant_options(struct farm* farms,struct farm* farm,struct crop* crops,struct effect* effects,struct items* items) {
+    int n;
+    say("Farm");say(" ");print_char(&farm->name);say(" ");say("would make");say(": ");
+    for (n=0;crops!=NULL;crops=crops->next_crop,n++) {
+        if (n>0) { say(", "); }
+        print_int(n+1);say("-");say(crops->name);say(" ");
+        if (!can_plant(items,effects,farm,crops,n)) {
+            say((farm->minerals[crops->mineral_del]==0)?"no minerals":"bugs");
+        } else {
+            say("$");print_int(crop_estimate(items,effects,farms,farm,crops,n));
+        }
+    }
+    say(". ");print_int(n+1);say("-");say("Rest");say(", ");print_int(n+2);say("-");say("Plant for Me");say("\n");
+}
+
+/* Plant for Me: the best crop on this farm and every one after it */
+void plant_the_rest(struct farm* farms,struct farm* farm_iter,struct crop* crops,struct effect* effects,struct items* items) {
+    struct crop *crop_iter;
+    int n;
+    say("Planted for you");say(": ");
+    for (;farm_iter!=NULL;farm_iter=farm_iter->next_farm) {
+        farm_iter->current_crop=best_crop(items,effects,farms,farm_iter,crops);
+        print_char(&farm_iter->name);say(" ");
+        if (farm_iter->current_crop==FARMRESTING) {
+            say("Rest");
+        } else {
+            for (crop_iter=crops,n=0;n<farm_iter->current_crop;n++) { crop_iter=crop_iter->next_crop; }
+            say(crop_iter->name);
+        }
+        say((farm_iter->next_farm!=NULL)?", ":"\n");
+    }
+}
+
+void prompt_new_crops(struct farm* farms,struct crop* crops,int* ans,struct effect* effects,struct items* items,int show_tips) {
     struct farm *farm_iter=farms;
-    int i,rest_id=count_crops(crops)+1;
+    int i,rest_id=count_crops(crops)+1,auto_id=count_crops(crops)+2;
     char base_prompt[200];
 
     struct crop* crop_iter=crops;
 
-    say("Crop ID ");print_int(rest_id);say(" lets a farm rest. It makes nothing, but its 2 lowest minerals go up 10%.\n");
-    say("Crops grow better when there's lots of what they use up.\n");
+    if (show_tips) {
+        say("Crop ID ");print_int(rest_id);say(" lets a farm rest. It makes nothing, but its 2 lowest minerals go up 10%.\n");
+        say("Crops grow better when there's lots of what they use up.\n");
+    }
     while (farm_iter!=NULL) {
         /* "What crop to grow on farm A (Crop ID): " */
         base_prompt[0]='\0';
         text_add(base_prompt,tr("What crop to grow on farm"));text_add(base_prompt," ");text_add_char(base_prompt,farm_iter->name);
         text_add(base_prompt," (");text_add(base_prompt,tr("Crop ID"));text_add(base_prompt,"): ");
+        print_plant_options(farms,farm_iter,crops,effects,items);
         say(base_prompt);
 
-        gui_farm_minerals(farms,crops,farm_iter->name,farm_iter->name);
+        gui_plant(farms,crops,effects,items,farm_iter->name,farm_iter->name);
         *ans=0;
 
         while (*ans==0) {
@@ -214,11 +374,12 @@ void prompt_new_crops(struct farm* farms,struct crop* crops,int* ans,struct effe
 
             crop_iter=crops;
             if (*ans<0) { /* GUI Selection to look at other farm info, but no action */
-                gui_farm_minerals(farms,crops,farm_iter->name,-*ans);
+                free_buttons();
+                gui_plant(farms,crops,effects,items,farm_iter->name,-*ans);
                 *ans=0;
                 continue;
             }
-            if (*ans==rest_id) { break; }
+            if (*ans==rest_id||*ans==auto_id) { break; }
             for (i=1;i<*ans;i++) {
                 crop_iter=crop_iter->next_crop;
                 if (crop_iter==NULL) {
@@ -242,9 +403,13 @@ void prompt_new_crops(struct farm* farms,struct crop* crops,int* ans,struct effe
                 continue;
             }
         }
+        free_buttons();
+        if (*ans==auto_id) {
+            plant_the_rest(farms,farm_iter,crops,effects,items);
+            return;
+        }
         farm_iter->current_crop=(*ans==rest_id)?FARMRESTING:*ans-1;
         farm_iter=farm_iter->next_farm;
-        free_buttons();
     }
 }
 
@@ -265,38 +430,33 @@ void print_farm_minerals(struct farm* farms) {
         str_len=say("Farm");str_len+=say(" ");str_len+=print_char(&farm_iter->name);str_len+=say(":");
         pad_column(str_len,label_width-2); /* the numbers have 2 spaces in front of them */
         for (mineral_n=0;mineral_n<MINERALCOUNT;mineral_n++) {
-            say("  ");print_int(farm_iter->minerals[mineral_n]);say("0%  ");
+            say("  ");
+            if (farm_iter->minerals[mineral_n]==0) { say(" 0%  "); } else { print_int(farm_iter->minerals[mineral_n]);say("0%  "); }
         }
         farm_iter=farm_iter->next_farm;
         say("\n");
     }
 }
 
+/* every farm costs $10 to run, plus $1 for every other farm you have. Big farms need foremen and bookkeepers.
+Returns what all of them cost together */
+int farm_upkeep(struct effect* effects,int farm_count) {
+    int farm_cost=10+(farm_count-1)+effect_total(effects,EFFECTEXPENSES,ALLTARGETS);
+    return (farm_cost<0)?0:farm_cost*farm_count;
+}
+
 int expenses_effects(struct farm* farms,struct effect* effects,struct crop* crops,struct items* items) {
-    struct farm *farm_iter=farms;struct effect *effect_iter=effects;
-    /* every farm costs $10 to run, plus $1 for every other farm you have. Big farms need foremen and bookkeepers */
-    int cost_acc=0,farm_cost=10+(count_farms(farms)-1)+effect_total(effects,EFFECTEXPENSES,ALLTARGETS);
-    char effect_text[200];
-    if (farm_cost<0) { farm_cost=0; }
-    while (farm_iter!=NULL) {
-        say("Farm ");print_char(&farm_iter->name);say(" expenses: $");print_int(farm_cost);say("\n");
-        cost_acc+=farm_cost;
-        farm_iter=farm_iter->next_farm;
-    }
-    while (effect_iter!=NULL) {
-        switch (effect_iter->category) {
-            case EFFECTLOAN: {
-                effect_description(effect_text,effect_iter,crops);
-                say(effect_text);say("\n");
-                cost_acc+=effect_iter->magnitude;
-                break;
-            }
-            default: { break; }
+    struct effect *effect_iter=effects;
+    int cost_acc=farm_upkeep(effects,count_farms(farms));
+    year_cost_add("Farm upkeep",cost_acc);
+    for (;effect_iter!=NULL;effect_iter=effect_iter->next_effect) {
+        if (effect_iter->category==EFFECTLOAN) {
+            year_cost_add(effect_iter->name,effect_iter->magnitude);
+            cost_acc+=effect_iter->magnitude;
         }
-        effect_iter=effect_iter->next_effect;
     }
     if (items->owned[ITEMTRACTOR]) {
-        say("Coal for the Steam Tractor: $");print_int(TRACTORCOAL);say("\n");
+        year_cost_add("Tractor coal",TRACTORCOAL);
         cost_acc+=TRACTORCOAL;
     }
     return cost_acc;
@@ -309,36 +469,105 @@ int farm_price(struct effect* effects,int farm_count) {
     return (price<10)?10:price;
 }
 
-/* Returns what they picked. 4 means they want to go to the General Store, 5 is Save Game, and 6 is Quit to Menu */
-int purchase_items(struct farm** farms,int* money,int* ans,struct effect** effects,struct crop* crops) {
-    void *prompt_thread,*button_thread;
-    struct farm *sold_farm;struct effect *effect_iter=*effects;
-    int price=farm_price(*effects,count_farms(*farms)),sell_price=farm_price(*effects,count_farms(*farms)-1);
-    int effect_count_hit=0;
-    char base_prompt[300];char effect_text[200];
+/* ─── town ──────────────────────────────────────────────────────── */
 
-    /* "1-Do Nothing, 2-Purchase Farm(-$50), 3-Sell Farm(+$40), ..." with every option translated on its own */
-    base_prompt[0]='\0';
-    text_add(base_prompt,"1-");text_add(base_prompt,tr("Do Nothing"));
-    text_add(base_prompt,", 2-");text_add(base_prompt,tr("Purchase Farm"));text_add(base_prompt,"(-$");text_add_int(base_prompt,price);
-    text_add(base_prompt,"), 3-");text_add(base_prompt,tr("Sell Farm"));text_add(base_prompt,"(+$");text_add_int(base_prompt,sell_price);
-    text_add(base_prompt,"), 4-");text_add(base_prompt,tr("General Store"));text_add(base_prompt,", 5-");text_add(base_prompt,tr("Save Game"));
-    text_add(base_prompt,", 6-");text_add(base_prompt,tr("Quit to Menu"));text_add(base_prompt,". ");text_add(base_prompt,tr("What do"));text_add(base_prompt,": ");
+#define TOWNOPTIONS 6
+const char* town_labels[TOWNOPTIONS]={ "Continue","Buy Farm","Sell Farm","General Store","Save Game","Quit to Menu" };
+char town_note[100]=""; /* what just happened, like "Bought Farm B". It shows once */
 
-    /* the base price, then every land boom or bust on top of it, then what it all adds up to */
-    say("Base farm price: $");print_int(farm_price(NULL,count_farms(*farms)));say("\n");
-    for (;effect_iter!=NULL;effect_iter=effect_iter->next_effect) {
-        if (effect_iter->category==EFFECTLANDPRICE) {
-            effect_description(effect_text,effect_iter,crops);
-            say(effect_text);say("\n");
-            effect_count_hit++;
-        }
+/* "Farm price: $80 ($50 + Land Boom $30)". The part in () only shows when something is changing land prices */
+void farm_price_text(char* text,struct effect* effects,int farm_count) {
+    int changes=0;
+    text[0]='\0';
+    text_add(text,tr("Farm price"));text_add(text,": $");text_add_int(text,farm_price(effects,farm_count));
+    for (;effects!=NULL;effects=effects->next_effect) {
+        if (effects->category!=EFFECTLANDPRICE) { continue; }
+        text_add(text,(changes==0)?" ($":" ");
+        if (changes==0) { text_add_int(text,farm_price(NULL,farm_count)); }
+        text_add(text,(effects->magnitude<0)?" - ":" + ");
+        text_add(text,tr(effects->name));text_add(text," $");text_add_int(text,abs_val(effects->magnitude));
+        changes++;
     }
-    if (effect_count_hit!=0) { say("Total farm price: $");print_int(price);say("\n"); }
-    say("Every farm you own makes the next one cost $10 more.\n");
+    if (changes>0) { text_add(text,")"); }
+    /* "Upkeep with 4 farms: $52 a year". Upkeep goes up fast once you have lots of farms */
+    text_add(text,". ");text_add(text,tr("Upkeep with"));text_add(text," ");text_add_int(text,farm_count+1);text_add(text," ");
+    text_add(text,tr("farms"));text_add(text,": $");text_add_int(text,farm_upkeep(effects,farm_count+1));text_add(text," ");text_add(text,tr("a year"));
+}
+
+/* "Buy Farm (-$80)" */
+void money_label(char* text,const char* label,const char* sign,int money) {
+    text[0]='\0';
+    text_add(text,tr(label));text_add(text," (");text_add(text,sign);text_add(text,"$");text_add_int(text,money);text_add(text,")");
+}
+
+void gui_town(struct farm* farms,struct effect* effects,int price,int sell_price) {
+    char buy_text[60],sell_text[60],price_text[160],sell_note[80],farm_text[40];
+    struct farm *farm_iter;
+    struct harvest_row *row;
+    int x=UILEFT,y;
+
+    if (!gfx_present()) { return; }
+    ui_screen("Town",YELLOW);
+
+    money_label(buy_text,"Buy Farm","-",price);
+    money_label(sell_text,"Sell Farm","+",sell_price);
+    farm_price_text(price_text,effects,count_farms(farms));
+    sell_note[0]='\0';
+    if (farms->next_farm!=NULL) { text_add(sell_note,tr("Sells your newest farm"));text_add(sell_note,", ");text_add(sell_note,tr("Farm"));text_add(sell_note," ");text_add_char(sell_note,farms->name); }
+
+    ui_button(UITOP,0,town_labels[0],"Go pick what every farm plants next year",0);
+    ui_button(UITOP,1,buy_text,price_text,0);
+    ui_button(UITOP,2,sell_text,sell_note,0);
+    ui_button(UITOP,3,town_labels[3],"Tools, fertilizer, buildings and more",0);
+    ui_button(UITOP,4,town_labels[4],"Copy this year's autosave into a save slot",0);
+    ui_button(UITOP,5,town_labels[5],"The autosave keeps the start of this year",0);
+
+    y=UITOP+TOWNOPTIONS*UIROW+12;
+    if (town_note[0]!='\0') { gfx_draw_string(UILEFT,y,town_note,GREEN);town_note[0]='\0'; }
+    y+=20;
+
+    /* every farm and what it made this year. Farms bought since the harvest haven't grown anything yet */
+    gfx_draw_string(UILEFT,y,"Your farms",WHITE);y+=16;
+    for (farm_iter=farms;farm_iter!=NULL;farm_iter=farm_iter->next_farm) {
+        farm_text[0]='\0';text_add_char(farm_text,farm_iter->name);text_add(farm_text," ");
+        row=year_harvest_for(farm_iter->name);
+        if (row==NULL) {
+            text_add(farm_text,tr("New"));
+            gfx_draw_raw(x,y,farm_text,GREEN);
+        } else if (row->crop==NULL) {
+            text_add(farm_text,tr("Resting"));
+            gfx_draw_raw(x,y,farm_text,GRAY);
+        } else {
+            text_add(farm_text,row->crop->name);text_add(farm_text," $");text_add_int(farm_text,row->money);
+            gfx_draw_raw(x,y,farm_text,row->crop->color);
+        }
+        x+=185;
+        if (x>SCREENW-185) { x=UILEFT;y+=12; }
+    }
+    ui_hint("Every farm you own makes the next one cost $10 more.");
+}
+
+/* Returns what they picked: 1 is Continue, 2 and 3 bought or sold a farm, 4 is the General Store, 5 is Save Game, 6 is Quit to Menu */
+int purchase_items(struct farm** farms,int* money,int* ans,struct effect** effects,struct crop* crops,int show_tips) {
+    struct farm *sold_farm;
+    int price=farm_price(*effects,count_farms(*farms)),sell_price=farm_price(*effects,count_farms(*farms)-1);
+    char base_prompt[300],price_text[160];
+
+    /* "1-Continue, 2-Buy Farm(-$50), 3-Sell Farm(+$40), ..." with every option translated on its own */
+    base_prompt[0]='\0';
+    text_add(base_prompt,"1-");text_add(base_prompt,tr(town_labels[0]));
+    text_add(base_prompt,", 2-");text_add(base_prompt,tr(town_labels[1]));text_add(base_prompt,"(-$");text_add_int(base_prompt,price);
+    text_add(base_prompt,"), 3-");text_add(base_prompt,tr(town_labels[2]));text_add(base_prompt,"(+$");text_add_int(base_prompt,sell_price);
+    text_add(base_prompt,"), 4-");text_add(base_prompt,tr(town_labels[3]));text_add(base_prompt,", 5-");text_add(base_prompt,tr(town_labels[4]));
+    text_add(base_prompt,", 6-");text_add(base_prompt,tr(town_labels[5]));text_add(base_prompt,". ");text_add(base_prompt,tr("What do"));text_add(base_prompt,": ");
+
+    say("\n=== ");say("Town");say(" ===\n");
+    farm_price_text(price_text,*effects,count_farms(*farms));
+    print_text(price_text);say("\n");
+    if (show_tips) { say("Every farm you own makes the next one cost $10 more.\n"); }
     say("Money: $");print_int(*money);say("\n");
 
-    gui_purchase_items_setup(price,sell_price);
+    gui_town(*farms,*effects,price,sell_price);
     say(base_prompt);
     *ans=0;
 
@@ -369,6 +598,7 @@ int purchase_items(struct farm** farms,int* money,int* ans,struct effect** effec
                 *money-=price;
                 say("Farm Purchased -$");print_int(price);say("\n");
                 say("Money after purchase: ");print_int(*money);say("\n");
+                town_note[0]='\0';text_add(town_note,tr("Bought"));text_add(town_note," ");text_add(town_note,tr("Farm"));text_add(town_note," ");text_add_char(town_note,(*farms)->name);
                 break;
             }
             case 3: {
@@ -379,6 +609,7 @@ int purchase_items(struct farm** farms,int* money,int* ans,struct effect** effec
                     continue;
                 }
                 sold_farm=*farms;
+                town_note[0]='\0';text_add(town_note,tr("Sold"));text_add(town_note," ");text_add(town_note,tr("Farm"));text_add(town_note," ");text_add_char(town_note,sold_farm->name);
                 *farms=(*farms)->next_farm; /* grab the next farm before freeing, the memory is gone after */
                 *effects=forget_farm(*effects,sold_farm->name);
                 mem_free(sold_farm);
@@ -395,6 +626,7 @@ int purchase_items(struct farm** farms,int* money,int* ans,struct effect** effec
         }
     }
     free_buttons();
+    ui_farms=count_farms(*farms);
     return *ans;
 }
 
