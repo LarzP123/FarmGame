@@ -12,7 +12,7 @@ Events with a weight of 0 are history. They only happen in their years and they'
 To add an event: write an event_ function, add a row to the table, and bump EVENTCOUNT.
 */
 
-#define EVENTCOUNT 70
+#define EVENTCOUNT 83
 #define EVENTTEXTLEN 300
 
 /* what an event needs to be able to happen */
@@ -20,6 +20,8 @@ To add an event: write an event_ function, add a row to the table, and bump EVEN
 #define NEEDTWOFARMS 1
 #define NEEDCROPROOM 2
 #define NEEDMONEY 3
+#define NEEDOILFARM 4
+#define NEEDITEM 100 /* NEEDITEM+ITEMMULE means you need a Mule */
 
 struct game {
     int year;
@@ -28,6 +30,7 @@ struct game {
     struct crop* crops;
     struct market* market;
     struct effect* effects;
+    struct items items;
     int event_counts[EVENTCOUNT]; /* how many times each event has happened */
 };
 
@@ -50,16 +53,11 @@ void new_game(struct game* game) {
     game->farms=add_farm(NULL);
     game->market=create_market();
     game->effects=NULL;
+    create_items(&game->items);
     mem_set(game->event_counts,0,sizeof(game->event_counts));
 }
 
 /* ─── helpers for events ────────────────────────────────────────── */
-
-int count_farms(struct farm* farms) {
-    int count=0;
-    while (farms!=NULL) { count++;farms=farms->next_farm; }
-    return count;
-}
 
 struct farm* random_farm(struct game* game) {
     struct farm *farm_iter=game->farms;
@@ -82,6 +80,7 @@ int remove_farm(struct game* game,struct farm* gone) {
         while (farm_iter->next_farm!=gone) { farm_iter=farm_iter->next_farm; }
         farm_iter->next_farm=gone->next_farm;
     }
+    game->effects=forget_farm(game->effects,gone->name);
     mem_free(gone);
     return 1;
 }
@@ -106,6 +105,18 @@ void pay(struct game* game,char* text,int amount) {
 void get_paid(struct game* game,char* text,int amount) {
     game->money+=amount;
     text_add(text," You got $");text_add_int(text,amount);text_add(text,".");
+}
+
+int owns(struct game* game,int item) {
+    return has_item(&game->items,game->farms,item);
+}
+
+struct farm* farm_with_oil(struct game* game) {
+    struct farm *farm_iter;
+    for (farm_iter=game->farms;farm_iter!=NULL;farm_iter=farm_iter->next_farm) {
+        if (farm_iter->has_oil) { return farm_iter; }
+    }
+    return NULL;
 }
 
 /* ─── showing an event ──────────────────────────────────────────── */
@@ -175,14 +186,22 @@ void tell_event(const struct event_info* event,const char* text,int* ans) {
 void event_bandits(struct game* game,const struct event_info* event,int* ans,char* text) {
     int lost=game->money*rand_range(10,30)/100;
     if (lost<10) { lost=10; }
-    text_add(text,"Bandits rode through town and robbed your strongbox!");
-    pay(game,text,lost);
+    text_add(text,"Bandits rode through town and tried to rob your strongbox!");
+    if (owns(game,ITEMGUARDDOG)) {
+        text_add(text," Your Guard Dog chased them all the way to the next county.");
+    } else {
+        pay(game,text,lost);
+    }
     tell_event(event,text,ans);
 }
 
 void event_pickpocket(struct game* game,const struct event_info* event,int* ans,char* text) {
-    text_add(text,"A pickpocket got you at the general store.");
-    pay(game,text,rand_range(5,20));
+    if (owns(game,ITEMGUARDDOG)) {
+        text_add(text,"A pickpocket tried to get you at the general store. Your Guard Dog bit him on the behind.");
+    } else {
+        text_add(text,"A pickpocket got you at the general store.");
+        pay(game,text,rand_range(5,20));
+    }
     tell_event(event,text,ans);
 }
 
@@ -265,6 +284,11 @@ void event_card_game(struct game* game,const struct event_info* event,int* ans,c
 const char* option_fire[]={ "Rebuild the barn for $30","Let the farm sit this year" };
 void event_barn_fire(struct game* game,const struct event_info* event,int* ans,char* text) {
     struct farm *farm=random_farm(game);
+    if (owns(game,ITEMLIGHTNINGROD)) {
+        text_add(text,"Lightning hit the barn on ");say_farm(text,farm);text_add(text,", but the Lightning Rod took it. The barn is fine. The weathervane is spinning.");
+        tell_event(event,text,ans);
+        return;
+    }
     text_add(text,"The barn on ");say_farm(text,farm);text_add(text," burned down! You can't bring in a harvest without a barn.");
     if (show_event(event,text,option_fire,2,ans)==1) {
         game->money-=30;
@@ -274,8 +298,12 @@ void event_barn_fire(struct game* game,const struct event_info* event,int* ans,c
 }
 
 void event_fence_dispute(struct game* game,const struct event_info* event,int* ans,char* text) {
-    text_add(text,"Your neighbor says your fence is 3 feet onto their land. The judge agreed with them.");
-    pay(game,text,25);
+    if (owns(game,ITEMBARBEDWIRE)) {
+        text_add(text,"Your neighbor says your fence is 3 feet onto their land. They tried to move it and got stuck in the Barbed Wire. They dropped it.");
+    } else {
+        text_add(text,"Your neighbor says your fence is 3 feet onto their land. The judge agreed with them.");
+        pay(game,text,25);
+    }
     tell_event(event,text,ans);
 }
 
@@ -319,8 +347,13 @@ void event_broken_plow(struct game* game,const struct event_info* event,int* ans
 }
 
 void event_scarecrow_contest(struct game* game,const struct event_info* event,int* ans,char* text) {
-    text_add(text,"Your scarecrow won the scarecrow contest. It was so scary a crow fainted.");
-    get_paid(game,text,10);
+    if (owns(game,ITEMSCARECROW)) {
+        text_add(text,"Your store-bought Scarecrow won the scarecrow contest by a mile. Two crows and a judge fainted.");
+        get_paid(game,text,30);
+    } else {
+        text_add(text,"Your scarecrow won the scarecrow contest. It was so scary a crow fainted.");
+        get_paid(game,text,10);
+    }
     tell_event(event,text,ans);
 }
 
@@ -373,8 +406,13 @@ void event_bank_panic(struct game* game,const struct event_info* event,int* ans,
 
 void event_drought(struct game* game,const struct event_info* event,int* ans,char* text) {
     struct farm *farm=random_farm(game);
-    text_add(text,"It hasn't rained on ");say_farm(text,farm);text_add(text," in months. It won't make anything for 2 years.");
-    game->effects=add_effect(game->effects,EFFECTDROUGHT,2,0,farm->name,"Drought");
+    text_add(text,"It hasn't rained on ");say_farm(text,farm);text_add(text," in months.");
+    if (farm_has(farm,ITEMAQUEDUCT)) {
+        text_add(text," Good thing the Aqueduct keeps the water coming.");
+    } else {
+        text_add(text," It won't make anything for 2 years.");
+        game->effects=add_effect(game->effects,EFFECTNOWATER,2,0,farm->name,"Drought");
+    }
     tell_event(event,text,ans);
 }
 
@@ -403,6 +441,10 @@ void event_perfect_rain(struct game* game,const struct event_info* event,int* an
 void event_tornado(struct game* game,const struct event_info* event,int* ans,char* text) {
     struct farm *farm=random_farm(game);
     text_add(text,"A tornado tore through ");say_farm(text,farm);text_add(text,". The crop is gone and so is the topsoil. Every mineral went down 10%.");
+    if (farm_has(farm,ITEMWINDMILL)) {
+        farm->upgrades&=~(1<<ITEMWINDMILL);
+        text_add(text," The Windmill is spinning somewhere over the next county now.");
+    }
     game->effects=add_effect(game->effects,EFFECTDROUGHT,1,0,farm->name,"Tornado");
     change_minerals(farm,-1);
     tell_event(event,text,ans);
@@ -441,6 +483,7 @@ void event_bugs(struct game* game,const struct event_info* event,int* ans,char* 
     int crop_n=random_crop(game);
     text_add(text,"Bugs are eating all the ");text_add(text,crop_at(game->crops,crop_n)->name);
     text_add(text," in the county! Nobody can plant it for the next 3 years.");
+    if (game->items.owned[ITEMPESTICIDE]) { text_add(text," Except you. You have Pesticide."); }
     game->effects=add_effect(game->effects,EFFECTBUGS,3,0,crop_n,"Bugs");
     tell_event(event,text,ans);
 }
@@ -478,6 +521,11 @@ void event_earthquake(struct game* game,const struct event_info* event,int* ans,
 
 void event_pig_escape(struct game* game,const struct event_info* event,int* ans,char* text) {
     struct farm *farm=random_farm(game);
+    if (owns(game,ITEMBARBEDWIRE)) {
+        text_add(text,"Your pigs tried to break out, but the Barbed Wire held. They look very grumpy.");
+        tell_event(event,text,ans);
+        return;
+    }
     text_add(text,"Your pigs broke out and ate half of the crop on ");say_farm(text,farm);text_add(text,". They look very happy.");
     game->effects=add_effect(game->effects,EFFECTHARVEST,1,50,farm->name,"Pig Escape");
     tell_event(event,text,ans);
@@ -485,6 +533,11 @@ void event_pig_escape(struct game* game,const struct event_info* event,int* ans,
 
 void event_crows(struct game* game,const struct event_info* event,int* ans,char* text) {
     struct farm *farm=random_farm(game);
+    if (owns(game,ITEMSCARECROW)) {
+        text_add(text,"A murder of crows flew over ");say_farm(text,farm);text_add(text,", took one look at your Scarecrow, and turned right around.");
+        tell_event(event,text,ans);
+        return;
+    }
     text_add(text,"A murder of crows moved in on ");say_farm(text,farm);text_add(text,". The scarecrow is not helping.");
     game->effects=add_effect(game->effects,EFFECTHARVEST,1,75,farm->name,"Crows");
     tell_event(event,text,ans);
@@ -512,6 +565,19 @@ void event_oil(struct game* game,const struct event_info* event,int* ans,char* t
     if (show_event(event,text,option_oil,2,ans)==1) {
         remove_farm(game,farm);
         game->money+=300;
+    } else {
+        farm->has_oil=1;
+        rush_item(&game->items,ITEMDERRICK,game->year);
+    }
+}
+
+const char* option_oil_again[]={ "Sell the farm for $450","Still not selling" };
+void event_oil_again(struct game* game,const struct event_info* event,int* ans,char* text) {
+    struct farm *farm=farm_with_oil(game);
+    text_add(text,"The man from the oil company is back. He's wearing a bigger hat. He'll pay $450 for ");say_farm(text,farm);text_add(text," now.");
+    if (show_event(event,text,option_oil_again,2,ans)==1) {
+        remove_farm(game,farm);
+        game->money+=450;
     }
 }
 
@@ -526,6 +592,12 @@ void event_railroad_right_of_way(struct game* game,const struct event_info* even
 }
 
 void event_homestead_act(struct game* game,const struct event_info* event,int* ans,char* text) {
+    if (count_farms(game->farms)>=MAXFARMS) {
+        text_add(text,"Congress passed the Homestead Act. You got a free farm out west, but you already have a farm for every letter. You sold the claim.");
+        get_paid(game,text,50);
+        tell_event(event,text,ans);
+        return;
+    }
     game->farms=add_farm(game->farms);
     text_add(text,"Congress passed the Homestead Act. You got a free farm out west! Say hello to ");say_farm(text,game->farms);text_add(text,".");
     tell_event(event,text,ans);
@@ -534,6 +606,11 @@ void event_homestead_act(struct game* game,const struct event_info* event,int* a
 const char* option_squatters[]={ "Pay the sheriff $20 to kick them out","Let them stay this year" };
 void event_squatters(struct game* game,const struct event_info* event,int* ans,char* text) {
     struct farm *farm=random_farm(game);
+    if (owns(game,ITEMBARBEDWIRE)) {
+        text_add(text,"A family of squatters looked at the Barbed Wire around ");say_farm(text,farm);text_add(text," and kept on walking.");
+        tell_event(event,text,ans);
+        return;
+    }
     text_add(text,"A family of squatters moved into ");say_farm(text,farm);text_add(text,". They're eating the crop.");
     if (show_event(event,text,option_squatters,2,ans)==1) {
         game->money-=20;
@@ -546,6 +623,12 @@ const char* option_neighbor[]={ "Buy their farm for $25","Wave goodbye" };
 void event_neighbor_moving(struct game* game,const struct event_info* event,int* ans,char* text) {
     text_add(text,"Your neighbors are moving out west in a hurry. They'll sell you their farm for $25.");
     if (show_event(event,text,option_neighbor,2,ans)==1) {
+        if (count_farms(game->farms)>=MAXFARMS) {
+            text[0]='\0';
+            text_add(text,"You already have a farm for every letter of the alphabet. You helped them pack instead.");
+            tell_event(event,text,ans);
+            return;
+        }
         game->money-=25;
         game->farms=add_farm(game->farms);
     }
@@ -712,6 +795,151 @@ void event_big_wedding(struct game* game,const struct event_info* event,int* ans
     tell_event(event,text,ans);
 }
 
+/* things from the General Store */
+
+void event_boll_weevils(struct game* game,const struct event_info* event,int* ans,char* text) {
+    struct crop *crop_iter;
+    int crop_n=0;
+    for (crop_iter=game->crops;crop_iter!=NULL;crop_iter=crop_iter->next_crop) {
+        if (same_text(crop_iter->name,"Cotton")) { break; }
+        crop_n++;
+    }
+    if (crop_iter==NULL) { crop_n=random_crop(game); }
+    text_add(text,"Boll Weevils moved into the county and they will not stop eating the ");text_add(text,crop_at(game->crops,crop_n)->name);
+    text_add(text,". Nobody can plant it until somebody comes up with a Pesticide.");
+    if (game->items.in_stock[ITEMPESTICIDE]) {
+        text_add(text," The General Store has some. The rivals will all buy it in a few years.");
+        game->effects=add_effect(game->effects,EFFECTBUGS,rand_range(4,8),0,crop_n,"Boll Weevils");
+    } else {
+        game->effects=add_effect(game->effects,EFFECTBUGS,EFFECTFOREVER,0,crop_n,"Boll Weevils");
+        rush_item(&game->items,ITEMPESTICIDE,game->year);
+    }
+    tell_event(event,text,ans);
+}
+
+void event_dry_creek(struct game* game,const struct event_info* event,int* ans,char* text) {
+    struct farm *farm=random_farm(game);
+    text_add(text,"The creek next to ");say_farm(text,farm);text_add(text," dried up.");
+    if (farm_has(farm,ITEMAQUEDUCT)) {
+        text_add(text," Who cares? It has an Aqueduct.");
+    } else {
+        text_add(text," Nothing is going to grow there until you build it an Aqueduct.");
+        game->effects=add_effect(game->effects,EFFECTNOWATER,EFFECTFOREVER,0,farm->name,"Dry Creek");
+        rush_item(&game->items,ITEMAQUEDUCT,game->year);
+    }
+    tell_event(event,text,ans);
+}
+
+const char* option_salesman[]={ "Buy it","No thanks" };
+void event_traveling_salesman(struct game* game,const struct event_info* event,int* ans,char* text) {
+    struct farm *farm=NULL,*farm_iter;
+    int item=0,tries,price;
+    for (tries=0;tries<20;tries++) {
+        item=rand_range(0,ITEMCOUNT-1);
+        if (game->items.in_stock[item]||!item_ready(&game->items,game->crops,game->farms,item)) { continue; }
+        if (!items_table[item].per_farm&&game->items.owned[item]) { continue; }
+        if (items_table[item].per_farm&&farms_without(game->farms,item)==0) { continue; }
+        break;
+    }
+    if (tries==20) {
+        text_add(text,"A traveling salesman came by. All he had left was a used hat and a jar of buttons.");
+        tell_event(event,text,ans);
+        return;
+    }
+    if (items_table[item].per_farm) {
+        for (farm_iter=game->farms;farm_iter!=NULL;farm_iter=farm_iter->next_farm) {
+            if (!farm_has(farm_iter,item)&&(item!=ITEMDERRICK||farm_iter->has_oil)) { farm=farm_iter; }
+        }
+    }
+    price=game->items.price[item]*3/4;
+    text_add(text,"A traveling salesman has a ");text_add(text,items_table[item].name);text_add(text," in his wagon. ");
+    text_add(text,items_table[item].about);
+    text_add(text," He'll sell it for $");text_add_int(text,price);text_add(text,". The General Store doesn't have one.");
+    if (farm!=NULL) { text_add(text," He'll set it up on ");say_farm(text,farm);text_add(text,"."); }
+    if (show_event(event,text,option_salesman,2,ans)==1) {
+        text[0]='\0';
+        if (game->money<price) {
+            text_add(text,"You turned out your pockets. He laughed and drove off.");
+        } else {
+            game->money-=price;
+            game->effects=give_item(&game->items,farm,item,game->effects);
+            text_add(text,"You bought the ");text_add(text,items_table[item].name);text_add(text,". He was gone before you could ask for a receipt.");
+        }
+        tell_event(event,text,ans);
+    }
+}
+
+const char* option_tractor[]={ "Pay the mechanic $40","Fix it yourself" };
+void event_tractor_trouble(struct game* game,const struct event_info* event,int* ans,char* text) {
+    text_add(text,"The Steam Tractor threw a rod and is making a noise like a dying goose.");
+    if (show_event(event,text,option_tractor,2,ans)==1) {
+        game->money-=40;
+    } else {
+        text[0]='\0';
+        if (rand_range(0,1)) {
+            text_add(text,"You fixed it with a hairpin and some bad words.");
+        } else {
+            text_add(text,"Now there are more parts on the ground than in the tractor. The mechanic had to come anyway.");
+            pay(game,text,60);
+        }
+        tell_event(event,text,ans);
+    }
+}
+
+void event_puppies(struct game* game,const struct event_info* event,int* ans,char* text) {
+    text_add(text,"Your Guard Dog had puppies! Folks in town lined up to buy them.");
+    get_paid(game,text,rand_range(15,40));
+    tell_event(event,text,ans);
+}
+
+void event_dust_explosion(struct game* game,const struct event_info* event,int* ans,char* text) {
+    game->items.owned[ITEMSILO]=0;
+    game->items.in_stock[ITEMSILO]=1;
+    text_add(text,"It turns out grain dust explodes. Who knew? The Silo is gone. Everybody is fine except for their eyebrows. The General Store still has more Silos.");
+    tell_event(event,text,ans);
+}
+
+void event_scarecrow_walks(struct game* game,const struct event_info* event,int* ans,char* text) {
+    text_add(text,"Folks swear they saw your Scarecrow walking down Main Street at midnight. The crows are terrified. So is the mailman. Your farms will harvest 10% more this year.");
+    game->effects=add_effect(game->effects,EFFECTHARVEST,1,110,ALLTARGETS,"Terrified Crows");
+    tell_event(event,text,ans);
+}
+
+void event_mule_kick(struct game* game,const struct event_info* event,int* ans,char* text) {
+    text_add(text,"Your Mule kicked the barn door clean off its hinges. It looks proud of itself.");
+    pay(game,text,10);
+    tell_event(event,text,ans);
+}
+
+void event_fertilizer_shortage(struct game* game,const struct event_info* event,int* ans,char* text) {
+    text_add(text,"The boat bringing in Nitrogen Fertilizer got stuck on a sandbar. You had to pay extra to get yours.");
+    pay(game,text,15);
+    tell_event(event,text,ans);
+}
+
+void event_almanac_wrong(struct game* game,const struct event_info* event,int* ans,char* text) {
+    text_add(text,"The Almanac said sunny skies all week. It rained frogs. The Almanac is usually right about the big stuff though.");
+    tell_event(event,text,ans);
+}
+
+void event_centennial(struct game* game,const struct event_info* event,int* ans,char* text) {
+    int n;
+    for (n=0;n<ITEMCOUNT;n++) {
+        if (items_table[n].first_year<=game->year&&n!=ITEMDERRICK) { rush_item(&game->items,n,game->year-1); }
+    }
+    text_add(text,"The Centennial Exposition in Philadelphia showed off every farm machine you can think of. The General Store ordered one of everything.");
+    tell_event(event,text,ans);
+}
+
+void event_patent_fire(struct game* game,const struct event_info* event,int* ans,char* text) {
+    int n;
+    for (n=0;n<ITEMCOUNT;n++) {
+        if (!game->items.in_stock[n]&&game->items.arrive_year[n]!=0) { game->items.arrive_year[n]+=rand_range(3,8); }
+    }
+    text_add(text,"The Patent Office in Washington burned down. Inventors have to send in all of their drawings again, so new things are going to take longer to get here.");
+    tell_event(event,text,ans);
+}
+
 /* ─── the table ─────────────────────────────────────────────────── */
 
 const struct event_info events[EVENTCOUNT]={
@@ -762,6 +990,7 @@ const struct event_info events[EVENTCOUNT]={
     { "Land Boom",              '$',GREEN,   8,1800,1899,0,NEEDNOTHING, event_land_boom },
     { "Land Bust",              '$',RED,     8,1800,1899,0,NEEDNOTHING, event_land_bust },
     { "Oil!",                   '?',MAGENTA,10,1859,1899,0,NEEDTWOFARMS,event_oil },
+    { "The Oil Man Is Back",    '$',MAGENTA, 6,1860,1899,0,NEEDOILFARM, event_oil_again },
     { "Railroad Survey",        '?',WHITE,   8,1830,1899,0,NEEDTWOFARMS,event_railroad_right_of_way },
     { "Homestead Act",          '*',GREEN,   0,1862,1862,1,NEEDNOTHING, event_homestead_act },
     { "Squatters",              '?',RED,    10,1800,1899,0,NEEDNOTHING, event_squatters },
@@ -791,7 +1020,20 @@ const struct event_info events[EVENTCOUNT]={
     { "The Grange",             '*',GREEN,   0,1867,1867,1,NEEDNOTHING, event_grange },
     { "Farm Hands Strike",      '!',RED,     8,1800,1899,0,NEEDNOTHING, event_strike },
     { "Circus",                 '*',MAGENTA, 6,1800,1899,0,NEEDNOTHING, event_circus },
-    { "Big Wedding",            '*',YELLOW,  8,1800,1899,0,NEEDNOTHING, event_big_wedding }
+    { "Big Wedding",            '*',YELLOW,  8,1800,1899,0,NEEDNOTHING, event_big_wedding },
+    /* things from the General Store */
+    { "Boll Weevils",           '!',RED,     5,1800,1899,1,NEEDNOTHING, event_boll_weevils },
+    { "Dry Creek",              '~',YELLOW,  6,1800,1899,0,NEEDNOTHING, event_dry_creek },
+    { "Traveling Salesman",     '$',CYAN,   12,1800,1899,0,NEEDNOTHING, event_traveling_salesman },
+    { "Tractor Trouble",        '!',ORANGE,  8,1868,1899,0,NEEDITEM+ITEMTRACTOR,     event_tractor_trouble },
+    { "Puppies!",               '*',BROWN,   6,1800,1899,0,NEEDITEM+ITEMGUARDDOG,    event_puppies },
+    { "Grain Dust Explosion",   '!',ORANGE,  2,1873,1899,0,NEEDITEM+ITEMSILO,        event_dust_explosion },
+    { "The Scarecrow Walks",    '?',ORANGE,  3,1800,1899,0,NEEDITEM+ITEMSCARECROW,   event_scarecrow_walks },
+    { "Mule Kick",              '!',BROWN,   6,1800,1899,0,NEEDITEM+ITEMMULE,        event_mule_kick },
+    { "Fertilizer Shortage",    '$',RED,     6,1840,1899,0,NEEDITEM+ITEMNITROGEN,    event_fertilizer_shortage },
+    { "The Almanac Was Wrong",  '?',YELLOW,  4,1800,1899,0,NEEDITEM+ITEMALMANAC,     event_almanac_wrong },
+    { "Centennial Exposition",  '*',GOLD,    0,1876,1876,1,NEEDNOTHING, event_centennial },
+    { "Patent Office Fire",     '!',ORANGE,  0,1836,1836,1,NEEDNOTHING, event_patent_fire }
     /* End comma spacing override */
 };
 
@@ -803,8 +1045,11 @@ int event_possible(struct game* game,int event_n) {
         case NEEDTWOFARMS: { return game->farms->next_farm!=NULL; }
         case NEEDCROPROOM: { return count_crops(game->crops)<MAXCROPS; }
         case NEEDMONEY: { return game->money>0; }
-        default: { return 1; }
+        case NEEDOILFARM: { return farm_with_oil(game)!=NULL&&game->farms->next_farm!=NULL; }
+        default: { break; }
     }
+    if (event->needs>=NEEDITEM) { return owns(game,event->needs-NEEDITEM); }
+    return 1;
 }
 
 void run_event(struct game* game,int event_n,int* ans) {

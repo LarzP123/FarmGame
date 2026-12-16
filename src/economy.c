@@ -55,6 +55,7 @@ struct market {
     int population;
     int growth;      /* townsfolk per 1000 that moved in this year */
     int weather;     /* percent of a normal harvest */
+    int next_weather; /* what next year's weather is going to be. Only the Almanac knows */
     int food_index;  /* 100 means food costs what it normally does */
     int rival_total; /* how many farms the rival farmers have */
     int news_count;
@@ -96,6 +97,7 @@ struct market* create_market() {
     market->population=1000;
     market->growth=20;
     market->weather=100;
+    market->next_weather=rand_range(85,115);
     market->food_index=100;
     market->rival_total=36;
     market->news_count=0;
@@ -117,7 +119,7 @@ void add_news(struct market* market,const char* part_1,const char* part_2,const 
 int player_farms_growing(struct farm* farms,int crop_n,struct effect* effects) {
     int count=0;
     while (farms!=NULL) {
-        if (farms->current_crop==crop_n&&!effect_active(effects,EFFECTDROUGHT,farms->name)) { count++; }
+        if (farms->current_crop==crop_n&&!effect_active(effects,EFFECTDROUGHT,farms->name)&&!effect_active(effects,EFFECTNOWATER,farms->name)) { count++; }
         farms=farms->next_farm;
     }
     return count;
@@ -136,7 +138,8 @@ void market_harvest(struct market* market,struct farm* farms,struct crop* crops,
     int crop_n=0,index_acc=0,old_price,rival_supply;
 
     market->news_count=0;
-    market->weather=effect_percent(effects,EFFECTWEATHER,ALLTARGETS,rand_range(85,115));
+    market->weather=effect_percent(effects,EFFECTWEATHER,ALLTARGETS,market->next_weather);
+    market->next_weather=rand_range(85,115);
     if (market->weather>=110) { add_news(market,"Great growing weather! Everybody harvested extra.","",""); }
     if (market->weather<=90) { add_news(market,"A rough growing season. Harvests came in light.","",""); }
 

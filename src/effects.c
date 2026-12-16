@@ -13,9 +13,11 @@ Effects are things that last a while after a random event, like a drought or a b
 They're kept in a linked list and every year their duration ticks down until they go away.
 target says what they hit: a farm's letter, a crop's spot in the crop list, or ALLTARGETS for everything.
 Percent effects stack by multiplying, so two 50% harvests makes a 25% harvest.
+Effects that last EFFECTFOREVER years never tick down. Something has to end them, like buying an Aqueduct.
 */
 
 #define ALLTARGETS -1
+#define EFFECTFOREVER 999
 
 /* farm effects. target is a farm's letter */
 #define EFFECTDROUGHT 0   /* the farm makes $0 */
@@ -31,6 +33,8 @@ Percent effects stack by multiplying, so two 50% harvests makes a 25% harvest.
 #define EFFECTLANDPRICE 8 /* farms cost magnitude more to buy and sell */
 #define EFFECTWEATHER 9   /* everybody's harvest weather is magnitude percent of normal */
 #define EFFECTEXPENSES 10 /* every farm costs magnitude more to run each year */
+/* another farm effect. It's like a drought, but an Aqueduct fixes it */
+#define EFFECTNOWATER 11  /* the farm makes $0 */
 
 struct effect {
     int category;
@@ -102,7 +106,7 @@ int effect_percent(struct effect* effects,int category,int target,int value) {
 }
 
 int effect_targets_farm(int category) {
-    return category==EFFECTDROUGHT||category==EFFECTHARVEST;
+    return category==EFFECTDROUGHT||category==EFFECTHARVEST||category==EFFECTNOWATER;
 }
 
 int effect_targets_crop(int category) {
@@ -134,7 +138,9 @@ void effect_description(char* text,struct effect* effect,struct crop* crops) {
     if (effect->category==EFFECTEXPENSES) {
         text_add(text,": ");text_add(text,(effect->magnitude>=0)?"+$":"-$");text_add_int(text,abs_val(effect->magnitude));text_add(text," per farm");
     }
-    if (effect->duration==1) {
+    if (effect->duration>=EFFECTFOREVER) {
+        text_add(text," - until you do something about it");
+    } else if (effect->duration==1) {
         text_add(text," - this year");
     } else {
         text_add(text," - ");text_add_int(text,effect->duration);text_add(text," years left");
@@ -156,7 +162,7 @@ struct effect* tick_effects(struct effect* effects) {
     struct effect *effect_iter=effects,*prev_effect=NULL,*next;
     while (effect_iter!=NULL) {
         next=effect_iter->next_effect;
-        effect_iter->duration--;
+        if (effect_iter->duration<EFFECTFOREVER) { effect_iter->duration--; }
         if (effect_iter->duration<=0) {
             if (effect_iter->duration==0) {
                 print_text(effect_iter->name);print_text(" is over.\n");
@@ -169,6 +175,38 @@ struct effect* tick_effects(struct effect* effects) {
         effect_iter=next;
     }
     return effects;
+}
+
+/* gets rid of every effect in a category that hits target. Returns the new start of the list */
+struct effect* remove_effects(struct effect* effects,int category,int target) {
+    struct effect *effect_iter=effects,*prev_effect=NULL,*next;
+    while (effect_iter!=NULL) {
+        next=effect_iter->next_effect;
+        if (effect_iter->category==category&&effect_iter->target==target) {
+            if (prev_effect==NULL) { effects=next; } else { prev_effect->next_effect=next; }
+            mem_free(effect_iter);
+        } else {
+            prev_effect=effect_iter;
+        }
+        effect_iter=next;
+    }
+    return effects;
+}
+
+/* a farm got sold or wrecked. Its letter might get used again, so nothing should stick around for it */
+struct effect* forget_farm(struct effect* effects,char name) {
+    effects=remove_effects(effects,EFFECTDROUGHT,name);
+    effects=remove_effects(effects,EFFECTHARVEST,name);
+    return remove_effects(effects,EFFECTNOWATER,name);
+}
+
+/* forever effects in a category start counting down. Returns how many there were */
+int end_forever_effects(struct effect* effects,int category,int duration) {
+    int count=0;
+    for (;effects!=NULL;effects=effects->next_effect) {
+        if (effects->category==category&&effects->duration>=EFFECTFOREVER) { effects->duration=duration;count++; }
+    }
+    return count;
 }
 
 #endif
