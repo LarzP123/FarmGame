@@ -18,7 +18,7 @@ and loading a game prints the whole thing back out so you can scroll up and see 
 Saves are plain text with one thing per line, so you can open them up and look (or cheat).
 */
 
-#define SAVEVERSION 2 /* 2 added the History */
+#define SAVEVERSION 3 /* 2 added the History, 3 the County */
 #define SAVESLOTS 3
 #define SAVELINELEN 1024
 #define FILEREAD 0
@@ -131,6 +131,42 @@ void write_ints(void* file,char* line,const char* tag,const int* nums,int count)
     write_line(file,line);
 }
 
+/* everybody in town and what they've been up to. The lists of goods and jobs can get longer in a newer version */
+void write_county(void* file,char* line,struct county* county) {
+    int n;
+    text_add(line,"COUNTY");line_int(line,county->settled);line_int(line,county->farmhands_per_farm);
+    line_int(line,county->base_food_cost);line_int(line,county->curves_ready);line_int(line,county->past_count);
+    write_line(file,line);
+    write_ints(file,line,"PRICE",county->price,GOODCOUNT);
+    write_ints(file,line,"LASTPRICE",county->last_price,GOODCOUNT);
+    write_ints(file,line,"MADE",county->made,GOODCOUNT);
+    write_ints(file,line,"WANTED",county->wanted,GOODCOUNT);
+    write_ints(file,line,"SHIPPED",county->shipped,GOODCOUNT);
+    write_ints(file,line,"PEOPLE",county->people,JOBCOUNT);
+    write_ints(file,line,"WEALTH",county->wealth,JOBCOUNT);
+    write_ints(file,line,"OUTPUT",county->output,JOBCOUNT);
+    write_ints(file,line,"RUN",county->run,JOBCOUNT);
+    write_ints(file,line,"FED",county->fed,JOBCOUNT);
+    write_ints(file,line,"FUN",county->fun,JOBCOUNT);
+    write_ints(file,line,"PAY",county->pay,JOBCOUNT);
+    write_ints(file,line,"MOVED",county->moved,JOBCOUNT);
+    write_ints(file,line,"OPEN",county->open,JOBCOUNT);
+    write_ints(file,line,"MONOPOLY",county->monopoly,JOBCOUNT);
+    write_ints(file,line,"HOLD",county->hold,JOBCOUNT);
+    write_ints(file,line,"PASTYEAR",county->past_year,PASTYEARS);
+    /* the curves and past years go one good to a line so no line gets too long */
+    for (n=0;n<GOODCOUNT;n++) {
+        write_ints(file,line,"CURVEBUY",county->curve_buy[n],CURVEPOINTS);
+        write_ints(file,line,"CURVESELL",county->curve_sell[n],CURVEPOINTS);
+        write_ints(file,line,"TRIED",county->round_price[n],CLEARROUNDS);
+        write_ints(file,line,"TRIEDBUY",county->round_buy[n],CLEARROUNDS);
+    }
+    for (n=0;n<PASTYEARS;n++) {
+        write_ints(file,line,"PASTPRICE",county->past_price[n],GOODCOUNT);
+        write_ints(file,line,"PASTSOLD",county->past_sold[n],GOODCOUNT);
+    }
+}
+
 int write_save(struct game* game,const char* path) {
     char line[SAVELINELEN];
     struct market_year *market_year;
@@ -213,6 +249,7 @@ int write_save(struct game* game,const char* path) {
         write_line(file,line);
     }
 
+    write_county(file,line,&game->market->county);
     text_add(line,"END");
     write_line(file,line);
     file_close(file);
@@ -281,6 +318,43 @@ void read_ints(struct reader* reader,const char* tag,int* nums,int max) {
     for (n=0;n<count;n++) {
         if (n<max) { nums[n]=read_int(reader); } else { read_int(reader); }
     }
+}
+
+void read_county(struct reader* reader,struct county* county) {
+    int n;
+    county->settled=read_int(reader);
+    county->farmhands_per_farm=read_int(reader);
+    county->base_food_cost=read_int(reader);
+    county->curves_ready=read_int(reader);
+    county->past_count=read_int(reader);
+    read_ints(reader,"PRICE",county->price,GOODCOUNT);
+    read_ints(reader,"LASTPRICE",county->last_price,GOODCOUNT);
+    read_ints(reader,"MADE",county->made,GOODCOUNT);
+    read_ints(reader,"WANTED",county->wanted,GOODCOUNT);
+    read_ints(reader,"SHIPPED",county->shipped,GOODCOUNT);
+    read_ints(reader,"PEOPLE",county->people,JOBCOUNT);
+    read_ints(reader,"WEALTH",county->wealth,JOBCOUNT);
+    read_ints(reader,"OUTPUT",county->output,JOBCOUNT);
+    read_ints(reader,"RUN",county->run,JOBCOUNT);
+    read_ints(reader,"FED",county->fed,JOBCOUNT);
+    read_ints(reader,"FUN",county->fun,JOBCOUNT);
+    read_ints(reader,"PAY",county->pay,JOBCOUNT);
+    read_ints(reader,"MOVED",county->moved,JOBCOUNT);
+    read_ints(reader,"OPEN",county->open,JOBCOUNT);
+    read_ints(reader,"MONOPOLY",county->monopoly,JOBCOUNT);
+    read_ints(reader,"HOLD",county->hold,JOBCOUNT);
+    read_ints(reader,"PASTYEAR",county->past_year,PASTYEARS);
+    for (n=0;n<GOODCOUNT;n++) {
+        read_ints(reader,"CURVEBUY",county->curve_buy[n],CURVEPOINTS);
+        read_ints(reader,"CURVESELL",county->curve_sell[n],CURVEPOINTS);
+        read_ints(reader,"TRIED",county->round_price[n],CLEARROUNDS);
+        read_ints(reader,"TRIEDBUY",county->round_buy[n],CLEARROUNDS);
+    }
+    for (n=0;n<PASTYEARS;n++) {
+        read_ints(reader,"PASTPRICE",county->past_price[n],GOODCOUNT);
+        read_ints(reader,"PASTSOLD",county->past_sold[n],GOODCOUNT);
+    }
+    county->past_count=keep_between(county->past_count,0,PASTYEARS);
 }
 
 /* the year, money and farms from the first line, for the slot list.
@@ -448,6 +522,15 @@ int read_save(struct game* game,const char* path) {
             history_add_year(years,palette[(crop_n>=0&&crop_n<PALETTECOUNT)?crop_n:0],history_text);
         }
         read_word(&reader,word,sizeof(word));
+    }
+    /* saves from before version 3 don't have a County, so the town gets worked out from scratch. The rival farms
+    change to fit it, since the old ones were picked for a much simpler market */
+    if (same_text(word,"COUNTY")) {
+        read_county(&reader,&game->market->county);
+        read_word(&reader,word,sizeof(word));
+        county_refresh(&game->market->county,game->crops);
+    } else {
+        market_settle(game->market,game->crops);
     }
     if (!same_text(word,"END")) { reader.broken=1; }
 

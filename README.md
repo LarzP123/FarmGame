@@ -35,13 +35,30 @@ Corn pays the best but eats Nitrogen, and only Beans put it back.
 
 # How the Economy Works
 
-Crop prices are set by supply and demand, so if you watch the market you can see what's coming.
+Crop prices are set by supply and demand across the whole county, so if you watch the market you can see what's coming.
+Everything for it is in `src/county.c`.
 
-- Everybody in town eats. Every crop has a taste for how many farms worth of it every 1000 townsfolk want each year. That's the demand.
-- Rival farmers and your farms grow crops. That's the supply. Your own farms count, so if you plant everything as Corn you'll crash the Corn price yourself.
-- Price = base price * demand / supply. Merchants ship crops in when it gets over 3x the base price, and ship gluts away under 1/5.
+- The town is about a thousand folks you'll never meet, split up by job: Farmhands, Dairy Maids, Fishermen, Lumberjacks,
+Coal Miners, Iron Miners, Shepherds, a bunch of workshops, Shopkeepers, Rich Folks and Drifters. Poor, middle and rich folks
+want different things. Everybody eats first, buys everyday things like Clothes and Coal next, and fun things like Whiskey,
+Pie and Cigars with whatever's left. Rich folks doing well buy a lot more of the fun things.
+- There are 26 goods. The crops, Milk, Fish, Timber, Coal, Iron and Wool get grown or dug up, and workshops make the rest
+out of them: Millers grind Wheat into Flour, Bakers make Bread out of Flour, Moonshiners turn Corn into Whiskey, Pie Ladies
+need Pumpkins and Flour, Seamstresses use Wool or Cotton (whichever is cheaper), Cigar Rollers need Tobacco and so on.
+A workshop only opens once the town grows what it needs, so planting a new crop can start a whole new business.
+- Every year the town tries prices until what folks want about matches what there is. Your farms count in what there is,
+so if you plant everything as Corn you'll crash the Corn price yourself. Workshops buy crops too, so crops are worth more
+when what they make sells well.
+- Some things folks buy whatever they cost (Coal, Tobacco) and some they only buy when they're cheap (Cigars, Peanut
+Brittle, Pumpkins). Food all together hardly gives at all since folks have to eat, so a bad harvest sends prices way up.
+- Merchants from the city ship things in when they get way too pricey and buy up gluts, so prices don't get stuck.
+Prices never go under 1/5 or over 3x the base price, and crops normally sell for about 1/4 more than their base price.
+- Now and then one company buys out everybody making something, like The Coal Company or The Whiskey Ring. A monopoly makes
+less on purpose so it sells for more, until merchants ship enough in or the governor busts it up.
+- Everything made gets sold, and every job's pay goes up or down with it. Folks slowly switch from jobs that pay worse than
+average to ones that pay better. More farmhands means more rival farms, so cheap crops thin out the rivals over time.
 - After every harvest about half of the rival farmers switch to whatever paid best. They always chase last year's price, so if everybody piles into Squash, Squash crashes the next year.
-- If food gets expensive, folks eat other things and people move away. Cheap food makes the town grow. The weather changes how much everybody harvests.
+- If food gets expensive or folks go hungry, people move away. Cheap food makes the town grow. The weather changes how much everybody harvests.
 
 Every year goes Events, Report, Town, Plant, and the bar across the top of the window shows which part you're on.
 Under it, every screen has tabs. The first tab is the screen the game is waiting on, and the others let you look around
@@ -58,8 +75,13 @@ Click the first tab to go back. The tabs are only in the window, the terminal as
 - The Year Report starts on This Year: what every farm made, what it all cost, and any news that didn't need an answer.
 It also has graphs of crop prices, supply vs demand, what the rivals are planting next year, the town's population,
 your money, and the food price index. The graphs are drawn in the GUI and also printed as text graphs in the terminal.
+Goods lists everything bought and sold in town with its price, how much got made and wanted and what merchants shipped.
+Townsfolk lists every job with how many folks do it, their pay, how well they ate and who came and went. Curves plots any
+good's real demand and supply curves: after the harvest the town works out what folks would have bought and what there'd
+have been at 12 different prices, and draws a dot at each one. It also shows every price the town tried that year on the
+way to the real one, and where the price ended up the last 12 years.
 - In Town you can buy or sell as many farms as you can afford, go to the General Store, or save.
-- When planting, every crop shows about what it would make on that farm next year, counting what the rivals plan to plant
+- When planting, every crop shows about what it would make on that farm next year, read off the town's demand curve, counting what the rivals plan to plant
 and how many of your own farms are already growing it. Plant for Me plants the best crop on that farm and every farm after it.
 
 # Random Events
@@ -100,7 +122,7 @@ The game saves itself at the start of every year to `farmgame_autosave.txt`. Pic
 that into one of 3 slots, or 6-Quit to Menu to stop playing. Load Game on the main menu lists every save with its year, money and
 farms. Saves are from the start of a year, so you play that year over again after loading.
 
-Saves are plain ASCII with one thing per line (the year, every farm, crop, market year, item, effect and History line), so you can open them
+Saves are plain ASCII with one thing per line (the year, every farm, crop, market year, item, effect and History line, and everybody in the county), so you can open them
 and look. Everything the game prints in the terminal also goes into `farmgame_log.txt`, and every save gets a copy of the log.
 Loading a game prints the whole log back out so you can scroll up and see everything that happened.
 

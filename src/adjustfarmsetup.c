@@ -191,11 +191,12 @@ int can_plant(struct items* items,struct effect* effects,struct farm* farm,struc
 }
 
 /* about what the crop sells for next year, going by what rivals plan to plant and how many of your farms grow it.
-It's the same supply and demand market_harvest uses, just without the weather */
+It reads it off the town's demand curve for this year, just without the weather */
 int next_price(struct crop* crop,int my_farms) {
     int supply=crop->rival_farms+my_farms,price;
     if (supply<1) { supply=1; }
-    price=crop->base_price*crop->demand/supply;
+    price=market_guess(crop,supply);
+    if (price<0) { price=crop->base_price*crop->demand/supply; }
     if (price>crop->base_price*3) { price=crop->base_price*3; }
     if (price<crop->base_price/5) { price=crop->base_price/5; }
     return price;

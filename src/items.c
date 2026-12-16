@@ -134,11 +134,6 @@ void rush_item(struct items* items,int item,int year) {
     if (items->arrive_year[item]==0||items->arrive_year[item]>rushed_year) { items->arrive_year[item]=rushed_year; }
 }
 
-int same_text(const char* text_1,const char* text_2) {
-    while (*text_1!='\0'&&*text_1==*text_2) { text_1++;text_2++; }
-    return *text_1==*text_2;
-}
-
 int has_crop(struct crop* crops,const char* name) {
     for (;crops!=NULL;crops=crops->next_crop) {
         if (same_text(crops->name,name)) { return 1; }

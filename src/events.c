@@ -54,6 +54,7 @@ void new_game(struct game* game) {
     game->crops=create_initial_crops();
     game->farms=add_farm(NULL);
     game->market=create_market();
+    market_settle(game->market,game->crops);
     game->effects=NULL;
     create_items(&game->items);
     mem_set(game->event_counts,0,sizeof(game->event_counts));

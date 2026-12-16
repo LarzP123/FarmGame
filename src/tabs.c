@@ -13,6 +13,8 @@ right where you left it when you click its tab again. gfx.c does the clicking, t
 #define FARMCOLGROW 210
 #define FARMCOLMINERALS 400
 #define FARMCOLBUILT 590
+#define CURVELASTCODE (VIEWCODE-50) /* the arrows on the Curves graph */
+#define CURVENEXTCODE (VIEWCODE-51)
 
 struct game* tab_game=NULL; /* the game the tabs are showing. play_game sets it */
 int tab_market_view=3;      /* which graph the Market tab shows. Same numbers as the Year Report's buttons */
@@ -147,6 +149,7 @@ void tab_market(struct game* game) {
         add_plain_button(UILEFT,UITOP+(view-3)*UIROW,UIBUTTONW,UIBUTTONH,report_labels[view-1],VIEWCODE-view,view==tab_market_view);
     }
     gui_market_graph(game->market,game->crops,game->effects,tab_market_view);
+    if (tab_market_view==VIEWCURVES) { gui_curve_buttons(UITOP+(REPORTVIEWS-2)*UIROW,CURVELASTCODE,CURVENEXTCODE); }
 }
 
 /* everything you've done, newest first. The year only shows on the first line of each year */
@@ -180,7 +183,11 @@ void tab_history() {
 /* gfx.c calls this to draw a tab. click is a button inside the tab, or 0 when the tab was just opened */
 void draw_tab(int tab,int click) {
     if (tab_game==NULL) { return; }
-    if (tab==TABMARKET&&click!=0) { tab_market_view=VIEWCODE-click; }
+    if (tab==TABMARKET&&(click==CURVELASTCODE||click==CURVENEXTCODE)) {
+        step_curve_good(&tab_game->market->county,(click==CURVELASTCODE)?-1:1);
+    } else if (tab==TABMARKET&&click!=0) {
+        tab_market_view=VIEWCODE-click;
+    }
     if (tab==TABHISTORY) {
         if (click==0) { tab_history_page=0; }
         if (click==VIEWCODE-1) { tab_history_page++; }
