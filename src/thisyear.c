@@ -20,6 +20,7 @@ are what it took to run them. It all gets emptied at the start of every year.
 #define HARVESTMAX 26
 #define COSTMAX 8
 #define COSTNAMELEN 32
+#define HARVESTSHORT 8 /* past this many farms the harvest gets added up by crop instead of one line a farm */
 
 struct year_news {
     const char* name; /* the event's name. These are never freed, so pointing at them is fine */
@@ -137,6 +138,31 @@ void harvest_row_text(char* text,struct harvest_row* row) {
     if (row->soil!=100) { text_add(text,"  ");text_add_soil(text,row->soil); }
 }
 
+/* the harvest added up by crop. Returns how many groups there are. groups[n] is the first row of each crop */
+int harvest_groups(int* groups) {
+    int n,g,count=0;
+    for (n=0;n<this_year.harvest_count;n++) {
+        for (g=0;g<count&&this_year.harvest[groups[g]].crop!=this_year.harvest[n].crop;g++) { }
+        if (g==count) { groups[count++]=n; }
+    }
+    return count;
+}
+
+/* "Squash  16 farms  $198" or "Resting  2 farms" */
+void harvest_group_text(char* text,int first) {
+    struct crop *crop=this_year.harvest[first].crop;
+    int n,farms=0,money=0,ruined=0;
+    for (n=first;n<this_year.harvest_count;n++) {
+        if (this_year.harvest[n].crop!=crop) { continue; }
+        farms++;money+=this_year.harvest[n].money;ruined+=this_year.harvest[n].ruined;
+    }
+    text[0]='\0';
+    text_add(text,(crop==NULL)?tr("Resting"):crop->name);text_add(text,"  ");
+    text_add_int(text,farms);text_add(text," ");text_add(text,tr((farms==1)?"farm":"farms"));
+    if (crop!=NULL) { text_add(text,"  $");text_add_int(text,money); }
+    if (ruined>0) { text_add(text,"  ");text_add_int(text,ruined);text_add(text," ");text_add(text,tr("Ruined")); }
+}
+
 /* "Made $94, spent $25: +$69" */
 void year_total_text(char* text) {
     text[0]='\0';
@@ -161,10 +187,13 @@ void year_costs_text(char* text) {
 void print_year_summary(int year,int money) {
     char text[200];
     int n;
+    int groups[HARVESTMAX],group_count;
     say("--- ");print_int(year);say(" ");say("Harvest");say(" ---\n");
-    for (n=0;n<this_year.harvest_count;n++) {
-        harvest_row_text(text,&this_year.harvest[n]);
-        print_text(text);say("\n");
+    if (this_year.harvest_count>HARVESTSHORT) {
+        group_count=harvest_groups(groups);
+        for (n=0;n<group_count;n++) { harvest_group_text(text,groups[n]);print_text(text);say("\n"); }
+    } else {
+        for (n=0;n<this_year.harvest_count;n++) { harvest_row_text(text,&this_year.harvest[n]);print_text(text);say("\n"); }
     }
     if (this_year.oil>0) { say("Oil Derricks");say(": $");print_int(this_year.oil);say("\n"); }
     year_costs_text(text);print_text(text);say("\n");
@@ -175,7 +204,7 @@ void print_year_summary(int year,int money) {
 /* the same thing in the GUI, for the Year Report. Returns the y under it */
 int gui_year_summary(int x,int y,int max_y,int money) {
     char text[200];
-    int n,shown,rest_money=0;
+    int n,shown,rest_money=0,groups[HARVESTMAX],group_count;
 
     if (this_year.news_count>0) {
         gfx_draw_string(x,y,"News",WHITE);y+=14;
@@ -188,23 +217,32 @@ int gui_year_summary(int x,int y,int max_y,int money) {
     }
 
     gfx_draw_string(x,y,"Harvest",WHITE);y+=14;
-    /* with lots of farms only the first few fit, and the rest get added up on one line */
-    shown=this_year.harvest_count;
-    if (y+(shown+3)*12>max_y) { shown=(max_y-y)/12-4; }
-    if (shown<0) { shown=0; }
-    for (n=0;n<this_year.harvest_count;n++) {
-        if (n<shown) {
-            harvest_row_text(text,&this_year.harvest[n]);
-            gfx_draw_raw(x+8,y,text,(this_year.harvest[n].crop==NULL)?GRAY:this_year.harvest[n].crop->color);y+=12;
-        } else {
-            rest_money+=this_year.harvest[n].money;
+    if (this_year.harvest_count>HARVESTSHORT) {
+        /* lots of farms get added up by crop */
+        group_count=harvest_groups(groups);
+        for (n=0;n<group_count;n++) {
+            harvest_group_text(text,groups[n]);
+            gfx_draw_raw(x+8,y,text,(this_year.harvest[groups[n]].crop==NULL)?GRAY:this_year.harvest[groups[n]].crop->color);y+=12;
         }
-    }
-    if (shown<this_year.harvest_count) {
-        text[0]='\0';
-        text_add_int(text,this_year.harvest_count-shown);text_add(text," ");text_add(text,tr("more farms"));
-        text_add(text,"  $");text_add_int(text,rest_money);
-        gfx_draw_raw(x+8,y,text,GRAY);y+=12;
+    } else {
+        /* a line a farm. If there's lots of news and not room for them all, the last few get added up on one line */
+        shown=this_year.harvest_count;
+        if (y+(shown+3)*12>max_y) { shown=(max_y-y)/12-4; }
+        if (shown<0) { shown=0; }
+        for (n=0;n<this_year.harvest_count;n++) {
+            if (n<shown) {
+                harvest_row_text(text,&this_year.harvest[n]);
+                gfx_draw_raw(x+8,y,text,(this_year.harvest[n].crop==NULL)?GRAY:this_year.harvest[n].crop->color);y+=12;
+            } else {
+                rest_money+=this_year.harvest[n].money;
+            }
+        }
+        if (shown<this_year.harvest_count) {
+            text[0]='\0';
+            text_add_int(text,this_year.harvest_count-shown);text_add(text," ");text_add(text,tr("more farms"));
+            text_add(text,"  $");text_add_int(text,rest_money);
+            gfx_draw_raw(x+8,y,text,GRAY);y+=12;
+        }
     }
     if (this_year.oil>0) {
         text[0]='\0';text_add(text,tr("Oil Derricks"));text_add(text,"  $");text_add_int(text,this_year.oil);

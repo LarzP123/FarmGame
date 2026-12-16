@@ -43,8 +43,14 @@ Crop prices are set by supply and demand, so if you watch the market you can see
 - After every harvest about half of the rival farmers switch to whatever paid best. They always chase last year's price, so if everybody piles into Squash, Squash crashes the next year.
 - If food gets expensive, folks eat other things and people move away. Cheap food makes the town grow. The weather changes how much everybody harvests.
 
-Every year there's a Market Report with graphs of crop prices, supply vs demand, what the rivals are planting next year, the town's population,
+Every year goes Events, Report, Town, Plant, and the bar across the top of the window shows which part you're on.
+
+- The Year Report starts on This Year: what every farm made, what it all cost, and any news that didn't need an answer.
+It also has graphs of crop prices, supply vs demand, what the rivals are planting next year, the town's population,
 your money, and the food price index. The graphs are drawn in the GUI and also printed as text graphs in the terminal.
+- In Town you can buy or sell as many farms as you can afford, go to the General Store, or save.
+- When planting, every crop shows about what it would make on that farm next year, counting what the rivals plan to plant
+and how many of your own farms are already growing it. Plant for Me plants the best crop on that farm and every farm after it.
 
 # Random Events
 
@@ -58,7 +64,7 @@ Every year something might happen. There are 83 events in `src/events.c` and som
 - History: some things happen on their real year, like the Year Without Summer (1816), the Erie Canal (1825),
 the Gold Rush (1849), the Civil War (1861), the Homestead Act (1862) and the bank panics
 
-Events that last more than a year show up as "Ongoing:" in the Market Report.
+Events that last more than a year show up as "Ongoing:" in the Year Report.
 Some last until you do something about them. If Boll Weevils move in nobody can plant that crop until Pesticide shows up,
 and a farm with a Dry Creek won't grow anything until you buy it an Aqueduct.
 

@@ -247,6 +247,7 @@ const struct phrase phrases[]={
     { "more farms","granjas mas","fermes de plus","weitere Hoefe" },
     { "Farm upkeep","Mantener granjas","Entretien des fermes","Hofkosten" },
     { "Tractor coal","Carbon del tractor","Charbon du tracteur","Traktorkohle" },
+    { "Bank Loan","Prestamo del Banco","Pret de la Banque","Bankkredit" },
     { "Year Report","Informe Anual","Bilan de l'Annee","Jahresbericht" },
     { "Headlines","Titulares","Gros Titres","Schlagzeilen" },
     { "This Year","Esta Temporada","Cette Annee","Dieses Jahr" },
