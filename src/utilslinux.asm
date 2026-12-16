@@ -18,12 +18,21 @@ global my_strlen
 global my_strstr
 global my_memcpy
 global u64_to_dec_left
+global file_open
+global file_read
+global file_write
+global file_close
+global set_log_file
+global log_bytes
+global print_bytes
 
 ; ─────────────────────────────────────────────────────────────────
 ; LINUX SYSCALL NUMBERS (x86-64)
 ; ─────────────────────────────────────────────────────────────────
 SYS_READ          equ 0
 SYS_WRITE         equ 1
+SYS_OPEN          equ 2
+SYS_CLOSE         equ 3
 SYS_MMAP          equ 9
 SYS_MUNMAP        equ 11
 SYS_CLOCK_GETTIME equ 228
@@ -46,6 +55,7 @@ section .bss
     int_buf  resb 32
     timespec resq 2             ; [0] = tv_sec, [1] = tv_nsec
     sigaction_buf resb 32
+    log_fd   resq 1             ; where everything printed also goes. 0 when there's no log
 
 ; ─────────────────────────────────────────────────────────────────
 ; INITIALISED DATA
@@ -125,6 +135,10 @@ print_char:
     mov     rdx, 1
     syscall
 
+    lea     rdi, [rel char_buf]
+    mov     esi, 1
+    call    log_bytes
+
     mov     eax, 1
 
     pop     rbx
@@ -157,6 +171,11 @@ print_text:
     jmp     .print_text_loop
 
 .print_text_done:
+    mov     rdi, rbx
+    sub     rdi, r12                ; back to the start of the string
+    mov     esi, r12d
+    call    log_bytes
+
     mov     eax, r12d
 
     pop     r12
@@ -215,8 +234,8 @@ read_text:
     ret
 
 
-; print_int(long long num) → rax
-; rdi = signed 64-bit integer
+; print_int(int num) → rax
+; rdi = signed 32-bit integer
 print_int:
     push    rbx
     push    r12
@@ -224,7 +243,7 @@ print_int:
     push    r14
     push    r15
 
-    mov     rbx, rdi
+    movsx   rbx, edi            ; num is an int, so sign extend it or negatives print as huge numbers
 
     lea     r12, [rel int_buf]
     mov     byte [r12+31], 0
@@ -265,6 +284,10 @@ print_int:
     mov     rdx, r15
     syscall
 
+    lea     rdi, [r12+r13]
+    mov     rsi, r15
+    call    log_bytes
+
     mov     rax, r15
 
     pop     r15
@@ -272,6 +295,95 @@ print_int:
     pop     r13
     pop     r12
     pop     rbx
+    ret
+
+;─────────────────────────────────────────────────────────────────
+; FILES
+;─────────────────────────────────────────────────────────────────
+
+; file_open(const char* path, int mode) → rax = file descriptor, 0 if it couldn't
+; rdi = path, esi = mode: 0 read, 1 write over it, 2 add to the end
+file_open:
+    mov     edx, 420                ; 0644, only used if it makes a new file
+    cmp     esi, 1
+    je      .file_open_write
+    cmp     esi, 2
+    je      .file_open_append
+    xor     esi, esi                ; O_RDONLY
+    jmp     .file_open_call
+.file_open_write:
+    mov     esi, 577                ; O_WRONLY | O_CREAT | O_TRUNC
+    jmp     .file_open_call
+.file_open_append:
+    mov     esi, 1089               ; O_WRONLY | O_CREAT | O_APPEND
+.file_open_call:
+    mov     rax, SYS_OPEN
+    syscall
+    test    rax, rax
+    jns     .file_open_done
+    xor     eax, eax
+.file_open_done:
+    ret
+
+; file_read(void* file, char* buf, int size) → eax = bytes read, 0 at the end
+; rdi = fd, rsi = buffer, edx = size
+file_read:
+    mov     edx, edx
+    mov     rax, SYS_READ
+    syscall
+    test    rax, rax
+    jns     .file_read_done
+    xor     eax, eax
+.file_read_done:
+    ret
+
+; file_write(void* file, const char* buf, int size) → eax = bytes written
+; rdi = fd, rsi = buffer, edx = size
+file_write:
+    mov     edx, edx
+    mov     rax, SYS_WRITE
+    syscall
+    test    rax, rax
+    jns     .file_write_done
+    xor     eax, eax
+.file_write_done:
+    ret
+
+; file_close(void* file)
+; rdi = fd
+file_close:
+    mov     rax, SYS_CLOSE
+    syscall
+    ret
+
+; set_log_file(void* file)
+; rdi = fd to copy everything printed into, or 0 to stop
+set_log_file:
+    mov     [rel log_fd], rdi
+    ret
+
+; log_bytes(const char* buf, int size)
+; rdi = buffer, esi = size. Writes to the log only, not the screen
+log_bytes:
+    mov     rax, [rel log_fd]
+    test    rax, rax
+    jz      .log_bytes_skip
+    mov     edx, esi
+    mov     rsi, rdi
+    mov     rdi, rax
+    mov     rax, SYS_WRITE
+    syscall
+.log_bytes_skip:
+    ret
+
+; print_bytes(const char* buf, int size)
+; rdi = buffer, esi = size. Prints a lot at once and doesn't log it. Used to print old logs back out
+print_bytes:
+    mov     edx, esi
+    mov     rsi, rdi
+    mov     rdi, STDOUT_FD
+    mov     rax, SYS_WRITE
+    syscall
     ret
 
 ; abs_val(int x) -> eax

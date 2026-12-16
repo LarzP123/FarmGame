@@ -11,6 +11,94 @@ Ideally all gameplay should be doable and user friendly within the terminal
 
 ![Sample Image of Menu to Choose Crop to Plant on a Farm](sampleimages/ChooseCrop.PNG)
 
+# Crops and Minerals
+
+Every farm has 5 minerals: N, K, Mo, P and C. Every crop adds 10% of one mineral and uses up 10% of another,
+and you can't plant a crop if its farm is out of what it uses up.
+
+| Crop     | Adds | Uses Up | Sells For About |
+|----------|------|---------|-----------------|
+| Corn     | C    | N       | $50             |
+| Beans    | N    | P       | $30             |
+| Squash   | K    | C       | $35             |
+| Potatoes | P    | K       | $45             |
+
+The four of them go in a circle, so if you rotate Beans, Corn, Squash, Potatoes a farm can go forever.
+Corn pays the best but eats Nitrogen, and only Beans put it back.
+
+- Crops grow better in rich soil. If a farm has 10% of what a crop uses up the harvest is 90%. At 40% or more it's 120%
+- If nothing will grow, let the farm rest for a year. It makes nothing, but its 2 lowest minerals go up 10%
+- Minerals can't go over 100%
+- New crops from random events fit in too. Wheat and Cotton eat Nitrogen, Peanuts make it, and Tobacco wears out the K
+- Every farm you own makes the next one cost $10 more, and every farm costs $1 more a year to run for every other farm you have
+- You can have up to 26 farms, one for every letter
+
+# How the Economy Works
+
+Crop prices are set by supply and demand, so if you watch the market you can see what's coming.
+
+- Everybody in town eats. Every crop has a taste for how many farms worth of it every 1000 townsfolk want each year. That's the demand.
+- Rival farmers and your farms grow crops. That's the supply. Your own farms count, so if you plant everything as Corn you'll crash the Corn price yourself.
+- Price = base price * demand / supply. Merchants ship crops in when it gets over 3x the base price, and ship gluts away under 1/5.
+- After every harvest about half of the rival farmers switch to whatever paid best. They always chase last year's price, so if everybody piles into Squash, Squash crashes the next year.
+- If food gets expensive, folks eat other things and people move away. Cheap food makes the town grow. The weather changes how much everybody harvests.
+
+Every year there's a Market Report with graphs of crop prices, supply vs demand, what the rivals are planting next year, the town's population,
+your money, and the food price index. The graphs are drawn in the GUI and also printed as text graphs in the terminal.
+
+# Random Events
+
+Every year something might happen. There are 83 events in `src/events.c` and some of them ask you to make a choice.
+
+- Money: bandits, rich uncles, card games with strangers, snake oil salesmen, barn fires, bake sales
+- Weather: droughts, floods, hail, tornados, locusts, early frost. A drought or blight on a farm makes its harvest worth $0
+- Land: land booms and busts change what farms cost. Strike oil and somebody might buy the farm
+- New crops: Wheat, Tomatoes, Cotton, Peanuts, Pumpkins and Tobacco can show up in the county (up to 8 crops)
+- Market: fads, health scares, army contracts, cheap imports that crash a crop to $0
+- History: some things happen on their real year, like the Year Without Summer (1816), the Erie Canal (1825),
+the Gold Rush (1849), the Civil War (1861), the Homestead Act (1862) and the bank panics
+
+Events that last more than a year show up as "Ongoing:" in the Market Report.
+Some last until you do something about them. If Boll Weevils move in nobody can plant that crop until Pesticide shows up,
+and a farm with a Dry Creek won't grow anything until you buy it an Aqueduct.
+
+# The General Store
+
+Pick 4-General Store on the buy/sell farms menu. There are 28 things in `src/items.c`, and every game is different.
+Each thing only has a chance of showing up, it shows up in a random year after it was invented, and prices change a little.
+
+- Tools and Machines: Seed Drill, Mule, Steel Plow, Mechanical Reaper, Steam Tractor, Telegraph. They make every harvest bigger
+- Soil and Bugs: Nitrogen Fertilizer and Potash keep minerals up, a Compost Heap fixes your lowest mineral, Pesticide lets you
+plant through bugs, and the Farmers Almanac tells you next year's weather
+- Farm Buildings: Aqueducts stop droughts, Windmills, Greenhouses, Silos, and Oil Derricks for farms that struck oil
+- Mills and Kitchens: a Grist Mill, Cotton Gin, Canning Jars and more make one crop sell for more. They only show up once that crop is around
+- Odds and Ends: a Guard Dog, Barbed Wire, a Lightning Rod and a Scarecrow each stop some bad events
+
+Traveling salesmen sometimes come by with a deal on something the store doesn't have. To add a new one, add a row to the
+`events` table in `src/events.c` with a name, an icon letter, a color, how likely it is, the years it can happen in, and a function
+that makes it happen.
+
+# Saving
+
+The game saves itself at the start of every year to `farmgame_autosave.txt`. Pick 5-Save Game on the buy/sell farms menu to copy
+that into one of 3 slots, or 6-Quit to Menu to stop playing. Load Game on the main menu lists every save with its year, money and
+farms. Saves are from the start of a year, so you play that year over again after loading.
+
+Saves are plain ASCII with one thing per line (the year, every farm, crop, market year, item and effect), so you can open them
+and look. Everything the game prints in the terminal also goes into `farmgame_log.txt`, and every save gets a copy of the log.
+Loading a game prints the whole log back out so you can scroll up and see everything that happened.
+
+# Languages
+
+Pick Settings on the main menu to change the language. The game remembers it in `farmgame_settings.txt`.
+
+- English, Espanol, Francais and Deutsch: the menus, buttons, prompts, How to Play, the market, the store, saving and the end of the
+game are translated. Event stories and news are still in English for now
+- Igpay Atinlay and Pirate: every word of the whole game gets changed, events and all
+
+Everything printed goes through `say()` and everything drawn goes through `tr()` in `src/language.c`. To translate more of the
+game, add a row to the `phrases` table with the English and the 3 translations. The font only has ASCII, so leave the accents off.
+
 # Design Notes
 
 ### Most of this is bad for big projects, but is fun to do here
@@ -47,6 +135,10 @@ Invoke-WebRequest $asset.browser_download_url -OutFile $outPath
 
 Start-Process "cmd.exe" -ArgumentList "/c `"$outPath`""
 ```
+
+The game starts at the main menu. Pick New Game, then how long you want to farm (25, 50 or 100 years) and how you want to start
+(Rich Uncle, Regular Farmer, or Dirt Poor). How to Play explains everything. When the game is over you get a rank from Flat Broke
+all the way up to Emperor of Agriculture, based on your money and farms.
 
 # Contributing
 

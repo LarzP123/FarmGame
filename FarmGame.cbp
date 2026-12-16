@@ -43,6 +43,21 @@
 			<Option compile="0" />
 			<Option link="0" />
 		</Unit>
+		<Unit filename="src/economy.c">
+			<Option compilerVar="CC" />
+			<Option compile="0" />
+			<Option link="0" />
+		</Unit>
+		<Unit filename="src/effects.c">
+			<Option compilerVar="CC" />
+			<Option compile="0" />
+			<Option link="0" />
+		</Unit>
+		<Unit filename="src/events.c">
+			<Option compilerVar="CC" />
+			<Option compile="0" />
+			<Option link="0" />
+		</Unit>
 		<Unit filename="src/fileswindows.c">
 			<Option compilerVar="CC" />
 			<Option compile="0" />
@@ -68,16 +83,41 @@
 			<Option compile="0" />
 			<Option link="0" />
 		</Unit>
+		<Unit filename="src/items.c">
+			<Option compilerVar="CC" />
+			<Option compile="0" />
+			<Option link="0" />
+		</Unit>
+		<Unit filename="src/language.c">
+			<Option compilerVar="CC" />
+			<Option compile="0" />
+			<Option link="0" />
+		</Unit>
+		<Unit filename="src/mainmenu.c">
+			<Option compilerVar="CC" />
+			<Option compile="0" />
+			<Option link="0" />
+		</Unit>
 		<Unit filename="src/pack.c">
 			<Option compilerVar="CC" />
 			<Option link="0" />
 			<Option compiler="gcc" use="1" buildCommand='gcc -std=c90 &quot;$file&quot; &quot;obj\Debug\utilswindows.obj&quot; -o obj\Debug\pack.exe' />
+		</Unit>
+		<Unit filename="src/save.c">
+			<Option compilerVar="CC" />
+			<Option compile="0" />
+			<Option link="0" />
 		</Unit>
 		<Unit filename="src/startgame.c">
 			<Option compilerVar="CC" />
 			<Option link="0" />
 			<Option weight="70" />
 			<Option compiler="gcc" use="1" buildCommand="compilehelpers\wslbuild.bat $file obj/Debug/main $object" />
+		</Unit>
+		<Unit filename="src/store.c">
+			<Option compilerVar="CC" />
+			<Option compile="0" />
+			<Option link="0" />
 		</Unit>
 		<Unit filename="src/utilslinux.asm">
 			<Option compilerVar="CC" />
