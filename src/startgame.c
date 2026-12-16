@@ -1,11 +1,14 @@
-#include "mainmenu.c"
+#include "save.c"
 
 extern unsigned long get_time();
 extern void set_rand(unsigned long seed);
 
 /* plays from game->year until the game is over */
-void play_game(struct game* game,int* ans) {
+/* Returns 1 if they played to the end, 0 if they quit to the menu */
+int play_game(struct game* game,int* ans) {
+    int pick;
     for (;game->year<=game->last_year;game->year++) {
+        autosave(game);
         print_text("Year: ");print_int(game->year);print_text("\n");
         gui_basic_utils(game->money,game->year);
         yearly_events(game,ans);
@@ -19,9 +22,13 @@ void play_game(struct game* game,int* ans) {
         gui_basic_utils(game->money,game->year);
         market_report_menu(game->market,game->crops,game->effects,game->money,game->year,ans);
         gui_basic_utils(game->money,game->year);
-        while (purchase_items(&game->farms,&game->money,ans,&game->effects,game->crops)==4) {
-            general_store(game,ans);
+        while ((pick=purchase_items(&game->farms,&game->money,ans,&game->effects,game->crops))==4||pick==5) {
+            if (pick==4) { general_store(game,ans); } else { save_menu(game,ans); }
             gui_basic_utils(game->money,game->year);
+        }
+        if (pick==6) {
+            print_text("Back to the main menu. The Autosave has the start of ");print_int(game->year);print_text(".\n");
+            return 0;
         }
         gui_basic_utils(game->money,game->year);
         print_crop_prices(game->crops);
@@ -29,8 +36,9 @@ void play_game(struct game* game,int* ans) {
         prompt_new_crops(game->farms,game->crops,ans,game->effects,&game->items);
         game->effects=tick_effects(game->effects);
         print_text("-------------");
-        print_text("\033[2J\033[H");
+        clear_screen();
     }
+    return 1;
 }
 
 int main() {
@@ -45,10 +53,16 @@ int main() {
         menu_pick=main_menu(&ans);
         if (menu_pick==MENUQUIT) { break; }
         if (menu_pick==MENUHOWTO) { how_to_play(&ans);continue; }
-        new_game_setup(&game,&ans);
-        play_game(&game,&ans);
+        if (menu_pick==MENULOAD) {
+            if (!load_menu(&game,&ans)) { continue; }
+        } else {
+            start_log(1);
+            new_game_setup(&game,&ans);
+        }
+        if (!play_game(&game,&ans)) { end_game(&game);stop_log();continue; }
         menu_pick=game_over(&game,&ans);
         end_game(&game);
+        stop_log();
         if (menu_pick==2) { break; }
     }
 

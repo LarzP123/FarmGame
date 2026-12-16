@@ -384,7 +384,9 @@ void gui_purchase_items_setup(int buy_price,int sell_price) {
     add_button(50,100,200,40,buy_text,2,0,0);
     add_button(50,150,200,40,sell_text,3,0,0);
     add_button(50,200,200,40,"General Store",4,0,0);
-    gfx_draw_string(50,260,"Every farm you own makes the next one cost $10 more.",GRAY);
+    add_button(50,250,200,40,"Save Game",5,0,0);
+    add_button(50,300,200,40,"Quit to Menu",6,0,0);
+    gfx_draw_string(50,360,"Every farm you own makes the next one cost $10 more.",GRAY);
 }
 
 #endif

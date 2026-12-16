@@ -1,0 +1,508 @@
+#ifndef SAVE
+#define SAVE
+
+#include "mainmenu.c"
+
+extern void* file_open(const char* path,int mode);
+extern int file_read(void* file,char* buf,int size);
+extern int file_write(void* file,const char* buf,int size);
+extern void file_close(void* file);
+extern void set_log_file(void* file);
+
+/*
+Saving and loading.
+The game autosaves at the start of every year. Save Game copies that autosave into one of the slots,
+so loading a game always starts at the beginning of a year.
+Everything printed in the terminal also goes into a log. Every save gets a copy of the log,
+and loading a game prints the whole thing back out so you can scroll up and see what happened.
+Saves are plain text with one thing per line, so you can open them up and look (or cheat).
+*/
+
+#define SAVEVERSION 1
+#define SAVESLOTS 3
+#define SAVELINELEN 1024
+#define FILEREAD 0
+#define FILEWRITE 1
+#define FILEAPPEND 2
+
+const char* save_paths[SAVESLOTS+1]={ "farmgame_autosave.txt","farmgame_save1.txt","farmgame_save2.txt","farmgame_save3.txt" };
+const char* log_paths[SAVESLOTS+1]={ "farmgame_autosave_log.txt","farmgame_save1_log.txt","farmgame_save2_log.txt","farmgame_save3_log.txt" };
+const char* current_log_path="farmgame_log.txt";
+void* current_log=0;
+
+/* colors are saved as a spot in this list, since the numbers are different on Windows and Linux */
+#define PALETTECOUNT 13
+const unsigned int palette[PALETTECOUNT]={ WHITE,RED,GREEN,BLUE,YELLOW,CYAN,MAGENTA,ORANGE,GOLD,BROWN,OLIVE,GRAY,BLACK };
+
+int color_spot(unsigned int color) {
+    int n;
+    for (n=0;n<PALETTECOUNT;n++) {
+        if (palette[n]==color) { return n; }
+    }
+    return 0;
+}
+
+/* ─── files ─────────────────────────────────────────────────────── */
+
+void write_text(void* file,const char* text) {
+    file_write(file,text,(int)my_strlen(text));
+}
+
+/* copies a whole file. Returns 0 if it couldn't */
+int copy_file(const char* from_path,const char* to_path) {
+    char buf[4096];
+    int got;
+    void *from=file_open(from_path,FILEREAD),*to;
+    if (from==0) { return 0; }
+    to=file_open(to_path,FILEWRITE);
+    if (to==0) { file_close(from);return 0; }
+    while ((got=file_read(from,buf,sizeof(buf)))>0) { file_write(to,buf,got); }
+    file_close(from);
+    file_close(to);
+    return 1;
+}
+
+/* reads a whole file into memory. Free it when you're done. Returns NULL if there's no file */
+char* read_whole_file(const char* path) {
+    char buf[4096];
+    char *text,*bigger;
+    int got,size=0,room=4096,n;
+    void *file=file_open(path,FILEREAD);
+    if (file==0) { return NULL; }
+    text=(char*)mem_alloc(room+1);
+    while ((got=file_read(file,buf,sizeof(buf)))>0) {
+        if (size+got>room) {
+            room*=2;
+            bigger=(char*)mem_alloc(room+1);
+            for (n=0;n<size;n++) { bigger[n]=text[n]; }
+            mem_free(text);
+            text=bigger;
+        }
+        for (n=0;n<got;n++) { text[size+n]=buf[n]; }
+        size+=got;
+    }
+    text[size]='\0';
+    file_close(file);
+    return text;
+}
+
+/* prints a whole file in the terminal, a chunk at a time */
+void print_file(const char* path) {
+    char buf[4096];
+    int got;
+    void *file=file_open(path,FILEREAD);
+    if (file==0) { return; }
+    while ((got=file_read(file,buf,sizeof(buf)))>0) { print_bytes(buf,got); }
+    file_close(file);
+}
+
+/* ─── the log ───────────────────────────────────────────────────── */
+
+/* start writing everything printed into the log. A new game starts a new log, a loaded game keeps adding to its old one */
+void start_log(int new_log) {
+    if (current_log!=0) { set_log_file(0);file_close(current_log); }
+    current_log=file_open(current_log_path,new_log?FILEWRITE:FILEAPPEND);
+    set_log_file(current_log);
+}
+
+void stop_log() {
+    set_log_file(0);
+    if (current_log!=0) { file_close(current_log); }
+    current_log=0;
+}
+
+/* ─── writing a save ────────────────────────────────────────────── */
+
+void line_int(char* line,int num) {
+    text_add(line," ");text_add_int(line,num);
+}
+
+void write_line(void* file,char* line) {
+    text_add(line,"\n");
+    write_text(file,line);
+    line[0]='\0';
+}
+
+void write_ints(void* file,char* line,const char* tag,const int* nums,int count) {
+    int n;
+    text_add(line,tag);
+    line_int(line,count);
+    for (n=0;n<count;n++) { line_int(line,nums[n]); }
+    write_line(file,line);
+}
+
+int write_save(struct game* game,const char* path) {
+    char line[SAVELINELEN];
+    struct market_year *market_year;
+    struct crop *crop;
+    struct crop_year *crop_year;
+    struct farm *farm;
+    struct effect *effect;
+    int count,n;
+    void *file=file_open(path,FILEWRITE);
+    if (file==0) { return 0; }
+
+    /* the first line is all the slot list needs */
+    line[0]='\0';
+    text_add(line,"FARMGAME");line_int(line,SAVEVERSION);line_int(line,game->year);line_int(line,game->money);line_int(line,count_farms(game->farms));
+    write_line(file,line);
+    text_add(line,"GAME");line_int(line,game->year);line_int(line,game->last_year);line_int(line,game->money);
+    write_line(file,line);
+    write_ints(file,line,"EVENTS",game->event_counts,EVENTCOUNT);
+
+    text_add(line,"MARKET");line_int(line,game->market->population);line_int(line,game->market->growth);line_int(line,game->market->weather);
+    line_int(line,game->market->next_weather);line_int(line,game->market->food_index);line_int(line,game->market->rival_total);
+    write_line(file,line);
+    count=0;
+    for (market_year=game->market->history;market_year!=NULL;market_year=market_year->next_year) { count++; }
+    text_add(line,"MARKETYEARS");line_int(line,count);
+    write_line(file,line);
+    for (market_year=game->market->history;market_year!=NULL;market_year=market_year->next_year) {
+        text_add(line,"Y");line_int(line,market_year->year);line_int(line,market_year->population);line_int(line,market_year->money);
+        line_int(line,market_year->food_index);line_int(line,market_year->rival_total);
+        write_line(file,line);
+    }
+
+    write_ints(file,line,"ARRIVE",game->items.arrive_year,ITEMCOUNT);
+    write_ints(file,line,"PRICE",game->items.price,ITEMCOUNT);
+    write_ints(file,line,"STOCK",game->items.in_stock,ITEMCOUNT);
+    write_ints(file,line,"OWNED",game->items.owned,ITEMCOUNT);
+
+    text_add(line,"CROPS");line_int(line,count_crops(game->crops));
+    write_line(file,line);
+    for (crop=game->crops;crop!=NULL;crop=crop->next_crop) {
+        count=0;
+        for (crop_year=crop->history;crop_year!=NULL;crop_year=crop_year->next_year) { count++; }
+        text_add(line,"CROP ");text_add(line,crop->name);
+        line_int(line,crop->price);line_int(line,crop->base_price);line_int(line,crop->mineral_add);line_int(line,crop->mineral_del);
+        line_int(line,crop->taste);line_int(line,crop->rival_farms);line_int(line,crop->supply);line_int(line,crop->demand);
+        line_int(line,color_spot(crop->color));line_int(line,count);
+        write_line(file,line);
+        for (crop_year=crop->history;crop_year!=NULL;crop_year=crop_year->next_year) {
+            text_add(line,"CY");line_int(line,crop_year->year);line_int(line,crop_year->price);line_int(line,crop_year->supply);
+            line_int(line,crop_year->demand);line_int(line,crop_year->rival_farms);
+            write_line(file,line);
+        }
+    }
+
+    text_add(line,"FARMS");line_int(line,count_farms(game->farms));
+    write_line(file,line);
+    for (farm=game->farms;farm!=NULL;farm=farm->next_farm) {
+        text_add(line,"FARM ");text_add_char(line,farm->name);
+        line_int(line,farm->current_crop);line_int(line,farm->upgrades);line_int(line,farm->has_oil);
+        for (n=0;n<MINERALCOUNT;n++) { line_int(line,farm->minerals[n]); }
+        write_line(file,line);
+    }
+
+    count=0;
+    for (effect=game->effects;effect!=NULL;effect=effect->next_effect) { count++; }
+    text_add(line,"EFFECTS");line_int(line,count);
+    write_line(file,line);
+    for (effect=game->effects;effect!=NULL;effect=effect->next_effect) {
+        /* the name goes last since it can have spaces in it */
+        text_add(line,"EFFECT");line_int(line,effect->category);line_int(line,effect->duration);line_int(line,effect->magnitude);
+        line_int(line,effect->target);text_add(line," ");text_add(line,effect->name);
+        write_line(file,line);
+    }
+
+    text_add(line,"END");
+    write_line(file,line);
+    file_close(file);
+    return 1;
+}
+
+/* the start of every year. Saves the game and a copy of the log so far */
+void autosave(struct game* game) {
+    write_save(game,save_paths[0]);
+    copy_file(current_log_path,log_paths[0]);
+}
+
+/* ─── reading a save ────────────────────────────────────────────── */
+
+struct reader {
+    char* at;
+    int broken; /* gets set if anything didn't look right */
+};
+
+void skip_spaces(struct reader* reader) {
+    while (*reader->at==' '||*reader->at=='\n'||*reader->at=='\r') { reader->at++; }
+}
+
+int read_int(struct reader* reader) {
+    int num=0,negative=0;
+    skip_spaces(reader);
+    if (*reader->at=='-') { negative=1;reader->at++; }
+    if (*reader->at<'0'||*reader->at>'9') { reader->broken=1;return 0; }
+    while (*reader->at>='0'&&*reader->at<='9') { num=num*10+(*reader->at-'0');reader->at++; }
+    return negative?-num:num;
+}
+
+void read_word(struct reader* reader,char* word,int size) {
+    int len=0;
+    skip_spaces(reader);
+    while (*reader->at!=' '&&*reader->at!='\n'&&*reader->at!='\r'&&*reader->at!='\0') {
+        if (len<size-1) { word[len++]=*reader->at; }
+        reader->at++;
+    }
+    word[len]='\0';
+}
+
+/* the rest of the line, spaces and all */
+void read_rest(struct reader* reader,char* text,int size) {
+    int len=0;
+    while (*reader->at==' ') { reader->at++; }
+    while (*reader->at!='\n'&&*reader->at!='\r'&&*reader->at!='\0') {
+        if (len<size-1) { text[len++]=*reader->at; }
+        reader->at++;
+    }
+    text[len]='\0';
+}
+
+/* every line starts with a tag. If it isn't the one we expect, the save is broken */
+void expect(struct reader* reader,const char* tag) {
+    char word[20];
+    read_word(reader,word,sizeof(word));
+    if (!same_text(word,tag)) { reader->broken=1; }
+}
+
+/* a list of numbers that starts with how many there are. Extras from a newer version are skipped */
+void read_ints(struct reader* reader,const char* tag,int* nums,int max) {
+    int n,count;
+    expect(reader,tag);
+    count=read_int(reader);
+    for (n=0;n<count;n++) {
+        if (n<max) { nums[n]=read_int(reader); } else { read_int(reader); }
+    }
+}
+
+/* the year, money and farms from the first line, for the slot list.
+Returns 0 if there's no save there, and -1 if a newer Farm Game made it */
+int save_summary(const char* path,int* year,int* money,int* farms) {
+    char buf[100];
+    struct reader reader;
+    int got,version;
+    void *file=file_open(path,FILEREAD);
+    if (file==0) { return 0; }
+    got=file_read(file,buf,sizeof(buf)-1);
+    file_close(file);
+    buf[(got>0)?got:0]='\0';
+    reader.at=buf;reader.broken=0;
+    expect(&reader,"FARMGAME");
+    version=read_int(&reader);
+    *year=read_int(&reader);
+    *money=read_int(&reader);
+    *farms=read_int(&reader);
+    if (reader.broken) { return 0; }
+    return (version>SAVEVERSION)?-1:1;
+}
+
+/* fills in a new game from a save. Returns 0 if the save was broken */
+int read_save(struct game* game,const char* path) {
+    struct reader reader;
+    struct market_year *market_year,*last_market_year=NULL;
+    struct crop *crop=NULL,*last_crop=NULL;
+    struct crop_year *crop_year,*last_crop_year;
+    struct farm *farm,*last_farm=NULL;
+    struct effect *effect,*last_effect=NULL;
+    char *text,word[20];
+    int count,n,years,crop_n;
+
+    /* make a new game first, even if there's no save, so there's always something for end_game to clean up */
+    new_game(game);
+    text=read_whole_file(path);
+    if (text==NULL) { return 0; }
+    reader.at=text;reader.broken=0;
+
+    expect(&reader,"FARMGAME");
+    if (read_int(&reader)>SAVEVERSION) { reader.broken=1; }
+    read_int(&reader);read_int(&reader);read_int(&reader);
+    expect(&reader,"GAME");
+    game->year=read_int(&reader);
+    game->last_year=read_int(&reader);
+    game->money=read_int(&reader);
+    read_ints(&reader,"EVENTS",game->event_counts,EVENTCOUNT);
+
+    expect(&reader,"MARKET");
+    game->market->population=read_int(&reader);
+    game->market->growth=read_int(&reader);
+    game->market->weather=read_int(&reader);
+    game->market->next_weather=read_int(&reader);
+    game->market->food_index=read_int(&reader);
+    game->market->rival_total=read_int(&reader);
+    expect(&reader,"MARKETYEARS");
+    count=read_int(&reader);
+    for (n=0;n<count&&!reader.broken;n++) {
+        expect(&reader,"Y");
+        market_year=(struct market_year*)mem_alloc(sizeof(struct market_year));
+        market_year->year=read_int(&reader);
+        market_year->population=read_int(&reader);
+        market_year->money=read_int(&reader);
+        market_year->food_index=read_int(&reader);
+        market_year->rival_total=read_int(&reader);
+        market_year->next_year=NULL;
+        if (last_market_year==NULL) { game->market->history=market_year; } else { last_market_year->next_year=market_year; }
+        last_market_year=market_year;
+    }
+
+    read_ints(&reader,"ARRIVE",game->items.arrive_year,ITEMCOUNT);
+    read_ints(&reader,"PRICE",game->items.price,ITEMCOUNT);
+    read_ints(&reader,"STOCK",game->items.in_stock,ITEMCOUNT);
+    read_ints(&reader,"OWNED",game->items.owned,ITEMCOUNT);
+
+    /* new_game already made the first 4 crops in one block, so those get filled in. Crops after that get made one at a time */
+    expect(&reader,"CROPS");
+    count=read_int(&reader);
+    if (count<4||count>MAXCROPS) { reader.broken=1; }
+    for (crop_n=0;crop_n<count&&!reader.broken;crop_n++) {
+        if (crop_n<4) {
+            crop=crop_at(game->crops,crop_n);
+        } else {
+            crop=(struct crop*)mem_alloc(sizeof(struct crop));
+            crop->next_crop=NULL;
+            last_crop->next_crop=crop;
+        }
+        expect(&reader,"CROP");
+        read_word(&reader,crop->name,sizeof(crop->name));
+        crop->price=read_int(&reader);
+        crop->base_price=read_int(&reader);
+        crop->mineral_add=read_int(&reader);
+        crop->mineral_del=read_int(&reader);
+        crop->taste=read_int(&reader);
+        crop->rival_farms=read_int(&reader);
+        crop->supply=read_int(&reader);
+        crop->demand=read_int(&reader);
+        n=read_int(&reader);
+        crop->color=palette[(n>=0&&n<PALETTECOUNT)?n:0];
+        if (crop->mineral_add<0||crop->mineral_add>=MINERALCOUNT||crop->mineral_del<0||crop->mineral_del>=MINERALCOUNT) { reader.broken=1; }
+        if (crop->base_price<1) { reader.broken=1; }
+        years=read_int(&reader);
+        crop->history=NULL;
+        last_crop_year=NULL;
+        for (n=0;n<years&&!reader.broken;n++) {
+            expect(&reader,"CY");
+            crop_year=(struct crop_year*)mem_alloc(sizeof(struct crop_year));
+            crop_year->year=read_int(&reader);
+            crop_year->price=read_int(&reader);
+            crop_year->supply=read_int(&reader);
+            crop_year->demand=read_int(&reader);
+            crop_year->rival_farms=read_int(&reader);
+            crop_year->next_year=NULL;
+            if (last_crop_year==NULL) { crop->history=crop_year; } else { last_crop_year->next_year=crop_year; }
+            last_crop_year=crop_year;
+        }
+        last_crop=crop;
+    }
+
+    /* new_game made Farm A. Throw it out, the save has all the farms */
+    while (game->farms!=NULL) { farm=game->farms->next_farm;mem_free(game->farms);game->farms=farm; }
+    expect(&reader,"FARMS");
+    count=read_int(&reader);
+    if (count<1||count>MAXFARMS) { reader.broken=1; }
+    for (n=0;n<count&&!reader.broken;n++) {
+        expect(&reader,"FARM");
+        farm=(struct farm*)mem_alloc(sizeof(struct farm));
+        read_word(&reader,word,sizeof(word));
+        farm->name=word[0];
+        farm->current_crop=read_int(&reader);
+        farm->upgrades=read_int(&reader);
+        farm->has_oil=read_int(&reader);
+        for (years=0;years<MINERALCOUNT;years++) { farm->minerals[years]=read_int(&reader); }
+        if (farm->name<'A'||farm->name>'Z'||farm->current_crop>=count_crops(game->crops)||(farm->current_crop<0&&farm->current_crop!=FARMRESTING)) { reader.broken=1; }
+        farm->next_farm=NULL;
+        if (last_farm==NULL) { game->farms=farm; } else { last_farm->next_farm=farm; }
+        last_farm=farm;
+    }
+
+    expect(&reader,"EFFECTS");
+    count=read_int(&reader);
+    for (n=0;n<count&&!reader.broken;n++) {
+        expect(&reader,"EFFECT");
+        effect=(struct effect*)mem_alloc(sizeof(struct effect));
+        effect->category=read_int(&reader);
+        effect->duration=read_int(&reader);
+        effect->magnitude=read_int(&reader);
+        effect->target=read_int(&reader);
+        read_rest(&reader,effect->name,EFFECTNAMELEN);
+        effect->next_effect=NULL;
+        if (last_effect==NULL) { game->effects=effect; } else { last_effect->next_effect=effect; }
+        last_effect=effect;
+    }
+    expect(&reader,"END");
+
+    mem_free(text);
+    if (game->farms==NULL) { game->farms=add_farm(NULL);reader.broken=1; } /* so end_game has something to clean up */
+    return !reader.broken;
+}
+
+/* ─── the menus ─────────────────────────────────────────────────── */
+
+/* builds "Year 1823, $345, 5 farms" or "Empty" for a slot */
+void slot_about(char* text,int slot) {
+    int year,money,farms,found;
+    text[0]='\0';
+    found=save_summary(save_paths[slot],&year,&money,&farms);
+    if (found==0) { text_add(text,"Empty");return; }
+    if (found<0) { text_add(text,"From a newer Farm Game. Can't load it");return; }
+    text_add(text,"Start of ");text_add_int(text,year);text_add(text,", $");text_add_int(text,money);
+    text_add(text,", ");text_add_int(text,farms);text_add(text,(farms==1)?" farm":" farms");
+}
+
+const char* slot_names[SAVESLOTS+2]={ "Back","Autosave","Slot 1","Slot 2","Slot 3" };
+const char* save_options[SAVESLOTS+1]={ "Back","Slot 1","Slot 2","Slot 3" };
+
+void save_menu(struct game* game,int* ans) {
+    char about_text[SAVESLOTS+1][60],message[200];
+    const char* abouts[SAVESLOTS+1];
+    int slot,pick;
+
+    abouts[0]="";
+    for (slot=1;slot<=SAVESLOTS;slot++) {
+        slot_about(about_text[slot],slot);
+        abouts[slot]=about_text[slot];
+    }
+    message[0]='\0';
+    text_add(message,"Saves keep the game from the start of ");text_add_int(message,game->year);
+    text_add(message,", so when you load it you'll do this year over again. Saving over a slot replaces what was in it.");
+    pick=menu_screen("Save Game",message,save_options,abouts,SAVESLOTS+1,ans);
+    if (pick==1) { return; }
+    slot=pick-1; /* Back is 1, so Slot 1 is 2 */
+    if (!copy_file(save_paths[0],save_paths[slot])||!copy_file(log_paths[0],log_paths[slot])) {
+        feedback_update("Couldn't save. Is the folder read only?\n");
+        return;
+    }
+    print_text("Saved to Slot ");print_int(slot);print_text("!\n");
+}
+
+/* Returns 1 if a game got loaded */
+int load_menu(struct game* game,int* ans) {
+    char about_text[SAVESLOTS+2][60],message[200];
+    const char* abouts[SAVESLOTS+2];
+    int slot,pick;
+
+    abouts[0]="";
+    for (slot=0;slot<=SAVESLOTS;slot++) {
+        slot_about(about_text[slot+1],slot);
+        abouts[slot+1]=about_text[slot+1];
+    }
+    pick=menu_screen("Load Game","The Autosave is from the start of the last year you played. Loading prints the whole log of the game back out in the terminal.",
+        slot_names,abouts,SAVESLOTS+2,ans);
+    if (pick==1) { return 0; }
+    slot=pick-2;
+    if (!read_save(game,save_paths[slot])) {
+        end_game(game);
+        message[0]='\0';
+        text_add(message,"There's no game in ");text_add(message,slot_names[pick-1]);text_add(message," or it's broken.\n");
+        feedback_update(message);
+        return 0;
+    }
+    /* the slot's log becomes the log for this game, and gets printed back out */
+    stop_log();
+    copy_file(log_paths[slot],current_log_path);
+    clear_screen();
+    print_file(current_log_path);
+    start_log(0);
+    print_text("\n=== Loaded ");print_text(slot_names[pick-1]);print_text(". It's the start of ");print_int(game->year);print_text(" ===\n");
+    return 1;
+}
+
+#endif

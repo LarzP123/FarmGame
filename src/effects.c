@@ -36,12 +36,14 @@ Effects that last EFFECTFOREVER years never tick down. Something has to end them
 /* another farm effect. It's like a drought, but an Aqueduct fixes it */
 #define EFFECTNOWATER 11  /* the farm makes $0 */
 
+#define EFFECTNAMELEN 32
+
 struct effect {
     int category;
     int duration;  /* years left */
     int magnitude;
     int target;
-    const char* name;
+    char name[EFFECTNAMELEN]; /* a copy, not a pointer, so it can be saved and loaded */
     struct effect* next_effect;
 };
 
@@ -71,7 +73,7 @@ struct effect* add_effect(struct effect* effects,int category,int duration,int m
     new_effect->duration=duration;
     new_effect->magnitude=magnitude;
     new_effect->target=target;
-    new_effect->name=name;
+    if (my_strlen(name)<EFFECTNAMELEN) { copy_string(new_effect->name,(char*)name); } else { copy_string(new_effect->name,"Something"); }
     new_effect->next_effect=effects;
     return new_effect;
 }

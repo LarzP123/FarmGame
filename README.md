@@ -78,6 +78,16 @@ Traveling salesmen sometimes come by with a deal on something the store doesn't 
 `events` table in `src/events.c` with a name, an icon letter, a color, how likely it is, the years it can happen in, and a function
 that makes it happen.
 
+# Saving
+
+The game saves itself at the start of every year to `farmgame_autosave.txt`. Pick 5-Save Game on the buy/sell farms menu to copy
+that into one of 3 slots, or 6-Quit to Menu to stop playing. Load Game on the main menu lists every save with its year, money and
+farms. Saves are from the start of a year, so you play that year over again after loading.
+
+Saves are plain ASCII with one thing per line (the year, every farm, crop, market year, item and effect), so you can open them
+and look. Everything the game prints in the terminal also goes into `farmgame_log.txt`, and every save gets a copy of the log.
+Loading a game prints the whole log back out so you can scroll up and see everything that happened.
+
 # Design Notes
 
 ### Most of this is bad for big projects, but is fun to do here

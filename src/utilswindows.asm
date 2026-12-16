@@ -13,6 +13,18 @@ extern HeapFree
 extern GetStdHandle
 extern WriteConsoleA
 extern ReadConsoleA
+extern CreateFileA
+extern ReadFile
+extern WriteFile
+extern CloseHandle
+
+global file_open
+global file_read
+global file_write
+global file_close
+global set_log_file
+global log_bytes
+global print_bytes
 
 global abs_val
 global copy_string
@@ -48,6 +60,7 @@ section .bss
     hStdIn   resq 1
     char_buf resb 1
     int_buf  resb 32
+    hLog     resq 1                 ; where everything printed also goes. 0 when there's no log
 
 ; ─────────────────────────────────────────────────────────────────
 ; CODE
@@ -137,6 +150,10 @@ print_char:
     lea     r9,  [rsp+32]
     mov     qword [rsp+40], 0
     call    WriteConsoleA
+
+    lea     rcx, [rel char_buf]
+    mov     edx, 1
+    call    log_bytes
     mov     eax, 1
 
     add     rsp, 56
@@ -177,6 +194,11 @@ print_text:
     jmp     .print_text_loop
 
 .print_text_done:
+    mov     edx, [rsp+40]           ; how many chars got printed
+    mov     rcx, rbx
+    sub     rcx, rdx                ; back to the start of the string
+    call    log_bytes
+
     mov     eax, [rsp+40]
     add     rsp, 56
     pop     rbx
@@ -281,20 +303,170 @@ print_int:
 .print_int_write:
     inc     rsi
 
-    mov     r10, 31
-    sub     r10, rsi
+    mov     rbx, 31
+    sub     rbx, rsi                ; rbx = length. It has to be rbx because r10 doesn't survive calls
 
     mov     rcx, [rel hStdOut]
     lea     rdx, [rdi+rsi]
-    mov     r8,  r10
+    mov     r8,  rbx
     lea     r9,  [rsp+32]
     mov     qword [rsp+40], 0
     call    WriteConsoleA
 
-    mov     rax, r10
+    lea     rcx, [rdi+rsi]
+    mov     rdx, rbx
+    call    log_bytes
+
+    mov     rax, rbx
 
     add     rsp, 40
     pop     rsi
+    pop     rdi
+    pop     rbx
+    pop     rbp
+    ret
+
+;─────────────────────────────────────────────────────────────────
+; FILES
+;─────────────────────────────────────────────────────────────────
+
+; file_open(const char* path, int mode) → rax = handle, 0 if it couldn't
+; rcx = path, edx = mode: 0 read, 1 write over it, 2 add to the end
+file_open:
+    push    rbp
+    mov     rbp, rsp
+    sub     rsp, 64                 ; 32 shadow + 3 stack args, still 16-byte aligned
+
+    cmp     edx, 1
+    je      .file_open_write
+    cmp     edx, 2
+    je      .file_open_append
+    mov     edx, 0x80000000         ; GENERIC_READ
+    mov     qword [rsp+32], 3       ; OPEN_EXISTING
+    jmp     .file_open_call
+.file_open_write:
+    mov     edx, 0x40000000         ; GENERIC_WRITE
+    mov     qword [rsp+32], 2       ; CREATE_ALWAYS
+    jmp     .file_open_call
+.file_open_append:
+    mov     edx, 4                  ; FILE_APPEND_DATA
+    mov     qword [rsp+32], 4       ; OPEN_ALWAYS
+.file_open_call:
+    mov     r8d, 3                  ; FILE_SHARE_READ | FILE_SHARE_WRITE, so the log can be copied while it's open
+    xor     r9, r9                  ; no security attributes
+    mov     qword [rsp+40], 0x80    ; FILE_ATTRIBUTE_NORMAL
+    mov     qword [rsp+48], 0       ; no template
+    call    CreateFileA
+
+    cmp     rax, -1                 ; INVALID_HANDLE_VALUE
+    jne     .file_open_done
+    xor     eax, eax
+.file_open_done:
+    mov     rsp, rbp
+    pop     rbp
+    ret
+
+; file_read(void* file, char* buf, int size) → eax = bytes read, 0 at the end
+; rcx = handle, rdx = buffer, r8d = size
+file_read:
+    push    rbp
+    mov     rbp, rsp
+    sub     rsp, 48
+
+    mov     r8d, r8d
+    mov     qword [rsp+40], 0
+    lea     r9,  [rsp+40]           ; bytes read goes here
+    mov     qword [rsp+32], 0       ; not overlapped
+    call    ReadFile
+
+    mov     eax, [rsp+40]
+    mov     rsp, rbp
+    pop     rbp
+    ret
+
+; file_write(void* file, const char* buf, int size) → eax = bytes written
+; rcx = handle, rdx = buffer, r8d = size
+file_write:
+    push    rbp
+    mov     rbp, rsp
+    sub     rsp, 48
+
+    mov     r8d, r8d
+    mov     qword [rsp+40], 0
+    lea     r9,  [rsp+40]           ; bytes written goes here
+    mov     qword [rsp+32], 0       ; not overlapped
+    call    WriteFile
+
+    mov     eax, [rsp+40]
+    mov     rsp, rbp
+    pop     rbp
+    ret
+
+; file_close(void* file)
+; rcx = handle
+file_close:
+    push    rbp
+    mov     rbp, rsp
+    sub     rsp, 32
+    call    CloseHandle
+    mov     rsp, rbp
+    pop     rbp
+    ret
+
+; set_log_file(void* file)
+; rcx = handle to copy everything printed into, or 0 to stop
+set_log_file:
+    mov     [rel hLog], rcx
+    ret
+
+; log_bytes(const char* buf, int size)
+; rcx = buffer, edx = size. Writes to the log only, not the screen
+log_bytes:
+    mov     rax, [rel hLog]
+    test    rax, rax
+    jz      .log_bytes_skip
+
+    push    rbp
+    mov     rbp, rsp
+    sub     rsp, 48
+
+    mov     r8d, edx
+    mov     rdx, rcx
+    mov     rcx, rax
+    mov     qword [rsp+40], 0
+    lea     r9,  [rsp+40]
+    mov     qword [rsp+32], 0
+    call    WriteFile
+
+    mov     rsp, rbp
+    pop     rbp
+.log_bytes_skip:
+    ret
+
+; print_bytes(const char* buf, int size)
+; rcx = buffer, edx = size. Prints a lot at once and doesn't log it. Used to print old logs back out
+print_bytes:
+    push    rbp
+    mov     rbp, rsp
+    push    rbx
+    push    rdi
+    sub     rsp, 48
+
+    mov     rbx, rcx
+    mov     edi, edx
+
+    mov     rcx, STD_OUTPUT_HANDLE
+    call    GetStdHandle
+
+    mov     rcx, rax
+    mov     rdx, rbx
+    mov     r8d, edi
+    mov     qword [rsp+40], 0
+    lea     r9,  [rsp+40]
+    mov     qword [rsp+32], 0
+    call    WriteConsoleA
+
+    add     rsp, 48
     pop     rdi
     pop     rbx
     pop     rbp
