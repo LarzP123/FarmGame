@@ -124,6 +124,13 @@ We can interface with Windows System Binaries ourselves.
 The releases on GitHub should contain pre-compiled .exe files that work on modern 64-bit Windows machines. You should simply be able to download the exe and run it,
 without requiring any other dependent files that do not come with Windows.
 
+Every time something gets merged into master, `.github/workflows/release.yml` builds the game and makes a new release (v0.6, v0.7, ...) that lists
+the pull requests that went into it. Every release has:
+
+- `farmgame.exe`: Windows
+- `farmgame_linux`: Linux. Run `chmod +x farmgame_linux` first
+- `farmgame.bat`: one file that works on both. On Linux, run `chmod +x farmgame.bat` and then `./farmgame.bat`
+
 If you don't know how to download the file from the releases page, you can also run this in PowerShell on your computer to get+run the latest version
 
 ```powershell

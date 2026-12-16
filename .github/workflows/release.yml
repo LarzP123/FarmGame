@@ -1,0 +1,112 @@
+name: Release
+
+# Builds the game for Windows and Linux on every pull request, so you can see it still compiles.
+# When something gets merged into master it also makes a new release (v0.5 -> v0.6 -> v0.7 ...)
+# with the builds attached, so the newest version is always on the releases page.
+
+on:
+  push:
+    branches: ["master"]
+  pull_request:
+    branches: ["master"]
+  workflow_dispatch:
+
+# two merges in a row make two releases one after the other instead of fighting over a version number
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  linux:
+    name: Build for Linux
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Install nasm and X11
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y nasm libx11-dev libxext-dev
+
+      - name: Build
+        run: |
+          nasm -f elf64 -DLINUX src/utilslinux.asm -o utilslinux.obj
+          gcc -std=c90 -Wall src/startgame.c utilslinux.obj -lX11 -lXext -o farmgame_linux
+
+      - name: Save the Linux build
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: farmgame_linux
+
+  windows:
+    name: Build for Windows
+    runs-on: windows-latest
+    needs: linux
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Install nasm
+        run: |
+          choco install nasm -y --no-progress
+          Add-Content $env:GITHUB_PATH "C:\Program Files\NASM"
+
+      - name: Get the Linux build
+        uses: actions/download-artifact@v4
+        with:
+          name: linux
+
+      - name: Build
+        run: |
+          nasm -f win64 src\utilswindows.asm -o utilswindows.obj
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          gcc -std=c90 -Wall src\startgame.c utilswindows.obj -lgdi32 -o farmgame.exe
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          gcc -std=c90 src\pack.c utilswindows.obj -o pack.exe
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          # farmgame.bat is one file with both builds in it. It runs on Windows and Linux
+          .\pack.exe farmgame_linux farmgame.exe farmgame.bat
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Save the Windows builds
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            farmgame.exe
+            farmgame.bat
+
+  release:
+    name: Make a release
+    if: github.event_name != 'pull_request'
+    needs: [linux, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Get the builds
+        uses: actions/download-artifact@v4
+        with:
+          path: builds
+          merge-multiple: true
+
+      - name: Make the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          # one more than the newest vX.Y release, like v0.5 -> v0.6
+          last=$(gh release list --limit 100 --json tagName -q '.[].tagName' | grep -E '^v[0-9]+\.[0-9]+$' | sort -V | tail -1 || true)
+          if [ -z "$last" ]; then last=v0.0; fi
+          major=${last#v}; major=${major%%.*}
+          minor=${last##*.}
+          tag="v$major.$((minor+1))"
+          echo "Making release $tag"
+          # --generate-notes lists every pull request merged since the last release
+          gh release create "$tag" builds/farmgame.exe builds/farmgame.bat builds/farmgame_linux \
+            --target "$GITHUB_SHA" --title "$tag" --generate-notes
