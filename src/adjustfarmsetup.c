@@ -204,24 +204,65 @@ void print_farm_minerals(struct farm* farms) {
     }
 }
 
-int expenses_effects(struct farm* farms) {
-    struct farm *farm_iter=farms;
+struct effect {
+    int category;
+    int duration;
+    int magnitude;
+    struct effect* next_effect;
+};
+
+char effect_name[][20] = {
+    "fertilizer", /*0*/
+    "drought", /*1*/
+    "loan", /*2*/
+    "land boom", /*3*/
+    "land bust" /*4*/
+};
+
+
+int expenses_effects(struct farm* farms, struct effect* effects) {
+    struct farm *farm_iter=farms;struct effect *effect_iter=effects;
     int cost_acc=0;
     while (farm_iter!=NULL) {
         print_text("Farm ");print_char(&farm_iter->name);print_text(" expenses: $10\n");
         cost_acc+=10;
         farm_iter=farm_iter->next_farm;
     }
+    while (effect_iter!=NULL) {
+        switch (effect_iter->category){
+            case 3:
+                print_text(effect_name[effect_iter->category]);print_text(" (duration:");print_int(effect_iter->duration);print_text(") +$");print_int(effect_iter->magnitude);print_text("\n");
+                cost_acc+=effect_iter->magnitude;
+            default:
+        }
+        effect_iter=effect_iter->next_effect;
+    }
     return cost_acc;
 }
 
-void purchase_items(struct farm** farms,int* money,int* ans) {
-    void *prompt_thread,*button_thread;
-    char* base_prompt="1-Do Nothing, 2-Purchase Farm(-$50), 3-Sell Farm(+$50). What do: ";
+void purchase_items(struct farm** farms,int* money,int* ans, struct effect* effects) {
+    void *prompt_thread,*button_thread;struct effect *effect_iter=effects;int farm_price=50;
+    int effect_count_hit=0;
+
+    print_text("base farm price $50\n");
+    while (effect_iter!=NULL) {
+        switch (effect_iter->category){
+            case 4:
+            case 5:
+                print_text(effect_name[effect_iter->category]);print_text(" (duration:");print_int(effect_iter->duration);print_text(") +farm price $");print_int(effect_iter->magnitude);print_text("\n");
+                farm_price+=effect_iter->magnitude;
+                effect_count_hit++;
+            default:
+        }
+        effect_iter=effect_iter->next_effect;
+    }
+    if (effect_count_hit!=0) { print_text("total farm price $");print_int(farm_price);print_text("\n"); }
+
+    char* base_prompt1="1-Do Nothing, 2-Purchase Farm(-$";char* base_prompt2="), 3-Sell Farm(+$";char* base_prompt3="). What do: ";
     print_text("Money: $");print_int(*money);print_text("\n");
 
     gui_purchase_items_setup();
-    print_text(base_prompt);
+    print_text(base_prompt1);print_int(farm_price);print_text(base_prompt2);print_int(farm_price);print_text(base_prompt3);
     *ans=0;
 
     while (*ans==0) {
@@ -232,15 +273,15 @@ void purchase_items(struct farm** farms,int* money,int* ans) {
             case 0: { break; } /* no answer given yet. Keep looping */
             case 1: { break; }
             case 2: {
-                if(*money<50) {
-                    feedback_update("Do not have enough money ($50).\n");
+                if(*money<farm_price) {
+                    feedback_update("Do not have enough money.\n");
                     *ans=0;
-                    print_text(base_prompt);
+                    print_text(base_prompt1);print_int(farm_price);print_text(base_prompt2);print_int(farm_price);print_text(base_prompt3);
                     continue;
                 }
                 *farms=add_farm(*farms);
-                *money-=50;
-                print_text("Farm Purchased -$50\n");
+                *money-=farm_price;
+                print_text("Farm Purchased -$");print_int(farm_price);print_text("\n");
                 print_text("Money after purchase: ");print_int(*money);print_text("\n");
                 break;
             }
@@ -248,19 +289,19 @@ void purchase_items(struct farm** farms,int* money,int* ans) {
                 if((*farms)->next_farm==NULL) {
                     feedback_update("You only have one farm, there are no excess to sell.\n");
                     *ans=0;
-                    print_text(base_prompt);
+                    print_text(base_prompt1);print_int(farm_price);print_text(base_prompt2);print_int(farm_price);print_text(base_prompt3);
                     continue;
                 }
                 mem_free(*farms);
                 *farms=(*farms)->next_farm;
-                *money+=50;
-                print_text("Farm Sold +$50\n");
+                *money+=farm_price;
+                print_text("Farm Sold +$");print_int(farm_price);print_text("\n");
                 break;
             }
             default: {
                 feedback_update("Num too large.\n");
                 *ans=0;
-                print_text(base_prompt);
+                print_text(base_prompt1);print_int(farm_price);print_text(base_prompt2);print_int(farm_price);print_text(base_prompt3);
                 continue;
             }
         }
