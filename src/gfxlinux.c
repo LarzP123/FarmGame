@@ -337,14 +337,14 @@ int gfx_present(void) {
 
             case 2: {
                 unsigned long ks=XLookupKeysym(&ev.xkey,0);
-                if (ks == 0xff1b) {
+                if (ks==0xff1b) {
                     g_running=0;
                 }
                 break;
             }
 
             case 4:
-                if (ev.xbutton.button == 1) {
+                if (ev.xbutton.button==1) {
                     click_x=ev.xbutton.x;
                     click_y=ev.xbutton.y;
                 }

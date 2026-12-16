@@ -32,7 +32,7 @@ void update_crop_prices(struct crop* crops) {
     i=1;
     while (crop_iter!=NULL) {
         str_len=print_int(i);
-        while (str_len++ < 8) print_text(" ");
+        while (str_len++<8) print_text(" ");
         crop_iter=crop_iter->next_crop;
         i++;
     }
@@ -41,7 +41,7 @@ void update_crop_prices(struct crop* crops) {
     crop_iter=crops;
     while (crop_iter!=NULL) {
         str_len=print_text(crop_iter->name);
-        while (str_len++ < 9) print_text(" ");
+        while (str_len++<9) print_text(" ");
         crop_iter=crop_iter->next_crop;
     }
     print_text("\n           ");
@@ -59,7 +59,7 @@ void update_crop_prices(struct crop* crops) {
     while (crop_iter!=NULL) {
         print_text("^");
         str_len=print_text(mineral_names[crop_iter->mineral_add]);
-        while (str_len++ < 8) print_text(" ");
+        while (str_len++<8) print_text(" ");
         crop_iter=crop_iter->next_crop;
     }
     print_text("\nDepletes:  ");
@@ -68,7 +68,7 @@ void update_crop_prices(struct crop* crops) {
     while (crop_iter!=NULL) {
         print_text("v");
         str_len=print_text(mineral_names[crop_iter->mineral_del]);
-        while (str_len++ < 8) print_text(" ");
+        while (str_len++<8) print_text(" ");
         crop_iter=crop_iter->next_crop;
     }
     print_text("\n\n");
@@ -191,7 +191,7 @@ void print_farm_minerals(struct farm* farms) {
     print_text("Minerals:    ");
     for (mineral_n=0;mineral_n<MINERALCOUNT;mineral_n++) {
         str_len=print_text(mineral_names[mineral_n]);
-        while (str_len++ < 7) print_text(" ");
+        while (str_len++<7) print_text(" ");
     }
     print_text("\n");
     while (farm_iter!=NULL) {
