@@ -1,0 +1,408 @@
+#ifndef LANGUAGE
+#define LANGUAGE
+
+#define NULL ((void *)0) /* the same as in initfarmsetup.c, which comes after this */
+
+extern int print_text(const char* s);
+extern unsigned long my_strlen(const char* s);
+
+/*
+Languages.
+Everything the game prints goes through say(), and everything it draws goes through tr().
+tr() looks the text up in the phrases table and gives back the translation, or the English if there isn't one yet.
+To translate more of the game, add a row to the table. It doesn't need the spaces, newlines, colons, dots and dashes
+around the outside of a phrase, so "\nMoney: $" just needs "Money".
+Pig Latin and Pirate don't need a table. They change every word of everything, so they always cover the whole game.
+The font only has ASCII, so there are no accents. Espanol, not Español.
+*/
+
+#define LANGENGLISH 0
+#define LANGSPANISH 1
+#define LANGFRENCH 2
+#define LANGGERMAN 3
+#define LANGPIGLATIN 4
+#define LANGPIRATE 5
+#define LANGCOUNT 6
+#define TABLELANGS 3 /* Spanish, French and German come from the phrases table */
+#define TRBUFFERS 8  /* tr() hands back one of these, so 8 translations can be used at once */
+#define TRLEN 2048
+
+int language=LANGENGLISH;
+const char* language_names[LANGCOUNT]={ "English","Espanol","Francais","Deutsch","Igpay Atinlay","Pirate" };
+const char* language_hellos[LANGCOUNT]={ "Hello, farmer!","Hola, granjero!","Bonjour, fermier!","Hallo, Bauer!","Ellohay, armerfay!","Ahoy, matey!" };
+
+struct phrase {
+    const char* english;
+    const char* spanish;
+    const char* french;
+    const char* german;
+};
+
+const struct phrase phrases[]={
+    /* the main menu and menus everywhere */
+    { "New Game","Nuevo Juego","Nouvelle Partie","Neues Spiel" },
+    { "Load Game","Cargar Juego","Charger","Spiel Laden" },
+    { "How to Play","Como Jugar","Comment Jouer","Spielanleitung" },
+    { "Settings","Ajustes","Reglages","Einstellungen" },
+    { "Quit","Salir","Quitter","Beenden" },
+    { "Grow crops. Get rich. Watch out for locusts","Cultiva. Hazte rico. Cuidado con las langostas","Cultivez. Devenez riche. Gare aux sauterelles","Pflanze an. Werde reich. Pass auf Heuschrecken auf" },
+    { "What do","Que haces","Que faire","Was tun" },
+    { "Main Menu","Menu Principal","Menu Principal","Hauptmenu" },
+    { "Next Page","Pagina Siguiente","Page Suivante","Naechste Seite" },
+    { "Previous Page","Pagina Anterior","Page Precedente","Vorherige Seite" },
+    { "Back","Volver","Retour","Zurueck" },
+    { "OK","Vale","D'accord","OK" },
+    { "Language","Idioma","Langue","Sprache" },
+    { "Pick a language. The game remembers it for next time","Elige un idioma. El juego lo recuerda para la proxima vez","Choisissez une langue. Le jeu s'en souviendra la prochaine fois","Waehle eine Sprache. Das Spiel merkt sie sich fuer das naechste Mal" },
+    { "Num too large","Numero muy grande","Nombre trop grand","Zahl zu gross" },
+    { "Invalid Input","Entrada no valida","Entree invalide","Ungueltige Eingabe" },
+    { "Not a number. Try again","No es un numero. Intenta otra vez","Ce n'est pas un nombre. Reessayez","Keine Zahl. Versuch es nochmal" },
+    { "Num is 0, not valid","El 0 no vale","0 n'est pas valide","0 ist nicht gueltig" },
+    { "Num less than 0, not valid","Menos de 0 no vale","Moins de 0 n'est pas valide","Unter 0 ist nicht gueltig" },
+    { "Input too many chars. Try again","Demasiadas letras. Intenta otra vez","Trop de caracteres. Reessayez","Zu viele Zeichen. Versuch es nochmal" },
+    /* starting a game */
+    { "How long do you want to farm","Cuanto tiempo quieres cultivar","Combien de temps voulez-vous cultiver","Wie lange willst du Bauer sein" },
+    { "Short","Corto","Court","Kurz" },
+    { "Medium","Medio","Moyen","Mittel" },
+    { "The Whole Century","Todo el Siglo","Tout le Siecle","Das Ganze Jahrhundert" },
+    { "1800 to 1825","1800 a 1825","1800 a 1825","1800 bis 1825" },
+    { "1800 to 1850","1800 a 1850","1800 a 1850","1800 bis 1850" },
+    { "1800 to 1900","1800 a 1900","1800 a 1900","1800 bis 1900" },
+    { "How do you want to start","Como quieres empezar","Comment voulez-vous commencer","Wie willst du anfangen" },
+    { "Rich Uncle","Tio Rico","Oncle Riche","Reicher Onkel" },
+    { "Regular Farmer","Granjero Normal","Fermier Normal","Normaler Bauer" },
+    { "Dirt Poor","Pobre como una Rata","Pauvre comme Job","Bettelarm" },
+    { "Start with $200","Empiezas con $200","Vous commencez avec $200","Start mit $200" },
+    { "Start with $50","Empiezas con $50","Vous commencez avec $50","Start mit $50" },
+    { "Start with $10 and tired soil","Empiezas con $10 y tierra cansada","Vous commencez avec $10 et une terre epuisee","Start mit $10 und muedem Boden" },
+    /* every year */
+    { "Year","Temporada","Annee","Jahr" },
+    { "Money","Dinero","Argent","Geld" },
+    { "Farm","Granja","Ferme","Hof" },
+    { "Farms","Granjas","Fermes","Hoefe" },
+    { "farm","granja","ferme","Hof" },
+    { "farms","granjas","fermes","Hoefe" },
+    { "profits from","gana con","rapporte grace a","verdient mit" },
+    { "market price","precio de mercado","prix du marche","Marktpreis" },
+    { "Rich soil","Tierra rica","Terre riche","Reicher Boden" },
+    { "Tired soil","Tierra cansada","Terre epuisee","Mueder Boden" },
+    { "expenses","gastos","depenses","Kosten" },
+    { "Coal for the Steam Tractor","Carbon para el Tractor de Vapor","Charbon pour le Tracteur a Vapeur","Kohle fuer den Dampftraktor" },
+    { "Do Nothing","No Hacer Nada","Ne Rien Faire","Nichts Tun" },
+    { "Purchase Farm","Comprar Granja","Acheter Ferme","Hof Kaufen" },
+    { "Buy Farm","Comprar Granja","Acheter Ferme","Hof Kaufen" },
+    { "Sell Farm","Vender Granja","Vendre Ferme","Hof Verkaufen" },
+    { "General Store","Tienda General","Bazar","Gemischtwarenladen" },
+    { "Save Game","Guardar Juego","Sauvegarder","Spiel Speichern" },
+    { "Quit to Menu","Salir al Menu","Retour au Menu","Zum Hauptmenu" },
+    { "Every farm you own makes the next one cost $10 more","Cada granja que tienes hace que la siguiente cueste $10 mas","Chaque ferme que vous avez rend la suivante $10 plus chere","Jeder Hof, den du hast, macht den naechsten $10 teurer" },
+    { "Farm Purchased","Granja Comprada","Ferme Achetee","Hof Gekauft" },
+    { "Farm Sold","Granja Vendida","Ferme Vendue","Hof Verkauft" },
+    { "Do not have enough money","No tienes suficiente dinero","Vous n'avez pas assez d'argent","Nicht genug Geld" },
+    { "You only have one farm, there are no excess to sell","Solo tienes una granja, no hay ninguna de sobra para vender","Vous n'avez qu'une ferme, il n'y en a pas a vendre","Du hast nur einen Hof, es gibt keinen zum Verkaufen" },
+    { "You already have 26 farms. There aren't any letters left","Ya tienes 26 granjas. No quedan letras","Vous avez deja 26 fermes. Il ne reste plus de lettres","Du hast schon 26 Hoefe. Es gibt keine Buchstaben mehr" },
+    { "Money after purchase","Dinero despues de la compra","Argent apres l'achat","Geld nach dem Kauf" },
+    /* planting */
+    { "What crop to grow on farm","Que cultivo plantar en la granja","Quelle culture planter sur la ferme","Was waechst auf Hof" },
+    { "Crop ID","Numero de cultivo","Numero de culture","Pflanzen-Nr" },
+    { "Not enough minerals to grow crop","No hay suficientes minerales para ese cultivo","Pas assez de mineraux pour cette culture","Nicht genug Mineralien fuer diese Pflanze" },
+    { "Num greater than crop count, not valid","Ese numero es mas grande que los cultivos","Ce nombre est plus grand que le nombre de cultures","Die Zahl ist groesser als die Anzahl der Pflanzen" },
+    { "Bugs are eating all of that crop. Nobody can plant it right now","Los bichos se estan comiendo ese cultivo. Nadie puede plantarlo ahora","Les insectes mangent toute cette culture. Personne ne peut la planter pour l'instant","Kaefer fressen diese Pflanze. Niemand kann sie gerade anpflanzen" },
+    { "lets a farm rest. It makes nothing, but its 2 lowest minerals go up 10%","deja descansar una granja. No produce nada, pero sus 2 minerales mas bajos suben 10%","laisse une ferme se reposer. Elle ne produit rien, mais ses 2 mineraux les plus bas montent de 10%","laesst einen Hof ruhen. Er bringt nichts, aber seine 2 niedrigsten Mineralien steigen um 10%" },
+    { "Crops grow better when there's lots of what they use up","Los cultivos crecen mejor cuando hay mucho de lo que gastan","Les cultures poussent mieux avec beaucoup de ce qu'elles consomment","Pflanzen wachsen besser, wenn viel von dem da ist, was sie verbrauchen" },
+    { "rested this year. Its","descanso esta temporada. Su","s'est reposee cette annee. Son","hat dieses Jahr geruht. Sein" },
+    { "and","y","et","und" },
+    { "went up 10%","subieron 10%","ont monte de 10%","sind um 10% gestiegen" },
+    { "Minerals","Minerales","Mineraux","Mineralien" },
+    { "Crop Names","Cultivos","Cultures","Pflanzen" },
+    { "Adds","Agrega","Ajoute","Gibt" },
+    { "Depletes","Gasta","Consomme","Nimmt" },
+    { "Demand","Demanda","Demande","Nachfrage" },
+    { "Rivals","Rivales","Rivaux","Rivalen" },
+    { "Price","Precio","Prix","Preis" },
+    { "Choose to Plant","Que Plantar","A Planter","Zum Anpflanzen" },
+    { "Crop Name","Cultivo","Culture","Pflanze" },
+    { "Rest","Descansar","Repos","Ruhe" },
+    { "Nothing grows. 2 lowest minerals +10%","Nada crece. 2 minerales mas bajos +10%","Rien ne pousse. 2 mineraux les plus bas +10%","Nichts waechst. 2 niedrigste Mineralien +10%" },
+    /* crops */
+    { "Corn","Maiz","Mais","Mais" },
+    { "Beans","Frijoles","Haricots","Bohnen" },
+    { "Squash","Calabacin","Courge","Zucchini" },
+    { "Potatoes","Papas","Patates","Kartoffeln" },
+    { "Wheat","Trigo","Ble","Weizen" },
+    { "Tomatoes","Tomates","Tomates","Tomaten" },
+    { "Cotton","Algodon","Coton","Baumwolle" },
+    { "Peanuts","Cacahuates","Arachides","Erdnuesse" },
+    { "Pumpkins","Calabazas","Citrouilles","Kuerbisse" },
+    { "Tobacco","Tabaco","Tabac","Tabak" },
+    /* the market */
+    { "Market Report","Informe del Mercado","Rapport du Marche","Marktbericht" },
+    { "1-Continue, 2-Crop Prices, 3-Supply/Demand, 4-Rival Plans, 5-Population, 6-Your Money, 7-Food Prices. What do","1-Continuar, 2-Precios, 3-Oferta/Demanda, 4-Planes Rivales, 5-Poblacion, 6-Tu Dinero, 7-Precio de Comida. Que haces","1-Continuer, 2-Prix, 3-Offre/Demande, 4-Plans Rivaux, 5-Population, 6-Votre Argent, 7-Prix de la Nourriture. Que faire","1-Weiter, 2-Preise, 3-Angebot/Nachfrage, 4-Rivalenplaene, 5-Bevoelkerung, 6-Dein Geld, 7-Essenspreise. Was tun" },
+    { "Continue","Continuar","Continuer","Weiter" },
+    /* the columns line up, so these keep the same widths */
+    { "Crop      Price  Change  Supply  Demand  Rivals Next Year","Cultivo   Precio Cambio  Oferta  Demanda Rivales prox. temporada","Culture   Prix   Ecart   Offre   Demande Rivaux l'an prochain","Pflanze   Preis  Diff.   Angebot Bedarf  Rivalen naechstes Jahr" },
+    { "Crop Prices","Precios","Prix","Preise" },
+    { "Supply/Demand","Oferta/Demanda","Offre/Demande","Angebot/Nachfrage" },
+    { "Rival Plans","Planes Rivales","Plans Rivaux","Rivalenplaene" },
+    { "Population","Poblacion","Population","Bevoelkerung" },
+    { "Your Money","Tu Dinero","Votre Argent","Dein Geld" },
+    { "Food Prices","Precio de Comida","Prix de la Nourriture","Essenspreise" },
+    { "News","Noticias","Nouvelles","Neuigkeiten" },
+    { "Ongoing","En curso","En cours","Laufend" },
+    { "Town Population","Poblacion del Pueblo","Population de la Ville","Einwohner der Stadt" },
+    { "Growth","Crecimiento","Croissance","Wachstum" },
+    { "Harvest","Cosecha","Recolte","Ernte" },
+    { "Supply (hatched) vs Demand (solid) this year","Oferta (rayada) contra Demanda (solida) esta temporada","Offre (hachuree) contre Demande (pleine) cette annee","Angebot (schraffiert) gegen Nachfrage (voll) dieses Jahr" },
+    { "What rival farmers are planting next year","Lo que los rivales plantaran la proxima temporada","Ce que les rivaux planteront l'an prochain","Was die Rivalen naechstes Jahr pflanzen" },
+    { "News from around the county","Noticias del condado","Nouvelles du comte","Neues aus dem Landkreis" },
+    /* effects */
+    { "on Farm","en la Granja","sur la Ferme","auf Hof" },
+    { "this year","esta temporada","cette annee","dieses Jahr" },
+    { "years left","temporadas mas","ans restants","Jahre noch" },
+    { "until you do something about it","hasta que hagas algo","jusqu'a ce que vous agissiez","bis du etwas dagegen tust" },
+    { "a year","por temporada","par an","im Jahr" },
+    { "per farm","por granja","par ferme","pro Hof" },
+    { "is over","se acabo","est fini","ist vorbei" },
+    /* events that ask you something */
+    { "Buy it","Comprarlo","L'acheter","Kaufen" },
+    { "No thanks","No, gracias","Non merci","Nein danke" },
+    /* the General Store */
+    { "OPEN","ABIERTO","OUVERT","OFFEN" },
+    { "Leave the Store","Salir de la Tienda","Quitter le Bazar","Laden Verlassen" },
+    { "New at the General Store","Nuevo en la Tienda General","Nouveau au Bazar","Neu im Gemischtwarenladen" },
+    { "Nothing for sale right now","Nada a la venta ahora","Rien a vendre pour l'instant","Gerade gibt es nichts" },
+    { "There's nothing left in this aisle. The shopkeeper says to check back next year","No queda nada en este pasillo. El tendero dice que vuelvas la proxima temporada","Il ne reste rien dans ce rayon. Le marchand dit de revenir l'an prochain","In diesem Regal ist nichts mehr. Der Ladenbesitzer sagt, komm naechstes Jahr wieder" },
+    { "You own","Tienes","Vous avez","Du hast" },
+    { "Nothing yet","Nada todavia","Rien pour l'instant","Noch nichts" },
+    { "thing for sale","cosa a la venta","chose a vendre","Sache zu kaufen" },
+    { "things for sale","cosas a la venta","choses a vendre","Sachen zu kaufen" },
+    { "Tools and Machines","Herramientas y Maquinas","Outils et Machines","Werkzeuge und Maschinen" },
+    { "Soil and Bugs","Tierra y Bichos","Sol et Insectes","Boden und Kaefer" },
+    { "Farm Buildings","Edificios","Batiments","Gebaeude" },
+    { "Mills and Kitchens","Molinos y Cocinas","Moulins et Cuisines","Muehlen und Kuechen" },
+    { "Odds and Ends","Cosas Varias","Bric-a-brac","Krimskrams" },
+    /* saving */
+    { "Autosave","Autoguardado","Sauvegarde Auto","Autospeicher" },
+    { "Slot 1","Ranura 1","Emplacement 1","Platz 1" },
+    { "Slot 2","Ranura 2","Emplacement 2","Platz 2" },
+    { "Slot 3","Ranura 3","Emplacement 3","Platz 3" },
+    { "Empty","Vacio","Vide","Leer" },
+    { "Start of","Inicio de","Debut de","Anfang" },
+    { "Saved to Slot","Guardado en la Ranura","Sauvegarde dans l'Emplacement","Gespeichert auf Platz" },
+    { "Couldn't save. Is the folder read only","No se pudo guardar. La carpeta es de solo lectura","Impossible de sauvegarder. Le dossier est-il en lecture seule","Speichern ging nicht. Ist der Ordner schreibgeschuetzt" },
+    { "Saves keep the game from the start of","Las partidas guardan el juego desde el inicio de","Les sauvegardes gardent la partie depuis le debut de","Spielstaende speichern das Spiel vom Anfang von" },
+    { "so when you load it you'll do this year over again. Saving over a slot replaces what was in it","asi que al cargar vas a repetir esta temporada. Guardar sobre una ranura reemplaza lo que habia","donc en chargeant vous referez cette annee. Sauvegarder sur un emplacement remplace ce qu'il contenait","also spielst du dieses Jahr nach dem Laden nochmal. Speichern auf einem Platz ersetzt, was dort war" },
+    { "The Autosave is from the start of the last year you played. Loading prints the whole log of the game back out in the terminal","El Autoguardado es del inicio de la ultima temporada que jugaste. Al cargar se vuelve a imprimir todo el registro del juego en la terminal","La Sauvegarde Auto date du debut de la derniere annee jouee. Charger reaffiche tout le journal de la partie dans le terminal","Der Autospeicher ist vom Anfang des letzten gespielten Jahres. Beim Laden wird das ganze Protokoll wieder im Terminal ausgegeben" },
+    { "There's no game in","No hay juego en","Il n'y a pas de partie dans","Es gibt kein Spiel in" },
+    { "or it's broken","o esta roto","ou elle est cassee","oder es ist kaputt" },
+    { "From a newer Farm Game. Can't load it","De un Farm Game mas nuevo. No se puede cargar","D'un Farm Game plus recent. Impossible de la charger","Von einem neueren Farm Game. Kann nicht geladen werden" },
+    { "Loaded","Cargado","Charge","Geladen" },
+    { "It's the start of","Es el inicio de","C'est le debut de","Es ist der Anfang von" },
+    { "Back to the main menu. The Autosave has the start of","De vuelta al menu principal. El Autoguardado tiene el inicio de","Retour au menu principal. La Sauvegarde Auto a le debut de","Zurueck zum Hauptmenu. Der Autospeicher hat den Anfang von" },
+    /* the end of the game */
+    { "It's","Es","C'est","Es ist" },
+    { "Time to retire","Hora de jubilarse","L'heure de la retraite","Zeit fuer die Rente" },
+    { "You are a","Eres un","Vous etes un","Du bist ein" },
+    { "worth about $50 each","valen unos $50 cada una","environ $50 chacune","je etwa $50 wert" },
+    { "Net worth","Patrimonio","Valeur nette","Vermoegen" },
+    { "Most money","Mas dinero","Le plus d'argent","Meistes Geld" },
+    { "in","en","en","im Jahr" },
+    { "Things that happened","Cosas que pasaron","Evenements","Ereignisse" },
+    { "Things from the store","Cosas de la tienda","Achats au bazar","Sachen aus dem Laden" },
+    { "Crops in the county","Cultivos en el condado","Cultures du comte","Pflanzen im Landkreis" },
+    { "Townsfolk","Habitantes","Habitants","Einwohner" },
+    { "Flat Broke","Sin un Centavo","Fauche","Pleite" },
+    { "Dirt Farmer","Granjero de Tierra","Paysan","Kleinbauer" },
+    { "Homesteader","Colono","Colon","Siedler" },
+    { "Gentleman Farmer","Hacendado","Gentleman-Farmer","Gutsherr" },
+    { "Land Baron","Baron de la Tierra","Baron Terrien","Grossgrundbesitzer" },
+    { "Crop Tycoon","Magnate de Cultivos","Magnat des Recoltes","Ernte-Magnat" },
+    { "Emperor of Agriculture","Emperador de la Agricultura","Empereur de l'Agriculture","Kaiser der Landwirtschaft" },
+    { "The bank owns the cows now","El banco es dueno de las vacas ahora","La banque possede les vaches maintenant","Die Bank besitzt jetzt die Kuehe" },
+    { "At least you have dirt","Por lo menos tienes tierra","Au moins vous avez de la terre","Wenigstens hast du Erde" },
+    { "A nice little spread. The neighbors wave","Un lindo terrenito. Los vecinos te saludan","Une jolie petite propriete. Les voisins vous saluent","Ein huebsches kleines Anwesen. Die Nachbarn winken" },
+    { "You own a top hat now","Ahora tienes sombrero de copa","Vous avez un haut-de-forme maintenant","Du hast jetzt einen Zylinder" },
+    { "Folks take their hats off when you walk by","La gente se quita el sombrero cuando pasas","Les gens enlevent leur chapeau quand vous passez","Die Leute ziehen den Hut, wenn du vorbeigehst" },
+    { "They named a town after you","Le pusieron tu nombre a un pueblo","Une ville porte votre nom","Eine Stadt wurde nach dir benannt" },
+    { "There's a statue of you in the square. A pigeon lives on it","Hay una estatua tuya en la plaza. Vive una paloma en ella","Il y a une statue de vous sur la place. Un pigeon y habite","Auf dem Platz steht eine Statue von dir. Eine Taube wohnt darauf" },
+    /* How to Play page names. The pages are in mainmenu.c */
+    { "The Basics","Lo Basico","Les Bases","Die Grundlagen" },
+    { "Crops and Minerals","Cultivos y Minerales","Cultures et Mineraux","Pflanzen und Mineralien" },
+    { "The Market","El Mercado","Le Marche","Der Markt" },
+    { "Random Events","Eventos al Azar","Evenements Aleatoires","Zufallsereignisse" },
+    { "The General Store","La Tienda General","Le Bazar","Der Gemischtwarenladen" },
+    { NULL,NULL,NULL,NULL }
+};
+
+/* Pirate is mostly swapping words. Everything here is lower case */
+struct pirate_word {
+    const char* english;
+    const char* pirate;
+};
+
+const struct pirate_word pirate_words[]={
+    /* Begin comma spacing override so lots of words fit on a line */
+    { "you","ye" }, { "your","yer" }, { "yours","yers" }, { "my","me" }, { "is","be" }, { "are","be" }, { "am","be" },
+    { "the","th'" }, { "hello","ahoy" }, { "hi","ahoy" }, { "yes","aye" }, { "friend","matey" }, { "friends","mateys" },
+    { "money","doubloons" }, { "dollars","doubloons" }, { "stop","avast" }, { "old","ol'" }, { "of","o'" }, { "for","fer" },
+    { "and","an'" }, { "there","thar" }, { "town","port" }, { "buy","plunder" }, { "purchase","plunder" }, { "sell","hawk" },
+    { "farmer","landlubber" }, { "farmers","landlubbers" }, { "game","voyage" }, { "save","stow" }, { "load","haul up" },
+    { "quit","abandon ship" }, { "store","tradin' post" }, { "bandits","scallywags" }, { "thieves","scallywags" },
+    { "rich","flush" }, { "great","grand" }, { "boy","lad" }, { "girl","lass" }, { "everybody","all hands" }, { "beer","grog" },
+    { "sheriff","cap'n" }, { "mayor","cap'n" }, { "news","scuttlebutt" }, { "wow","shiver me timbers" },
+    /* End comma spacing override */
+    { NULL,NULL }
+};
+
+/* ─── little helpers ───────────────────────────────────────────── */
+
+int is_letter(char c) { return (c>='a'&&c<='z')||(c>='A'&&c<='Z'); }
+int is_upper(char c) { return c>='A'&&c<='Z'; }
+char lower_char(char c) { return is_upper(c)?(char)(c+32):c; }
+char upper_char(char c) { return (c>='a'&&c<='z')?(char)(c-32):c; }
+
+int is_vowel(char c) {
+    c=lower_char(c);
+    return c=='a'||c=='e'||c=='i'||c=='o'||c=='u';
+}
+
+/* the spaces, newlines and punctuation around a phrase that the table leaves out */
+int is_edge(char c) {
+    return c==' '||c=='\n'||c=='\r'||c==':'||c=='$'||c=='-'||c=='+'||c=='.'||c==','||c=='!'||c=='?'||c=='~'||c=='*'||c=='='||c=='('||c==')';
+}
+
+/* adds a char to a translation if there's room. The last spot is saved for the '\0' */
+void put_char(char* out,int* len,char c) {
+    if (*len<TRLEN-1) { out[(*len)++]=c; }
+}
+
+void put_text(char* out,int* len,const char* text,int count) {
+    int n;
+    for (n=0;n<count;n++) { put_char(out,len,text[n]); }
+}
+
+int all_caps(const char* word,int word_len) {
+    int n;
+    for (n=0;n<word_len;n++) {
+        if (!is_upper(word[n])) { return 0; }
+    }
+    return 1;
+}
+
+/* the phrase is exactly the first count chars of text */
+int same_phrase(const char* phrase,const char* text,int count) {
+    int n;
+    for (n=0;n<count;n++) {
+        if (phrase[n]!=text[n]) { return 0; } /* this also catches the phrase being too short, since text has no '\0' in it here */
+    }
+    return phrase[count]=='\0';
+}
+
+/* the same word, not caring about capital letters. lower_word is already all lower case */
+int same_word(const char* lower_word,const char* word,int word_len) {
+    int n;
+    for (n=0;n<word_len;n++) {
+        if (lower_word[n]!=lower_char(word[n])) { return 0; }
+    }
+    return lower_word[word_len]=='\0';
+}
+
+/* ─── Pig Latin and Pirate ─────────────────────────────────────── */
+
+/* Farm -> Armfay, Quit -> Itquay, apple -> appleway.
+One letter words, ALL CAPS signs, and words already ending in ay stay the same, so doing it twice doesn't change anything */
+void pig_latin_word(const char* word,int word_len,char* out,int* len) {
+    int split=0;
+    if (word_len<2||all_caps(word,word_len)||(lower_char(word[word_len-2])=='a'&&lower_char(word[word_len-1])=='y')) {
+        put_text(out,len,word,word_len);
+        return;
+    }
+    while (split<word_len&&!is_vowel(word[split])&&!(split>0&&lower_char(word[split])=='y')) {
+        if (lower_char(word[split])=='q'&&split+1<word_len&&lower_char(word[split+1])=='u') { split++; } /* qu sticks together */
+        split++;
+    }
+    if (split==0) { put_text(out,len,word,word_len);put_text(out,len,"way",3);return; }
+    if (split>=word_len) { put_text(out,len,word,word_len);put_text(out,len,"ay",2);return; }
+    put_char(out,len,is_upper(word[0])?upper_char(word[split]):word[split]);
+    put_text(out,len,word+split+1,word_len-split-1);
+    put_char(out,len,is_upper(word[0])?lower_char(word[0]):word[0]);
+    put_text(out,len,word+1,split-1);
+    put_text(out,len,"ay",2);
+}
+
+/* swaps words from the pirate_words list and drops the g off of words ending in ing */
+void pirate_word(const char* word,int word_len,char* out,int* len) {
+    const char *swap;
+    int n;
+    if (word_len<2||all_caps(word,word_len)) { put_text(out,len,word,word_len);return; }
+    for (n=0;pirate_words[n].english!=NULL;n++) {
+        if (same_word(pirate_words[n].english,word,word_len)) {
+            swap=pirate_words[n].pirate;
+            put_char(out,len,is_upper(word[0])?upper_char(swap[0]):swap[0]);
+            put_text(out,len,swap+1,(int)my_strlen(swap)-1);
+            return;
+        }
+    }
+    if (word_len>4&&word[word_len-3]=='i'&&word[word_len-2]=='n'&&word[word_len-1]=='g') {
+        put_text(out,len,word,word_len-1);put_char(out,len,'\'');
+        return;
+    }
+    put_text(out,len,word,word_len);
+}
+
+/* runs every word through change_word. Numbers, spaces and everything else that isn't a letter stays where it was */
+void change_words(const char* text,char* out,void(*change_word)(const char*,int,char*,int*)) {
+    int len=0,word_len;
+    while (*text) {
+        if (is_letter(*text)) {
+            for (word_len=0;is_letter(text[word_len]);word_len++) { }
+            change_word(text,word_len,out,&len);
+            text+=word_len;
+        } else {
+            put_char(out,&len,*text++);
+        }
+    }
+    out[len]='\0';
+}
+
+/* ─── translating ──────────────────────────────────────────────── */
+
+/* Gives back text in the current language. Use it right away: it might be one of the TRBUFFERS buffers that get reused */
+const char* tr(const char* text) {
+    static char buffers[TRBUFFERS][TRLEN];
+    static int next_buffer=0;
+    char *out;
+    int start=0,end,len,n,out_len=0;
+    const char *translated;
+
+    if (language==LANGENGLISH||text==NULL) { return text; }
+    len=(int)my_strlen(text);
+    if (len>=TRLEN/2) { return text; } /* too long to be sure the translation fits */
+    out=buffers[next_buffer];
+    next_buffer=(next_buffer+1)%TRBUFFERS;
+    if (language==LANGPIGLATIN) { change_words(text,out,pig_latin_word);return out; }
+    if (language==LANGPIRATE) { change_words(text,out,pirate_word);return out; }
+
+    while (start<len&&is_edge(text[start])) { start++; }
+    end=len;
+    while (end>start&&is_edge(text[end-1])) { end--; }
+    if (end==start) { return text; } /* nothing but spaces and dots */
+    for (n=0;phrases[n].english!=NULL;n++) {
+        if (same_phrase(phrases[n].english,text+start,end-start)) {
+            translated=(language==LANGSPANISH)?phrases[n].spanish:(language==LANGFRENCH)?phrases[n].french:phrases[n].german;
+            put_text(out,&out_len,text,start);
+            put_text(out,&out_len,translated,(int)my_strlen(translated));
+            put_text(out,&out_len,text+end,len-end);
+            out[out_len]='\0';
+            return out;
+        }
+    }
+    return text;
+}
+
+/* print_text, but in the current language */
+int say(const char* text) {
+    return print_text(tr(text));
+}
+
+#endif

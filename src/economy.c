@@ -318,7 +318,7 @@ void graph_range(int* values,int count,int* low,int* high,int* tick) {
 
 void print_padded_int(int num,int width) {
     int str_len=print_int(num);
-    while (str_len++<width) print_text(" ");
+    while (str_len++<width) say(" ");
 }
 
 void print_ascii_graph(int* values,int series_count,int point_count,const char* symbols,int first_year,const char* unit) {
@@ -329,11 +329,11 @@ void print_ascii_graph(int* values,int series_count,int point_count,const char* 
     for (row=GRAPHROWS;row>=1;row--) {
         str_len=0;
         if ((row-1)%2==0) {
-            str_len=print_text(unit);
+            str_len=say(unit);
             str_len+=print_int(low+(high-low)*(row-1)/(GRAPHROWS-1)); /* 11 rows means every other row is a tick */
         }
-        while (str_len++<8) print_text(" ");
-        print_text("|");
+        while (str_len++<8) say(" ");
+        say("|");
         for (i=0;i<point_count;i++) {
             symbol=' ';
             for (series=0;series<series_count;series++) {
@@ -342,23 +342,23 @@ void print_ascii_graph(int* values,int series_count,int point_count,const char* 
             }
             print_char(&symbol);
         }
-        print_text("\n");
+        say("\n");
     }
-    print_text("        +");
-    for (i=0;i<point_count;i++) print_text("-");
-    print_text("\n         ");
+    say("        +");
+    for (i=0;i<point_count;i++) say("-");
+    say("\n         ");
     print_int(first_year);
-    for (i=8;i<point_count;i++) print_text(" ");
+    for (i=8;i<point_count;i++) say(" ");
     if (point_count>=8) { print_int(first_year+point_count-1); }
-    print_text("\n");
+    say("\n");
 }
 
 void print_ascii_bars(const char* label,int value,int max_val,char symbol) {
     int i,str_len;
-    str_len=print_text(label);
-    while (str_len++<10) print_text(" ");
+    str_len=say(label);
+    while (str_len++<10) say(" ");
     for (i=0;i<value*40/max_val;i++) print_char(&symbol);
-    print_text(" ");print_int(value);print_text("\n");
+    say(" ");print_int(value);say("\n");
 }
 
 void print_market_graph(struct market* market,struct crop* crops,int graph) {
@@ -377,13 +377,13 @@ void print_market_graph(struct market* market,struct crop* crops,int graph) {
 
     switch (graph) {
         case 2: {
-            print_text("\nCrop Prices (each crop is its first letter, * is more than one)\n");
+            say("\nCrop Prices (each crop is its first letter, * is more than one)\n");
             count=all_crop_history(crops,FIELDPRICE,values,&series);
             print_ascii_graph(values,series,count,symbols,first_graph_year(market,count),"$");
             break;
         }
         case 3: {
-            print_text("\nSupply (#) vs Demand (=) this year\n");
+            say("\nSupply (#) vs Demand (=) this year\n");
             for (crop_iter=crops;crop_iter!=NULL;crop_iter=crop_iter->next_crop) {
                 print_ascii_bars(crop_iter->name,crop_iter->supply,max_val,'#');
                 print_ascii_bars("",crop_iter->demand,max_val,'=');
@@ -391,26 +391,26 @@ void print_market_graph(struct market* market,struct crop* crops,int graph) {
             break;
         }
         case 4: {
-            print_text("\nRival farms planting next year\n");
+            say("\nRival farms planting next year\n");
             for (crop_iter=crops;crop_iter!=NULL;crop_iter=crop_iter->next_crop) {
                 print_ascii_bars(crop_iter->name,crop_iter->rival_farms,total,'@');
             }
             break;
         }
         case 5: {
-            print_text("\nTown Population\n");
+            say("\nTown Population\n");
             count=market_history(market,FIELDPOPULATION,values);
             print_ascii_graph(values,1,count,"P",first_graph_year(market,count),"");
             break;
         }
         case 6: {
-            print_text("\nYour Money\n");
+            say("\nYour Money\n");
             count=market_history(market,FIELDMONEY,values);
             print_ascii_graph(values,1,count,"$",first_graph_year(market,count),"$");
             break;
         }
         default: {
-            print_text("\nFood Price Index (100 is normal)\n");
+            say("\nFood Price Index (100 is normal)\n");
             count=market_history(market,FIELDFOOD,values);
             print_ascii_graph(values,1,count,"F",first_graph_year(market,count),"");
             break;
@@ -422,27 +422,27 @@ void print_market_report(struct market* market,struct crop* crops,struct effect*
     struct crop *crop_iter;
     int i,old_price;
 
-    print_text("\n=== Market Report ===\n");
-    print_text("Town Population: ");print_int(market->population);
-    print_text("  Growth: ");print_int(market->growth/10);print_text(".");print_int(abs_val(market->growth%10));print_text("%");
-    print_text("  Harvest: ");print_int(market->weather);print_text("%");
-    print_text("  Food Prices: ");print_int(market->food_index);print_text("\n");
-    print_text("Crop      Price  Change  Supply  Demand  Rivals Next Year\n");
+    say("\n=== Market Report ===\n");
+    say("Town Population: ");print_int(market->population);
+    say("  Growth: ");print_int(market->growth/10);say(".");print_int(abs_val(market->growth%10));say("%");
+    say("  Harvest: ");print_int(market->weather);say("%");
+    say("  Food Prices: ");print_int(market->food_index);say("\n");
+    say("Crop      Price  Change  Supply  Demand  Rivals Next Year\n");
     for (crop_iter=crops;crop_iter!=NULL;crop_iter=crop_iter->next_crop) {
         old_price=(crop_iter->history->next_year!=NULL)?crop_iter->history->next_year->price:crop_iter->base_price;
-        i=print_text(crop_iter->name);
-        while (i++<10) print_text(" ");
-        i=print_text("$");i+=print_int(crop_iter->price);
-        while (i++<7) print_text(" ");
-        i=print_text((crop_iter->price>=old_price)?"+":"");i+=print_int(crop_iter->price-old_price);
-        while (i++<8) print_text(" ");
+        i=say(crop_iter->name);
+        do { say(" "); } while (++i<10); /* always at least one space, even for long names in other languages */
+        i=say("$");i+=print_int(crop_iter->price);
+        while (i++<7) say(" ");
+        i=say((crop_iter->price>=old_price)?"+":"");i+=print_int(crop_iter->price-old_price);
+        while (i++<8) say(" ");
         print_padded_int(crop_iter->supply,8);
         print_padded_int(crop_iter->demand,8);
-        print_int(crop_iter->rival_farms);print_text("\n");
+        print_int(crop_iter->rival_farms);say("\n");
     }
-    if (market->news_count>0) { print_text("News:\n"); }
+    if (market->news_count>0) { say("News:\n"); }
     for (i=0;i<market->news_count;i++) {
-        print_text(" * ");print_text(market->news[i]);print_text("\n");
+        say(" * ");say(market->news[i]);say("\n");
     }
     print_effects(effects,crops);
 }
@@ -570,7 +570,7 @@ void gui_market_report(struct market* market,struct crop* crops,struct effect* e
     struct crop *crop_iter;
     int n,count=0,series=0;
     unsigned int line_color[1];
-    char effect_text[120];
+    char effect_text[200];
     int news_y=440;
 
     if (!gfx_present()) { return; }
@@ -628,7 +628,7 @@ void market_report_menu(struct market* market,struct crop* crops,struct effect* 
 
     print_market_report(market,crops,effects);
     gui_market_report(market,crops,effects,graph);
-    print_text(base_prompt);
+    say(base_prompt);
     *ans=0;
 
     while (*ans!=1) {
@@ -647,7 +647,7 @@ void market_report_menu(struct market* market,struct crop* crops,struct effect* 
             gui_market_report(market,crops,effects,graph);
         }
         *ans=0;
-        print_text(base_prompt);
+        say(base_prompt);
     }
     free_buttons();
 }

@@ -88,6 +88,17 @@ Saves are plain ASCII with one thing per line (the year, every farm, crop, marke
 and look. Everything the game prints in the terminal also goes into `farmgame_log.txt`, and every save gets a copy of the log.
 Loading a game prints the whole log back out so you can scroll up and see everything that happened.
 
+# Languages
+
+Pick Settings on the main menu to change the language. The game remembers it in `farmgame_settings.txt`.
+
+- English, Espanol, Francais and Deutsch: the menus, buttons, prompts, How to Play, the market, the store, saving and the end of the
+game are translated. Event stories and news are still in English for now
+- Igpay Atinlay and Pirate: every word of the whole game gets changed, events and all
+
+Everything printed goes through `say()` and everything drawn goes through `tr()` in `src/language.c`. To translate more of the
+game, add a row to the `phrases` table with the English and the 3 translations. The font only has ASCII, so leave the accents off.
+
 # Design Notes
 
 ### Most of this is bad for big projects, but is fun to do here

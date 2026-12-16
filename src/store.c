@@ -80,18 +80,18 @@ int store_menu(struct game* game,const char* title,char labels[][STORELABELLEN],
     int n;
 
     footer[0]='\0';
-    text_add(footer,"Money: $");text_add_int(footer,game->money);
+    text_add(footer,tr("Money"));text_add(footer,": $");text_add_int(footer,game->money);
     owned_list(owned,sizeof(owned),&game->items,game->farms);
-    text_add(footer,"\nYou own: ");text_add(footer,owned);
+    text_add(footer,"\n");text_add(footer,tr("You own"));text_add(footer,": ");text_add(footer,owned);
 
-    print_text("\n=== ");print_text(title);print_text(" ===\n");
-    if (note[0]!='\0') { print_text(note);print_text("\n"); }
+    say("\n=== ");say(title);say(" ===\n");
+    if (note[0]!='\0') { say(note);say("\n"); }
     for (n=0;n<count;n++) {
-        print_int(n+1);print_text("-");print_text(labels[n]);
-        if (abouts!=NULL&&abouts[n][0]!='\0') { print_text(": ");print_text(abouts[n]); }
-        print_text("\n");
+        print_int(n+1);say("-");say(labels[n]);
+        if (abouts!=NULL&&abouts[n][0]!='\0') { say(": ");say(abouts[n]); }
+        say("\n");
     }
-    print_text(footer);print_text("\nWhat do: ");
+    say(footer);say("\nWhat do: ");
 
     gui_basic_utils(game->money,game->year);
     gui_store(title,labels,abouts,colors,count,note,footer);
@@ -103,7 +103,7 @@ int store_menu(struct game* game,const char* title,char labels[][STORELABELLEN],
         if (*ans>count||*ans<0) {
             feedback_update("Num too large.\n");
             *ans=0;
-            print_text("What do: ");
+            say("What do: ");
         }
     }
     free_buttons();
@@ -183,7 +183,7 @@ void store_aisle(struct game* game,int aisle,char* note,int* ans) {
 
 void general_store(struct game* game,int* ans) {
     char labels[AISLECOUNT+1][STORELABELLEN];
-    char about_text[AISLECOUNT+1][30];
+    char about_text[AISLECOUNT+1][60];
     const char* abouts[AISLECOUNT+1];
     unsigned int colors[AISLECOUNT+1];
     char note[STORENOTELEN];
@@ -202,7 +202,7 @@ void general_store(struct game* game,int* ans) {
             if (for_sale==0) {
                 text_add(about_text[aisle+1],"Nothing for sale right now");
             } else {
-                text_add_int(about_text[aisle+1],for_sale);text_add(about_text[aisle+1],(for_sale==1)?" thing for sale":" things for sale");
+                text_add_int(about_text[aisle+1],for_sale);text_add(about_text[aisle+1]," ");text_add(about_text[aisle+1],tr((for_sale==1)?"thing for sale":"things for sale"));
             }
             abouts[aisle+1]=about_text[aisle+1];
             colors[aisle+1]=(for_sale>0)?GREEN:GRAY;

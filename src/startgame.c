@@ -9,7 +9,7 @@ int play_game(struct game* game,int* ans) {
     int pick;
     for (;game->year<=game->last_year;game->year++) {
         autosave(game);
-        print_text("Year: ");print_int(game->year);print_text("\n");
+        say("Year: ");print_int(game->year);say("\n");
         gui_basic_utils(game->money,game->year);
         yearly_events(game,ans);
         stock_arrivals(game,ans);
@@ -27,7 +27,7 @@ int play_game(struct game* game,int* ans) {
             gui_basic_utils(game->money,game->year);
         }
         if (pick==6) {
-            print_text("Back to the main menu. The Autosave has the start of ");print_int(game->year);print_text(".\n");
+            say("Back to the main menu. The Autosave has the start of ");print_int(game->year);say(".\n");
             return 0;
         }
         gui_basic_utils(game->money,game->year);
@@ -35,7 +35,7 @@ int play_game(struct game* game,int* ans) {
         print_farm_minerals(game->farms);
         prompt_new_crops(game->farms,game->crops,ans,game->effects,&game->items);
         game->effects=tick_effects(game->effects);
-        print_text("-------------");
+        say("-------------");
         clear_screen();
     }
     return 1;
@@ -45,7 +45,8 @@ int main() {
     int ans=5,menu_pick;
     struct game game;
     create_thread(0,0,prompt_num_async,&ans,0,0);
-    set_rand(get_time()); /* before new_game, so every game gets different things at the General Store */
+    set_rand(get_time());
+    load_settings(); /* before new_game, so every game gets different things at the General Store */
 
     if (!gfx_init("Farm Game")) { return 1; }
 
@@ -53,6 +54,7 @@ int main() {
         menu_pick=main_menu(&ans);
         if (menu_pick==MENUQUIT) { break; }
         if (menu_pick==MENUHOWTO) { how_to_play(&ans);continue; }
+        if (menu_pick==MENUSETTINGS) { settings_menu(&ans);continue; }
         if (menu_pick==MENULOAD) {
             if (!load_menu(&game,&ans)) { continue; }
         } else {

@@ -441,17 +441,17 @@ void slot_about(char* text,int slot) {
     int year,money,farms,found;
     text[0]='\0';
     found=save_summary(save_paths[slot],&year,&money,&farms);
-    if (found==0) { text_add(text,"Empty");return; }
-    if (found<0) { text_add(text,"From a newer Farm Game. Can't load it");return; }
-    text_add(text,"Start of ");text_add_int(text,year);text_add(text,", $");text_add_int(text,money);
-    text_add(text,", ");text_add_int(text,farms);text_add(text,(farms==1)?" farm":" farms");
+    if (found==0) { text_add(text,tr("Empty"));return; }
+    if (found<0) { text_add(text,tr("From a newer Farm Game. Can't load it"));return; }
+    text_add(text,tr("Start of"));text_add(text," ");text_add_int(text,year);text_add(text,", $");text_add_int(text,money);
+    text_add(text,", ");text_add_int(text,farms);text_add(text," ");text_add(text,tr((farms==1)?"farm":"farms"));
 }
 
 const char* slot_names[SAVESLOTS+2]={ "Back","Autosave","Slot 1","Slot 2","Slot 3" };
 const char* save_options[SAVESLOTS+1]={ "Back","Slot 1","Slot 2","Slot 3" };
 
 void save_menu(struct game* game,int* ans) {
-    char about_text[SAVESLOTS+1][60],message[200];
+    char about_text[SAVESLOTS+1][120],message[400];
     const char* abouts[SAVESLOTS+1];
     int slot,pick;
 
@@ -461,8 +461,9 @@ void save_menu(struct game* game,int* ans) {
         abouts[slot]=about_text[slot];
     }
     message[0]='\0';
-    text_add(message,"Saves keep the game from the start of ");text_add_int(message,game->year);
-    text_add(message,", so when you load it you'll do this year over again. Saving over a slot replaces what was in it.");
+    text_add(message,tr("Saves keep the game from the start of"));text_add(message," ");text_add_int(message,game->year);
+    text_add(message,", ");text_add(message,tr("so when you load it you'll do this year over again. Saving over a slot replaces what was in it"));
+    text_add(message,".");
     pick=menu_screen("Save Game",message,save_options,abouts,SAVESLOTS+1,ans);
     if (pick==1) { return; }
     slot=pick-1; /* Back is 1, so Slot 1 is 2 */
@@ -470,12 +471,12 @@ void save_menu(struct game* game,int* ans) {
         feedback_update("Couldn't save. Is the folder read only?\n");
         return;
     }
-    print_text("Saved to Slot ");print_int(slot);print_text("!\n");
+    say("Saved to Slot ");print_int(slot);say("!\n");
 }
 
 /* Returns 1 if a game got loaded */
 int load_menu(struct game* game,int* ans) {
-    char about_text[SAVESLOTS+2][60],message[200];
+    char about_text[SAVESLOTS+2][120],message[300];
     const char* abouts[SAVESLOTS+2];
     int slot,pick;
 
@@ -491,7 +492,8 @@ int load_menu(struct game* game,int* ans) {
     if (!read_save(game,save_paths[slot])) {
         end_game(game);
         message[0]='\0';
-        text_add(message,"There's no game in ");text_add(message,slot_names[pick-1]);text_add(message," or it's broken.\n");
+        text_add(message,tr("There's no game in"));text_add(message," ");text_add(message,tr(slot_names[pick-1]));
+        text_add(message," ");text_add(message,tr("or it's broken"));text_add(message,".\n");
         feedback_update(message);
         return 0;
     }
@@ -501,8 +503,46 @@ int load_menu(struct game* game,int* ans) {
     clear_screen();
     print_file(current_log_path);
     start_log(0);
-    print_text("\n=== Loaded ");print_text(slot_names[pick-1]);print_text(". It's the start of ");print_int(game->year);print_text(" ===\n");
+    say("\n=== ");say("Loaded");say(" ");say(slot_names[pick-1]);say(". ");say("It's the start of");say(" ");print_int(game->year);say(" ===\n");
     return 1;
+}
+
+/* ─── settings ──────────────────────────────────────────────────── */
+
+const char* settings_path="farmgame_settings.txt";
+
+void save_settings() {
+    char line[40];
+    void *file=file_open(settings_path,FILEWRITE);
+    if (file==0) { return; }
+    line[0]='\0';
+    text_add(line,"LANGUAGE");line_int(line,language);
+    write_line(file,line);
+    file_close(file);
+}
+
+void load_settings() {
+    struct reader reader;
+    char *text=read_whole_file(settings_path);
+    int picked;
+    if (text==NULL) { return; } /* first time playing, so it's English */
+    reader.at=text;reader.broken=0;
+    expect(&reader,"LANGUAGE");
+    picked=read_int(&reader);
+    if (!reader.broken&&picked>=0&&picked<LANGCOUNT) { language=picked; }
+    mem_free(text);
+}
+
+void settings_menu(int* ans) {
+    const char* options[LANGCOUNT+1];
+    const char* abouts[LANGCOUNT+1];
+    int n,pick;
+    options[0]="Back";abouts[0]="";
+    for (n=0;n<LANGCOUNT;n++) { options[n+1]=language_names[n];abouts[n+1]=language_hellos[n]; }
+    pick=menu_screen("Language","Pick a language. The game remembers it for next time.",options,abouts,LANGCOUNT+1,ans);
+    if (pick==1) { return; }
+    language=pick-2;
+    save_settings();
 }
 
 #endif

@@ -9,6 +9,7 @@ extern unsigned long my_strlen(const char* s);
 #else
     #include "gfxlinux.c"
 #endif
+#include "language.c"
 #include "initfarmsetup.c"
 
 struct button {
@@ -155,7 +156,8 @@ int gfx_draw_char(int char_x,int char_y,char char_in,unsigned int color) {
     return char_x+8;
 }
 
-int gfx_draw_string(int char_x,int char_y,const char *string,unsigned int color) {
+/* draws text as it is, without translating it. For things like mineral names that have to stay short */
+int gfx_draw_raw(int char_x,int char_y,const char *string,unsigned int color) {
     while (*string) {
         if (*string=='\n') {
             char_x=0;char_y+=8;
@@ -168,6 +170,10 @@ int gfx_draw_string(int char_x,int char_y,const char *string,unsigned int color)
         string++;
     }
     return char_x;
+}
+
+int gfx_draw_string(int char_x,int char_y,const char *string,unsigned int color) {
+    return gfx_draw_raw(char_x,char_y,tr(string),color);
 }
 
 /* draws a char blown up so every pixel of the font is a scale x scale square */
@@ -187,6 +193,7 @@ int gfx_draw_big_char(int char_x,int char_y,char char_in,int scale,unsigned int 
 }
 
 int gfx_draw_big_string(int char_x,int char_y,const char *string,int scale,unsigned int color) {
+    string=tr(string);
     while (*string) { char_x=gfx_draw_big_char(char_x,char_y,*string++,scale,color); }
     return char_x;
 }
@@ -194,6 +201,7 @@ int gfx_draw_big_string(int char_x,int char_y,const char *string,int scale,unsig
 /* draws text that wraps at spaces so words don't get cut in half. Returns the y below the last line */
 int gfx_draw_wrapped(int left_x,int top_y,int max_chars,const char *text,unsigned int color) {
     int line_len=0,word_len,i,x=left_x;
+    text=tr(text);
     while (*text) {
         word_len=0;
         while (text[word_len]!=' '&&text[word_len]!='\0'&&text[word_len]!='\n') { word_len++; }
@@ -216,7 +224,7 @@ static int button_detect(int* ans) {
         if (click_x>but_iter->left_x&&click_x<but_iter->right_x&&click_y>but_iter->top_y&&click_y<but_iter->bot_y) {
             if (but_iter->user_input>=0) {
                 print_int(but_iter->user_input);
-                print_text("\n");
+                say("\n");
             }
             *ans=but_iter->user_input;
             click_x=click_y=0;
@@ -286,14 +294,14 @@ void gui_basic_utils(int money,int year) {
 }
 
 void feedback_update(char* string) {
-    print_text(string);
+    say(string);
     if (!gfx_present()) { return; }
     gfx_clear(580);
     gfx_draw_string(gfx_draw_string(10,580,"Invalid Input:",RED),580,string,RED);
 }
 
 void gui_farm_minerals(struct farm* farm_iter,struct crop* crop_iter,char farm_select,char farm_view) {
-    char full_farm_name[]="Farm _";
+    char full_farm_name[40];
     int button_x=20,n,bar_height,tab_width=0;
     char num_buf[10];
     struct farm *count_iter;
@@ -316,7 +324,7 @@ void gui_farm_minerals(struct farm* farm_iter,struct crop* crop_iter,char farm_s
                 if (bar_height>160) { bar_height=160; } /* over 100% runs out of the box */
                 gfx_rect_hatch(n*20+80,250-bar_height,10,bar_height,mineral_colors[n],4);
                 gfx_rect(n*20+80,250-bar_height,10,bar_height,mineral_colors[n]);
-                gfx_draw_string(n*20+80,252,mineral_names[n],mineral_colors[n]);
+                gfx_draw_raw(n*20+80,252,mineral_names[n],mineral_colors[n]);
             }
 
             /* outer border and tick marks */
@@ -337,14 +345,14 @@ void gui_farm_minerals(struct farm* farm_iter,struct crop* crop_iter,char farm_s
             gfx_draw_string(620,90,"Rivals:",WHITE);
             while (crop_iter!=NULL) {
                 if (farm_select==farm_view) {
-                    add_button(300,100+40*n,100,20,crop_iter->name,n+1,0,0);
+                    add_button(300,100+40*n,140,20,crop_iter->name,n+1,0,0); /* wide enough for Kartoffeln */
                 } else {
                     gfx_draw_string(300,100+40*n,crop_iter->name,WHITE);
                 }
 
-                gfx_draw_string(gfx_draw_char(450,100+40*n,'^',WHITE),100+40*n,mineral_names[crop_iter->mineral_add],mineral_colors[crop_iter->mineral_add]);
+                gfx_draw_raw(gfx_draw_char(450,100+40*n,'^',WHITE),100+40*n,mineral_names[crop_iter->mineral_add],mineral_colors[crop_iter->mineral_add]);
 
-                gfx_draw_string(gfx_draw_char(500,100+40*n,'v',WHITE),100+40*n,mineral_names[crop_iter->mineral_del],mineral_colors[crop_iter->mineral_del]);
+                gfx_draw_raw(gfx_draw_char(500,100+40*n,'v',WHITE),100+40*n,mineral_names[crop_iter->mineral_del],mineral_colors[crop_iter->mineral_del]);
 
                 int_to_str(crop_iter->price,num_buf);gfx_draw_string(gfx_draw_char(550,100+40*n,'$',WHITE),100+40*n,num_buf,WHITE);
 
@@ -354,13 +362,16 @@ void gui_farm_minerals(struct farm* farm_iter,struct crop* crop_iter,char farm_s
                 n++;
             }
             if (farm_select==farm_view) {
-                add_button(300,100+40*n,100,20,"Rest",n+1,0,0);
-                gfx_draw_string(450,100+40*n,"Nothing grows. 2 lowest minerals +10%",GRAY);
+                add_button(300,100+40*n,140,20,"Rest",n+1,0,0);
+                gfx_draw_wrapped(450,100+40*n,42,"Nothing grows. 2 lowest minerals +10%",GRAY);
             }
             gfx_draw_wrapped(50,270,28,"Crops grow better when there's lots of what they use up.",GRAY);
         }
 
-        full_farm_name[5]=farm_iter->name;
+        copy_string(full_farm_name,(char*)tr("Farm"));
+        full_farm_name[my_strlen(full_farm_name)+2]='\0';
+        full_farm_name[my_strlen(full_farm_name)+1]=farm_iter->name;
+        full_farm_name[my_strlen(full_farm_name)]=' ';
         add_button(button_x,40,tab_width,30,(tab_width==100)?full_farm_name:"",farm_iter->name,1,farm_iter->name==farm_view);
 
         farm_iter=farm_iter->next_farm;
@@ -369,16 +380,19 @@ void gui_farm_minerals(struct farm* farm_iter,struct crop* crop_iter,char farm_s
 }
 
 void gui_purchase_items_setup(int buy_price,int sell_price) {
-    char buy_text[30]="Buy Farm (-$";char sell_text[30]="Sell Farm (+$";
+    char buy_text[60],sell_text[60];
     char num_buf[10];
 
     if (!gfx_present()) { return; }
     gfx_clear(15);
 
+    /* "Buy Farm (-$50)". The words get translated on their own, since the whole thing never matches anything */
+    copy_string(buy_text,(char*)tr("Buy Farm"));copy_string(buy_text+my_strlen(buy_text)," (-$");
     int_to_str(buy_price,num_buf);
-    copy_string(buy_text+12,num_buf);copy_string(buy_text+my_strlen(buy_text),")");
+    copy_string(buy_text+my_strlen(buy_text),num_buf);copy_string(buy_text+my_strlen(buy_text),")");
+    copy_string(sell_text,(char*)tr("Sell Farm"));copy_string(sell_text+my_strlen(sell_text)," (+$");
     int_to_str(sell_price,num_buf);
-    copy_string(sell_text+13,num_buf);copy_string(sell_text+my_strlen(sell_text),")");
+    copy_string(sell_text+my_strlen(sell_text),num_buf);copy_string(sell_text+my_strlen(sell_text),")");
 
     add_button(50,50,200,40,"Do Nothing",1,0,0);
     add_button(50,100,200,40,buy_text,2,0,0);

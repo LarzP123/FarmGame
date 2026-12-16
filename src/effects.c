@@ -126,35 +126,35 @@ void effect_description(char* text,struct effect* effect,struct crop* crops) {
     text[0]='\0';
     text_add(text,effect->name);
     if (effect->target!=ALLTARGETS&&effect_targets_farm(effect->category)) {
-        text_add(text," on Farm ");
+        text_add(text," ");text_add(text,tr("on Farm"));text_add(text," ");
         text_add_char(text,(char)effect->target);
     }
     target_crop=crop_at(crops,effect->target);
     if (effect->target!=ALLTARGETS&&effect_targets_crop(effect->category)&&target_crop!=NULL) {
-        text_add(text," (");text_add(text,target_crop->name);text_add(text,")");
+        text_add(text," (");text_add(text,tr(target_crop->name));text_add(text,")");
     }
-    if (effect->category==EFFECTLOAN) { text_add(text,": $");text_add_int(text,effect->magnitude);text_add(text," a year"); }
+    if (effect->category==EFFECTLOAN) { text_add(text,": $");text_add_int(text,effect->magnitude);text_add(text," ");text_add(text,tr("a year")); }
     if (effect->category==EFFECTLANDPRICE) {
-        text_add(text,": farms ");text_add(text,(effect->magnitude>=0)?"+$":"-$");text_add_int(text,abs_val(effect->magnitude));
+        text_add(text,": ");text_add(text,tr("farms"));text_add(text,(effect->magnitude>=0)?" +$":" -$");text_add_int(text,abs_val(effect->magnitude));
     }
     if (effect->category==EFFECTEXPENSES) {
-        text_add(text,": ");text_add(text,(effect->magnitude>=0)?"+$":"-$");text_add_int(text,abs_val(effect->magnitude));text_add(text," per farm");
+        text_add(text,": ");text_add(text,(effect->magnitude>=0)?"+$":"-$");text_add_int(text,abs_val(effect->magnitude));text_add(text," ");text_add(text,tr("per farm"));
     }
     if (effect->duration>=EFFECTFOREVER) {
-        text_add(text," - until you do something about it");
+        text_add(text," - ");text_add(text,tr("until you do something about it"));
     } else if (effect->duration==1) {
-        text_add(text," - this year");
+        text_add(text," - ");text_add(text,tr("this year"));
     } else {
-        text_add(text," - ");text_add_int(text,effect->duration);text_add(text," years left");
+        text_add(text," - ");text_add_int(text,effect->duration);text_add(text," ");text_add(text,tr("years left"));
     }
 }
 
 void print_effects(struct effect* effects,struct crop* crops) {
-    char text[120];
-    if (effects!=NULL) { print_text("Ongoing:\n"); }
+    char text[200];
+    if (effects!=NULL) { say("Ongoing:\n"); }
     while (effects!=NULL) {
         effect_description(text,effects,crops);
-        print_text(" ~ ");print_text(text);print_text("\n");
+        say(" ~ ");say(text);say("\n");
         effects=effects->next_effect;
     }
 }
@@ -167,7 +167,7 @@ struct effect* tick_effects(struct effect* effects) {
         if (effect_iter->duration<EFFECTFOREVER) { effect_iter->duration--; }
         if (effect_iter->duration<=0) {
             if (effect_iter->duration==0) {
-                print_text(effect_iter->name);print_text(" is over.\n");
+                say(effect_iter->name);say(" is over.\n");
             }
             if (prev_effect==NULL) { effects=next; } else { prev_effect->next_effect=next; }
             mem_free(effect_iter);

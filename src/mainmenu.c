@@ -13,7 +13,9 @@ The title screen, setting up a new game, How to Play, and the end of the game.
 #define MENUNEWGAME 1
 #define MENULOAD 2
 #define MENUHOWTO 3
-#define MENUQUIT 4
+#define MENUSETTINGS 4
+#define MENUQUIT 5
+#define MENUCOUNT 5
 
 #define HOWTOPAGES 5
 #define RANKCOUNT 7
@@ -26,7 +28,7 @@ void clear_screen() {
 
 /* waits for them to pick 1 to option_count from the terminal or a button. Draw the buttons first */
 int wait_for_pick(const char* prompt,int option_count,int* ans) {
-    print_text(prompt);
+    say(prompt);
     *ans=0;
     while (*ans==0) {
         gfx_present();
@@ -34,7 +36,7 @@ int wait_for_pick(const char* prompt,int option_count,int* ans) {
         if (*ans>option_count||*ans<0) {
             feedback_update("Num too large.\n");
             *ans=0;
-            print_text(prompt);
+            say(prompt);
         }
     }
     free_buttons();
@@ -47,9 +49,9 @@ void options_prompt(char* prompt,const char** options,int option_count) {
     prompt[0]='\0';
     for (n=0;n<option_count;n++) {
         if (n>0) { text_add(prompt,", "); }
-        text_add_int(prompt,n+1);text_add(prompt,"-");text_add(prompt,options[n]);
+        text_add_int(prompt,n+1);text_add(prompt,"-");text_add(prompt,tr(options[n]));
     }
-    text_add(prompt,". What do: ");
+    text_add(prompt,". ");text_add(prompt,tr("What do"));text_add(prompt,": ");
 }
 
 /* ─── the title screen ──────────────────────────────────────────── */
@@ -122,21 +124,21 @@ void gui_title_screen(const char** options,int option_count) {
     }
 
     for (n=0;n<option_count;n++) {
-        add_button(480,190+n*50,260,36,(char*)options[n],n+1,0,0);
+        add_button(480,180+n*44,260,36,(char*)options[n],n+1,0,0);
     }
 }
 
-const char* title_options[]={ "New Game","Load Game","How to Play","Quit" };
+const char* title_options[MENUCOUNT]={ "New Game","Load Game","How to Play","Settings","Quit" };
 
 int main_menu(int* ans) {
-    char prompt[100];
+    char prompt[300];
     int n;
     clear_screen();
     for (n=0;title_art[n][0]!='\0';n++) { print_text(title_art[n]);print_text("\n"); }
-    print_text("\nGrow crops. Get rich. Watch out for locusts.\n\n");
-    options_prompt(prompt,title_options,4);
-    gui_title_screen(title_options,4);
-    return wait_for_pick(prompt,4,ans);
+    say("\nGrow crops. Get rich. Watch out for locusts.\n\n");
+    options_prompt(prompt,title_options,MENUCOUNT);
+    gui_title_screen(title_options,MENUCOUNT);
+    return wait_for_pick(prompt,MENUCOUNT,ans);
 }
 
 /* ─── a plain menu screen ───────────────────────────────────────── */
@@ -147,7 +149,8 @@ void gui_menu(const char* title,const char* text,const char** options,const char
 
     if (!gfx_present()) { return; }
     gfx_clear(15);
-    gfx_draw_big_string(40,30,title,2,YELLOW);
+    /* long titles in some languages don't fit big, so they're drawn small */
+    gfx_draw_big_string(40,30,title,(my_strlen(tr(title))*16>720)?1:2,YELLOW);
     text_bottom=gfx_draw_wrapped(40,60,90,text,WHITE);
     if (text_bottom<100) { text_bottom=100; }
     for (n=0;n<option_count;n++) {
@@ -157,15 +160,15 @@ void gui_menu(const char* title,const char* text,const char** options,const char
 }
 
 int menu_screen(const char* title,const char* text,const char** options,const char** abouts,int option_count,int* ans) {
-    char prompt[200];
+    char prompt[400];
     int n;
-    print_text("\n=== ");print_text(title);print_text(" ===\n");
-    if (text[0]!='\0') { print_text(text);print_text("\n"); }
+    say("\n=== ");say(title);say(" ===\n");
+    if (text[0]!='\0') { say(text);say("\n"); }
     if (abouts!=NULL) {
         for (n=0;n<option_count;n++) {
-            print_int(n+1);print_text("-");print_text(options[n]);
-            if (abouts[n][0]!='\0') { print_text(": ");print_text(abouts[n]); }
-            print_text("\n");
+            print_int(n+1);say("-");say(options[n]);
+            if (abouts[n][0]!='\0') { say(": ");say(abouts[n]); }
+            say("\n");
         }
     }
     options_prompt(prompt,options,option_count);
@@ -213,16 +216,138 @@ const char* howto_pages[HOWTOPAGES]={
     "A Guard Dog keeps the bandits away.\n\n"
     "Traveling salesmen sometimes come by with a deal on something the store doesn't have."
 };
+
+/* the same pages in Spanish, French and German. Pig Latin and Pirate just change the English ones */
+const char* howto_translated[TABLELANGS][HOWTOPAGES]={
+    {
+        "Es 1800 y acabas de conseguir tu primera granja. Cada temporada va asi:\n"
+        "1. Puede pasar algo. Bandidos, sequias, tios ricos, quien sabe.\n"
+        "2. Tus granjas cosechan y te pagan por lo que crecio.\n"
+        "3. Pagas para mantener tus granjas.\n"
+        "4. El Informe del Mercado muestra lo que pasa en el pueblo.\n"
+        "5. Puedes comprar una granja, vender una, ir a la Tienda General o guardar.\n"
+        "6. Eliges lo que cada granja planta la proxima temporada.\n\n"
+        "Escribe el numero de lo que quieres en la terminal, o haz clic en un boton. "
+        "Al final del juego te dan un rango segun lo rico que seas.\n\n"
+        "El juego se guarda solo al inicio de cada temporada. Cargar Juego en el menu principal sigue donde lo dejaste "
+        "y vuelve a imprimir todo lo que paso en la terminal.",
+
+        "Cada granja tiene 5 minerales: N, K, Mo, P y C. Cada cultivo agrega 10% de uno y gasta 10% de otro. "
+        "No puedes plantar un cultivo en una granja que no tiene lo que gasta.\n\n"
+        "Frijoles, Maiz, Calabacin y Papas van en circulo, asi que si los rotas una granja puede durar para siempre. "
+        "El Maiz paga mejor pero se come el Nitrogeno, y solo los Frijoles lo devuelven.\n\n"
+        "Los cultivos crecen mejor cuando hay mucho de lo que gastan, de 90% hasta 120%. "
+        "Si nada crece, deja descansar la granja una temporada.",
+
+        "Los precios vienen de la oferta y la demanda. Todo el pueblo come, y los granjeros rivales tambien cultivan. "
+        "Tus granjas cuentan, asi que si todas tus granjas plantan Maiz tu mismo vas a hundir el precio del Maiz.\n\n"
+        "Los rivales persiguen los precios de la temporada pasada. Lo que pago bien esta temporada tendra muchos granjeros la proxima, "
+        "y luego el precio baja. Mira Planes Rivales en el Informe del Mercado para ver que van a plantar.\n\n"
+        "Cada granja que tienes hace que la siguiente cueste $10 mas.",
+
+        "Pueden pasar muchas cosas: sequias, langostas, partidas de cartas, remedios milagrosos, cultivos nuevos, "
+        "e historia de verdad como la Fiebre del Oro. Algunos eventos te preguntan que hacer.\n\n"
+        "Algunas cosas duran un tiempo. Salen como En curso en el Informe del Mercado. "
+        "Unas pocas se quedan hasta que hagas algo, como un Arroyo Seco que necesita un Acueducto.",
+
+        "Elige Tienda General en el menu de comprar y vender granjas. Llegan cosas nuevas con el tiempo, "
+        "y cada juego tiene cosas distintas.\n\n"
+        "Las herramientas agrandan las cosechas. El abono mantiene los minerales. Los molinos y cocinas hacen que un cultivo "
+        "se venda por mas. Un Perro Guardian espanta a los bandidos.\n\n"
+        "A veces pasan vendedores ambulantes con una oferta de algo que la tienda no tiene."
+    },
+    {
+        "C'est 1800 et vous venez d'avoir votre premiere ferme. Chaque annee se passe comme ca:\n"
+        "1. Il peut arriver quelque chose. Bandits, secheresses, oncles riches, qui sait.\n"
+        "2. Vos fermes recoltent et on vous paie pour ce qui a pousse.\n"
+        "3. Vous payez pour faire tourner vos fermes.\n"
+        "4. Le Rapport du Marche montre ce qui se passe en ville.\n"
+        "5. Vous pouvez acheter une ferme, en vendre une, aller au Bazar ou sauvegarder.\n"
+        "6. Vous choisissez ce que chaque ferme plante l'annee prochaine.\n\n"
+        "Tapez le numero de ce que vous voulez dans le terminal, ou cliquez sur un bouton. "
+        "A la fin de la partie vous recevez un rang selon votre richesse.\n\n"
+        "La partie se sauvegarde toute seule au debut de chaque annee. Charger dans le menu principal reprend ou vous en etiez "
+        "et reaffiche tout ce qui s'est passe dans le terminal.",
+
+        "Chaque ferme a 5 mineraux: N, K, Mo, P et C. Chaque culture ajoute 10% de l'un et consomme 10% d'un autre. "
+        "Vous ne pouvez pas planter une culture sur une ferme qui n'a plus ce qu'elle consomme.\n\n"
+        "Haricots, Mais, Courge et Patates tournent en cercle, donc si vous les alternez une ferme peut durer toujours. "
+        "Le Mais rapporte le plus mais mange l'Azote, et seuls les Haricots le remettent.\n\n"
+        "Les cultures poussent mieux avec beaucoup de ce qu'elles consomment, de 90% a 120%. "
+        "Si rien ne pousse, laissez la ferme se reposer un an.",
+
+        "Les prix viennent de l'offre et de la demande. Toute la ville mange, et les fermiers rivaux cultivent aussi. "
+        "Vos fermes comptent, donc si toutes vos fermes font du Mais vous ferez vous-meme chuter le prix du Mais.\n\n"
+        "Les rivaux courent apres les prix de l'an dernier. Ce qui a bien paye cette annee aura plein de fermiers l'an prochain, "
+        "et puis le prix baisse. Regardez Plans Rivaux dans le Rapport du Marche pour voir ce qu'ils plantent.\n\n"
+        "Chaque ferme que vous avez rend la suivante $10 plus chere.",
+
+        "Plein de choses peuvent arriver: secheresses, sauterelles, parties de cartes, remedes miracles, nouvelles cultures, "
+        "et de la vraie histoire comme la Ruee vers l'Or. Certains evenements vous demandent quoi faire.\n\n"
+        "Certaines choses durent un moment. Elles apparaissent comme En cours dans le Rapport du Marche. "
+        "Quelques-unes restent jusqu'a ce que vous agissiez, comme un Ruisseau a Sec qui a besoin d'un Aqueduc.",
+
+        "Choisissez Bazar dans le menu pour acheter et vendre des fermes. De nouvelles choses arrivent au fil des ans, "
+        "et chaque partie en a des differentes.\n\n"
+        "Les outils agrandissent les recoltes. L'engrais garde les mineraux. Les moulins et cuisines font mieux vendre "
+        "une culture. Un Chien de Garde eloigne les bandits.\n\n"
+        "Des colporteurs passent parfois avec une affaire sur quelque chose que le bazar n'a pas."
+    },
+    {
+        "Es ist 1800 und du hast gerade deinen ersten Hof bekommen. Jedes Jahr laeuft so ab:\n"
+        "1. Vielleicht passiert etwas. Banditen, Duerren, reiche Onkel, wer weiss.\n"
+        "2. Deine Hoefe ernten und du bekommst Geld fuer alles, was gewachsen ist.\n"
+        "3. Du bezahlst, um deine Hoefe zu betreiben.\n"
+        "4. Der Marktbericht zeigt, was in der Stadt los ist.\n"
+        "5. Du kannst einen Hof kaufen, einen verkaufen, in den Gemischtwarenladen gehen oder speichern.\n"
+        "6. Du waehlst, was jeder Hof naechstes Jahr anpflanzt.\n\n"
+        "Tipp die Nummer von dem, was du willst, ins Terminal, oder klick auf einen Knopf. "
+        "Am Ende bekommst du einen Rang, je nachdem wie reich du bist.\n\n"
+        "Das Spiel speichert sich am Anfang jedes Jahres selbst. Spiel Laden im Hauptmenu macht da weiter, wo du aufgehoert hast, "
+        "und gibt alles, was passiert ist, wieder im Terminal aus.",
+
+        "Jeder Hof hat 5 Mineralien: N, K, Mo, P und C. Jede Pflanze gibt 10% von einem und verbraucht 10% von einem anderen. "
+        "Du kannst nichts auf einem Hof anpflanzen, dem fehlt, was die Pflanze verbraucht.\n\n"
+        "Bohnen, Mais, Zucchini und Kartoffeln gehen im Kreis, also kann ein Hof ewig laufen, wenn du sie abwechselst. "
+        "Mais bringt am meisten, frisst aber Stickstoff, und nur Bohnen bringen ihn zurueck.\n\n"
+        "Pflanzen wachsen besser, wenn viel von dem da ist, was sie verbrauchen, von 90% bis 120%. "
+        "Wenn nichts waechst, lass den Hof ein Jahr ruhen.",
+
+        "Preise kommen von Angebot und Nachfrage. Die ganze Stadt isst, und rivalisierende Bauern pflanzen auch. "
+        "Deine Hoefe zaehlen mit, also wenn alle deine Hoefe Mais anbauen, ruinierst du den Maispreis selbst.\n\n"
+        "Die Rivalen jagen den Preisen vom letzten Jahr hinterher. Was dieses Jahr gut bezahlt hat, hat naechstes Jahr viele Bauern, "
+        "und dann faellt der Preis. Schau dir Rivalenplaene im Marktbericht an, um zu sehen, was sie pflanzen.\n\n"
+        "Jeder Hof, den du hast, macht den naechsten $10 teurer.",
+
+        "Vieles kann passieren: Duerren, Heuschrecken, Kartenspiele, Wundermittel, neue Pflanzen, "
+        "und echte Geschichte wie der Goldrausch. Manche Ereignisse fragen dich, was du tun willst.\n\n"
+        "Manches bleibt eine Weile. Es steht als Laufend im Marktbericht. "
+        "Ein paar Sachen bleiben, bis du etwas dagegen tust, wie ein Ausgetrockneter Bach, der ein Aquaedukt braucht.",
+
+        "Waehle Gemischtwarenladen im Menu zum Kaufen und Verkaufen von Hoefen. Mit den Jahren kommen neue Sachen, "
+        "und jedes Spiel hat andere.\n\n"
+        "Werkzeuge machen die Ernte groesser. Duenger haelt die Mineralien oben. Muehlen und Kuechen lassen eine Pflanze "
+        "teurer verkaufen. Ein Wachhund haelt die Banditen fern.\n\n"
+        "Manchmal kommen Hausierer mit einem Angebot fuer etwas, das der Laden nicht hat."
+    }
+};
+
+/* the page in the current language */
+const char* howto_text(int page) {
+    if (language>=LANGSPANISH&&language<=LANGGERMAN) { return howto_translated[language-LANGSPANISH][page]; }
+    return howto_pages[page];
+}
+
 const char* howto_options[]={ "Main Menu","Next Page","Previous Page" };
 
 void how_to_play(int* ans) {
-    char title[60];
+    char title[120];
     int page=0,pick;
     while (1) {
         title[0]='\0';
-        text_add(title,"How to Play ");text_add_int(title,page+1);text_add(title,"/");text_add_int(title,HOWTOPAGES);
-        text_add(title,": ");text_add(title,howto_titles[page]);
-        pick=menu_screen(title,howto_pages[page],howto_options,NULL,3,ans);
+        text_add(title,tr("How to Play"));text_add(title," ");text_add_int(title,page+1);text_add(title,"/");text_add_int(title,HOWTOPAGES);
+        text_add(title,": ");text_add(title,tr(howto_titles[page]));
+        pick=menu_screen(title,howto_text(page),howto_options,NULL,3,ans);
         if (pick==1) { return; }
         page=(pick==2)?(page+1)%HOWTOPAGES:(page+HOWTOPAGES-1)%HOWTOPAGES;
     }
@@ -295,36 +420,39 @@ int best_money(struct market* market,int* best_year) {
 void game_stats(char* text,struct game* game) {
     int n,count=0,best,best_year;
     text[0]='\0';
-    text_add(text,"Money: $");text_add_int(text,game->money);
-    text_add(text,"\nFarms: ");text_add_int(text,count_farms(game->farms));text_add(text," (worth about $50 each)");
-    text_add(text,"\nNet worth: $");text_add_int(text,net_worth(game));
+    text_add(text,tr("Money"));text_add(text,": $");text_add_int(text,game->money);
+    text_add(text,"\n");text_add(text,tr("Farms"));text_add(text,": ");text_add_int(text,count_farms(game->farms));
+    text_add(text," (");text_add(text,tr("worth about $50 each"));text_add(text,")");
+    text_add(text,"\n");text_add(text,tr("Net worth"));text_add(text,": $");text_add_int(text,net_worth(game));
     best=best_money(game->market,&best_year);
-    text_add(text,"\nMost money: $");text_add_int(text,best);text_add(text," in ");text_add_int(text,best_year);
+    text_add(text,"\n");text_add(text,tr("Most money"));text_add(text,": $");text_add_int(text,best);
+    text_add(text," ");text_add(text,tr("in"));text_add(text," ");text_add_int(text,best_year);
     for (n=0;n<EVENTCOUNT;n++) { count+=game->event_counts[n]; }
-    text_add(text,"\nThings that happened: ");text_add_int(text,count);
+    text_add(text,"\n");text_add(text,tr("Things that happened"));text_add(text,": ");text_add_int(text,count);
     count=0;
     for (n=0;n<ITEMCOUNT;n++) { count+=has_item(&game->items,game->farms,n); }
-    text_add(text,"\nThings from the store: ");text_add_int(text,count);
-    text_add(text,"\nCrops in the county: ");text_add_int(text,count_crops(game->crops));
-    text_add(text,"\nTownsfolk: ");text_add_int(text,game->market->population);
+    text_add(text,"\n");text_add(text,tr("Things from the store"));text_add(text,": ");text_add_int(text,count);
+    text_add(text,"\n");text_add(text,tr("Crops in the county"));text_add(text,": ");text_add_int(text,count_crops(game->crops));
+    text_add(text,"\n");text_add(text,tr("Townsfolk"));text_add(text,": ");text_add_int(text,game->market->population);
 }
 
 const char* over_options[]={ "Main Menu","Quit" };
 
 /* Returns 1 to go back to the main menu, 2 to quit */
 int game_over(struct game* game,int* ans) {
-    char stats[400],prompt[60],year_text[40];
+    char stats[800],prompt[200],year_text[100];
     int values[GRAPHYEARS],count,rank=game_rank(game);
     const unsigned int money_color[1]={ GREEN };
 
     year_text[0]='\0';
-    text_add(year_text,"It's ");text_add_int(year_text,game->last_year+1);text_add(year_text,". Time to retire!");
+    text_add(year_text,tr("It's"));text_add(year_text," ");text_add_int(year_text,game->last_year+1);
+    text_add(year_text,". ");text_add(year_text,tr("Time to retire"));text_add(year_text,"!");
     game_stats(stats,game);
 
     clear_screen();
-    print_text("\n=== ");print_text(year_text);print_text(" ===\n");
-    print_text(stats);print_text("\n\nYou are a... ");print_text(rank_names[rank]);print_text("!\n");
-    print_text(rank_jokes[rank]);print_text("\n");
+    say("\n=== ");say(year_text);say(" ===\n");
+    say(stats);say("\n\nYou are a... ");say(rank_names[rank]);say("!\n");
+    say(rank_jokes[rank]);say("\n");
     print_market_graph(game->market,game->crops,6);
     options_prompt(prompt,over_options,2);
 

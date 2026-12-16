@@ -276,7 +276,7 @@ void owned_list(char* text,int text_size,struct items* items,struct farm* farms)
             text_add(text,")");
         }
     }
-    if (first) { text_add(text,"Nothing yet"); }
+    if (first) { text_add(text,tr("Nothing yet")); }
 }
 
 #endif
