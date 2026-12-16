@@ -69,7 +69,7 @@ struct market {
 };
 
 const char* news_shortage[]={
-    " shortage! Folks are lining up at the general store.",
+    " shortage! People are lining up at the general store.",
     " is scarce. The mayor is blaming the weather.",
     " prices soar. Grandma is hiding hers in the cellar.",
     " is so pricey the bank started taking it instead of money.",
@@ -227,11 +227,11 @@ void market_plan_next_year(struct market* market,struct crop* crops) {
 
     /* the town grows about like it always did. Pricey food and hungry folks slow it down */
     market->growth=rand_range(10,30);
-    if (market->food_index>150) { market->growth-=25;add_news(market,"Food is too expensive. Townsfolk are moving away.","",""); }
+    if (market->food_index>150) { market->growth-=25;add_news(market,"Food is too expensive. People are moving away.","",""); }
     if (market->food_index<80) { market->growth+=10;add_news(market,"Food is cheap! The town is booming.","",""); }
     if (county_hungry(county)>15) {
         market->growth-=county_hungry(county);
-        add_news(market,"Folks are going hungry. Some of them packed up and left.","","");
+        add_news(market,"People are going hungry. Some of them packed up and left.","","");
     }
     county_plan(county,market->growth,&market->population,&market->rival_total);
     add_county_news(market,first_news);
@@ -274,7 +274,7 @@ void market_plan_next_year(struct market* market,struct crop* crops) {
     }
 
     if (market->population/1000!=old_population/1000) {
-        add_news(market,market->population>old_population?"The town grew past another 1000 folks!":"The town shrank below another 1000 folks.","","");
+        add_news(market,market->population>old_population?"The town grew past another 1000 people!":"The town shrank below another 1000 people.","","");
     }
 }
 
@@ -471,8 +471,8 @@ void print_goods_table(struct county* county) {
 void print_townsfolk_table(struct county* county) {
     char text[20];
     int n;
-    say("\nWho lives in town and how they're doing\n");
-    print_column("Job",16);print_column("Folks",8);print_column("Pay",7);print_column("Fed",7);print_column("Fun",7);print_column("Moved",8);say("Busy\n");
+    say("\nEvery job in town and how it's doing\n");
+    print_column("Job",16);print_column("People",8);print_column("Pay",7);print_column("Fed",7);print_column("Fun",7);print_column("Moved",8);say("Busy\n");
     for (n=0;n<JOBCOUNT;n++) {
         if (county->people[n]<10&&!(is_workshop(n)&&county->open[n])) { continue; }
         print_column(job_table[n].name,16);
@@ -505,7 +505,7 @@ void step_curve_good(struct county* county,int step) {
 
 /* how much folks care what it costs */
 const char* give_about(int good) {
-    if (good_table[good].tier==TIERINPUT) { return "Workshops buy it to make things, so how much they want depends on what those sell for."; }
+    if (good_table[good].tier==TIERINPUT) { return "Derived demand. Workshops buy it to make things, so demand depends on what those sell for."; }
     return give_text[good_table[good].give];
 }
 
@@ -514,9 +514,9 @@ void print_curve_table(struct county* county) {
     int point,n,good;
     if (!county->have[curve_good]) { step_curve_good(county,1); }
     good=curve_good;
-    say("\n");say(good_table[good].name);say(" at every price. Pick Curves again for the next good\n");
+    say("\n");say(good_table[good].name);say(" supply and demand. Pick Curves again for the next good\n");
     if (!county->curves_ready) { say("The curves show up after the next harvest.\n");return; }
-    print_column("Price",8);print_column("Folks want",12);say("There is\n");
+    print_column("Price",8);print_column("Demand",12);say("Supply\n");
     for (point=CURVEPOINTS-1;point>=0;point--) {
         text[0]='\0';text_add_char(text,'$');text_add_int(text,curve_price(good,point));print_raw_column(text,8);
         loads_text(text,county->curve_buy[good][point],0);print_raw_column(text,12);
@@ -746,7 +746,7 @@ void gui_rival_pie(struct crop* crops) {
 #define VIEWGOODS 9
 #define VIEWTOWNSFOLK 10
 #define VIEWCURVES 11
-const char* report_labels[REPORTVIEWS]={ "Continue","This Year","Crop Prices","Supply/Demand","Rival Plans","Population","Your Money","Food Prices","Goods","Townsfolk","Curves" };
+const char* report_labels[REPORTVIEWS]={ "Continue","This Year","Crop Prices","Supply/Demand","Rival Plans","Population","Your Money","Food Prices","Goods","Jobs","Curves" };
 
 /* headlines and ongoing effects, wrapped to fit. Returns the y under them */
 int gui_headlines(struct market* market,struct crop* crops,struct effect* effects,int x,int y,int chars,int max_y) {
@@ -831,12 +831,12 @@ unsigned int job_color(int job) {
 /* every job in town and how it's doing. Returns the y under it */
 int gui_townsfolk_table(struct county* county) {
     const int column[7]={ 0,120,176,232,288,344,408 };
-    const char* headers[7]={ "Job","Folks","Pay","Fed","Fun","Moved","Busy" };
+    const char* headers[7]={ "Job","People","Pay","Fed","Fun","Moved","Busy" };
     char text[20];
     int n,y=GRAPHTOP;
 
     text[0]='\0';text_add_int(text,county_total(county)/10);
-    gfx_draw_raw(gfx_draw_string(TABLEX,GRAPHTOP-15,"Who lives in town and how they're doing:",WHITE)+8,GRAPHTOP-15,text,YELLOW);
+    gfx_draw_raw(gfx_draw_string(TABLEX,GRAPHTOP-15,"Every job in town. Population:",WHITE)+8,GRAPHTOP-15,text,YELLOW);
     for (n=0;n<7;n++) { draw_cut(TABLEX+column[n],y,headers[n],(n==0)?14:6,GRAY); }
     y+=TABLEROW+2;
     for (n=0;n<JOBCOUNT;n++) {
@@ -904,7 +904,7 @@ int gui_curve_graph(struct county* county) {
     if (!county->have[curve_good]) { step_curve_good(county,1); }
     good=curve_good;
     x=gfx_draw_string(GRAPHLEFT,GRAPHTOP-15,good_table[good].name,good_table[good].color);
-    gfx_draw_string(x+8,GRAPHTOP-15,"at every price",WHITE);
+    gfx_draw_string(x+8,GRAPHTOP-15,"supply and demand",WHITE);
     gfx_rect(GRAPHLEFT,GRAPHTOP,GRAPHW,GRAPHH,WHITE);
     if (!county->curves_ready) {
         gfx_draw_wrapped(GRAPHLEFT+10,GRAPHTOP+10,50,"The curves show up after the next harvest.",GRAY);
@@ -956,8 +956,8 @@ int gui_curve_graph(struct county* county) {
     }
 
     y=GRAPHTOP+GRAPHH+18;
-    x=legend_item(GRAPHLEFT,y,CYAN,"What folks want");
-    x=legend_item(x,y,ORANGE,"What there is");
+    x=legend_item(GRAPHLEFT,y,CYAN,"Demand");
+    x=legend_item(x,y,ORANGE,"Supply");
     legend_item(x,y,YELLOW,"Past years");
     y+=12;
     x=legend_item(GRAPHLEFT,y,GRAY,"Prices the town tried");

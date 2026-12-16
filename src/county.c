@@ -175,7 +175,7 @@ const struct job_info job_table[JOBCOUNT]={
     { "Canners",GOODCANNED,GOODTOMATOES,50,NOGOOD,0,GOODBEANS,50,CLASSMIDDLE },
     { "Candy Makers",GOODBRITTLE,GOODPEANUTS,80,NOGOOD,0,NOGOOD,0,CLASSMIDDLE },
     { "Shopkeepers",NOGOOD,NOGOOD,0,NOGOOD,0,NOGOOD,0,CLASSMIDDLE },
-    { "Rich Folks",NOGOOD,NOGOOD,0,NOGOOD,0,NOGOOD,0,CLASSRICH },
+    { "Rich People",NOGOOD,NOGOOD,0,NOGOOD,0,NOGOOD,0,CLASSRICH },
     { "Drifters",NOGOOD,NOGOOD,0,NOGOOD,0,NOGOOD,0,CLASSPOOR }
 };
 
@@ -188,11 +188,11 @@ const char* trust_table[JOBCOUNT]={
 };
 
 const char* give_text[5]={
-    "Folks buy about the same amount whatever it costs.",
-    "Folks cut back a little when it gets pricey.",
-    "Folks buy less when it's pricey and more when it's cheap.",
-    "Folks really cut back when it gets pricey.",
-    "Folks hardly buy any unless it's cheap."
+    "Very inelastic demand, about 0.1. People buy about the same amount whatever it costs.",
+    "Inelastic demand, about 0.25. People cut back a little when it gets pricey.",
+    "Inelastic demand, about 0.5. People buy less when it's pricey and more when it's cheap.",
+    "Unit elastic demand, about 1. People really cut back when it gets pricey.",
+    "Elastic demand, about 1.5. People hardly buy any unless it's cheap."
 };
 
 /* the prices the curves get worked out at, in percent of the base price. From the lowest price to the highest */
@@ -841,7 +841,7 @@ void county_monopolies(struct county* county) {
         if (!county->open[n]||county->people[n]==0||rand_range(1,100)<=(angry?25:7)) {
             county->monopoly[n]=0;
             county->hold[n]=100;
-            if (angry) { county_news(county,"Folks got fed up with ",trust_table[n],"'s prices. The governor busted it up.",""); }
+            if (angry) { county_news(county,"People got fed up with ",trust_table[n],"'s prices. The governor busted it up.",""); }
             else { county_news(county,"The governor busted up ",trust_table[n],". Prices should come back down.",""); }
         } else {
             count++;
@@ -916,7 +916,7 @@ void county_plan(struct county* county,int growth,int* population,int* rival_tot
         change=county->people[n]-before[n];
         county->moved[n]+=change;
         if (n!=JOBDRIFTERS&&n!=JOBFARMHANDS&&change>bigger(100,before[n]/6)) {
-            county_news(county,"Lots of folks went to work as ",job_table[n].name," this year.","");
+            county_news(county,"Lots of people went to work as ",job_table[n].name," this year.","");
         }
     }
 
@@ -924,7 +924,7 @@ void county_plan(struct county* county,int growth,int* population,int* rival_tot
     if (county->wealth[JOBRICHFOLKS]<150) {
         moving=county->people[JOBRICHFOLKS]*5/100;
         county->people[JOBRICHFOLKS]-=moving;county->people[JOBSHOPKEEPERS]+=moving;
-        if (moving>=10) { county_news(county,"Some rich folks went broke and had to go work at the general store.","","",""); }
+        if (moving>=10) { county_news(county,"Some rich people went broke and had to go work at the general store.","","",""); }
     } else if (county->wealth[JOBRICHFOLKS]>350) {
         moving=smaller(county->people[JOBRICHFOLKS]*3/100,county->people[JOBSHOPKEEPERS]/10);
         county->people[JOBRICHFOLKS]+=moving;county->people[JOBSHOPKEEPERS]-=moving;
@@ -1008,6 +1008,7 @@ void county_settle(struct county* county,struct crop* crops,int* population,int*
         good=good_for_crop(crop_iter);
         if (good==NOGOOD) { continue; }
         county->wanted[good]=part_of(demand[good],scale,1000);
+        county->made[good]=county->wanted[good];
         crop_iter->rival_farms=bigger(1,(county->wanted[good]+50)/100);
         *rival_total+=crop_iter->rival_farms;
     }

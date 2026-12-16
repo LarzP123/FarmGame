@@ -378,7 +378,7 @@ const char* rank_jokes[RANKCOUNT]={
     "At least you have dirt.",
     "A nice little spread. The neighbors wave.",
     "You own a top hat now.",
-    "Folks take their hats off when you walk by.",
+    "People take their hats off when you walk by.",
     "They named a town after you.",
     "There's a statue of you in the square. A pigeon lives on it."
 };
@@ -424,7 +424,7 @@ void game_stats(char* text,struct game* game) {
     for (n=0;n<ITEMCOUNT;n++) { count+=has_item(&game->items,game->farms,n); }
     text_add(text,"\n");text_add(text,tr("Things from the store"));text_add(text,": ");text_add_int(text,count);
     text_add(text,"\n");text_add(text,tr("Crops in the county"));text_add(text,": ");text_add_int(text,count_crops(game->crops));
-    text_add(text,"\n");text_add(text,tr("Townsfolk"));text_add(text,": ");text_add_int(text,game->market->population);
+    text_add(text,"\n");text_add(text,tr("Population"));text_add(text,": ");text_add_int(text,game->market->population);
 }
 
 const char* over_options[]={ "Main Menu","Quit" };

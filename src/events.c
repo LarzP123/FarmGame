@@ -560,7 +560,7 @@ void event_crows(struct game* game,const struct event_info* event,int* ans,char*
 /* land */
 
 void event_land_boom(struct game* game,const struct event_info* event,int* ans,char* text) {
-    text_add(text,"Folks back east are paying crazy money for land out here. Farms are worth $30 more for 3 years.");
+    text_add(text,"People back east are paying crazy money for land out here. Farms are worth $30 more for 3 years.");
     game->effects=add_effect(game->effects,EFFECTLANDPRICE,3,30,ALLTARGETS,"Land Boom");
     tell_event(event,text,ans);
 }
@@ -707,7 +707,7 @@ void event_new_pumpkins(struct game* game,const struct event_info* event,int* an
 }
 
 void event_new_tobacco(struct game* game,const struct event_info* event,int* ans,char* text) {
-    text_add(text,"Folks in the city can't get enough Tobacco. A buyer is paying top dollar.");
+    text_add(text,"People in the city can't get enough Tobacco. A buyer is paying top dollar.");
     tell_new_crop(event,ans,text,discover_crop(game,"Tobacco",2,1,65,OLIVE));
 }
 
@@ -740,21 +740,21 @@ void event_health_scare(struct game* game,const struct event_info* event,int* an
     struct crop *crop=crop_at(game->crops,random_crop(game));
     crop->taste-=4;
     if (crop->taste<2) { crop->taste=2; }
-    text_add(text,"A doctor says ");text_add(text,crop->name);text_add(text," gives you warts. Folks don't want it anymore.");
+    text_add(text,"A doctor says ");text_add(text,crop->name);text_add(text," gives you warts. Nobody wants it anymore.");
     tell_event(event,text,ans);
 }
 
 void event_railroad_arrives(struct game* game,const struct event_info* event,int* ans,char* text) {
     game->market->population+=game->market->population/5;
     game->market->rival_total+=5;
-    text_add(text,"The railroad finally made it to town! New folks are pouring in, and so are new farmers.");
+    text_add(text,"The railroad finally made it to town! New people are pouring in, and so are new farmers.");
     tell_event(event,text,ans);
 }
 
 void event_gold_rush(struct game* game,const struct event_info* event,int* ans,char* text) {
     game->market->population-=game->market->population*15/100;
     game->market->rival_total-=5;
-    text_add(text,"Gold was found in California! Lots of townsfolk and a few rival farmers packed up and left to get rich.");
+    text_add(text,"Gold was found in California! Lots of people in town and a few rival farmers packed up and left to get rich.");
     tell_event(event,text,ans);
 }
 
@@ -766,7 +766,7 @@ void event_immigrants(struct game* game,const struct event_info* event,int* ans,
 
 void event_cholera(struct game* game,const struct event_info* event,int* ans,char* text) {
     game->market->population-=game->market->population/10;
-    text_add(text,"Cholera is going around. The town lost a lot of good folks this year.");
+    text_add(text,"Cholera is going around. The town lost a lot of good people this year.");
     tell_event(event,text,ans);
 }
 
@@ -902,7 +902,7 @@ void event_tractor_trouble(struct game* game,const struct event_info* event,int*
 }
 
 void event_puppies(struct game* game,const struct event_info* event,int* ans,char* text) {
-    text_add(text,"Your Guard Dog had puppies! Folks in town lined up to buy them.");
+    text_add(text,"Your Guard Dog had puppies! People in town lined up to buy them.");
     get_paid(game,text,rand_range(15,40));
     tell_event(event,text,ans);
 }
@@ -915,7 +915,7 @@ void event_dust_explosion(struct game* game,const struct event_info* event,int* 
 }
 
 void event_scarecrow_walks(struct game* game,const struct event_info* event,int* ans,char* text) {
-    text_add(text,"Folks swear they saw your Scarecrow walking down Main Street at midnight. The crows are terrified. So is the mailman. Your farms will harvest 10% more this year.");
+    text_add(text,"People swear they saw your Scarecrow walking down Main Street at midnight. The crows are terrified. So is the mailman. Your farms will harvest 10% more this year.");
     game->effects=add_effect(game->effects,EFFECTHARVEST,1,110,ALLTARGETS,"Terrified Crows");
     tell_event(event,text,ans);
 }
