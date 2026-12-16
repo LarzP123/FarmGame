@@ -237,10 +237,15 @@ struct farm* find_farm(struct farm* farms,char name) {
     return farms;
 }
 
+#define PLANTTABY 56 /* the farm letters, right under the tabs */
+#define PLANTTOP 108 /* the first crop */
+
+struct farm* ui_planting=NULL; /* the farm that's picking right now. Farms before it already picked. The Farms tab shows that */
+
 /* the farm tabs, the crops with what they'd make on the farm you're looking at, and its minerals */
 void gui_plant(struct farm* farms,struct crop* crops,struct effect* effects,struct items* items,char farm_select,char farm_view) {
     char full_farm_name[40],num_buf[12];
-    int tab_x=UILEFT,tab_width,n,y,best,bar_height,column;
+    int tab_x=UILEFT,tab_width,n,y,best,bar_height,column,row_h,button_h;
     struct farm *farm_iter,*view=find_farm(farms,farm_view);
     struct crop *crop_iter;
     int planting=(farm_select==farm_view);
@@ -256,58 +261,61 @@ void gui_plant(struct farm* farms,struct crop* crops,struct effect* effects,stru
         full_farm_name[my_strlen(full_farm_name)+2]='\0';
         full_farm_name[my_strlen(full_farm_name)+1]=farm_iter->name;
         full_farm_name[my_strlen(full_farm_name)]=' ';
-        add_button(tab_x,46,tab_width-2,28,(tab_width==100)?full_farm_name:"",farm_iter->name,1,farm_iter->name==farm_view);
+        add_button(tab_x,PLANTTABY,tab_width-2,26,(tab_width==100)?full_farm_name:"",farm_iter->name,1,farm_iter->name==farm_view);
         /* a yellow line under the farm you're looking at */
-        if (farm_iter->name==farm_view) { gfx_rect_fill(tab_x,76,tab_width-2,3,YELLOW); }
+        if (farm_iter->name==farm_view) { gfx_rect_fill(tab_x,PLANTTABY+28,tab_width-2,2,YELLOW); }
         tab_x+=tab_width;
     }
 
-    /* the crops. The one Plant for Me would pick is green */
+    /* the crops. The one Plant for Me would pick is green. With lots of crops the rows get a little shorter so they all fit */
     column=UINOTEX;
-    gfx_draw_string(UILEFT,82,planting?"Pick a crop":"Crop",WHITE);
-    gfx_draw_string(column,82,"Next year",WHITE);
-    gfx_draw_string(column+120,82,"Adds",WHITE);
-    gfx_draw_string(column+175,82,"Uses",WHITE);
-    gfx_draw_string(column+240,82,"Rivals",WHITE);
+    gfx_draw_string(UILEFT,PLANTTOP-14,planting?"Pick a crop":"Crop",WHITE);
+    gfx_draw_string(column,PLANTTOP-14,"Next year",WHITE);
+    gfx_draw_string(column+115,PLANTTOP-14,"Adds",WHITE);
+    gfx_draw_string(column+175,PLANTTOP-14,"Uses",WHITE);
+    gfx_draw_string(column+235,PLANTTOP-14,"Rivals",WHITE);
+    row_h=(UIHINTY-8-PLANTTOP)/(count_crops(crops)+(planting?2:0));
+    if (row_h>UIROW) { row_h=UIROW; }
+    button_h=row_h-8;
     best=best_crop(items,effects,farms,view,crops);
     for (crop_iter=crops,n=0;crop_iter!=NULL;crop_iter=crop_iter->next_crop,n++) {
-        y=96+n*UIROW;
-        if (planting) { ui_button(96,n,crop_iter->name,NULL,0); } else { gfx_draw_string(UILEFT+10,y+12,crop_iter->name,crop_iter->color); }
+        y=PLANTTOP+n*row_h;
+        if (planting) { add_button(UILEFT,y,UIBUTTONW,button_h,crop_iter->name,n+1,0,0); } else { gfx_draw_string(UILEFT+10,y+10,crop_iter->name,crop_iter->color); }
         if (!can_plant(items,effects,view,crop_iter,n)) {
-            gfx_draw_string(column,y+12,(view->minerals[crop_iter->mineral_del]==0)?"No minerals":"Bugs",RED);
+            gfx_draw_string(column,y+10,(view->minerals[crop_iter->mineral_del]==0)?"No minerals":"Bugs",RED);
         } else {
             int_to_str(crop_estimate(items,effects,farms,view,crop_iter,n),num_buf);
-            gfx_draw_raw(gfx_draw_raw(column,y+12,"$",(n==best)?GREEN:WHITE),y+12,num_buf,(n==best)?GREEN:WHITE);
-            if (n==best) { gfx_draw_string(column+48,y+12,"best",GREEN); }
+            gfx_draw_raw(gfx_draw_raw(column,y+10,"$",(n==best)?GREEN:WHITE),y+10,num_buf,(n==best)?GREEN:WHITE);
+            if (n==best) { gfx_draw_string(column+48,y+10,"best",GREEN); }
         }
-        gfx_draw_raw(gfx_draw_char(column+120,y+12,'^',WHITE),y+12,mineral_names[crop_iter->mineral_add],mineral_colors[crop_iter->mineral_add]);
-        gfx_draw_raw(gfx_draw_char(column+175,y+12,'v',WHITE),y+12,mineral_names[crop_iter->mineral_del],mineral_colors[crop_iter->mineral_del]);
-        int_to_str(crop_iter->rival_farms,num_buf);gfx_draw_raw(column+240,y+12,num_buf,crop_iter->color);
+        gfx_draw_raw(gfx_draw_char(column+115,y+10,'^',WHITE),y+10,mineral_names[crop_iter->mineral_add],mineral_colors[crop_iter->mineral_add]);
+        gfx_draw_raw(gfx_draw_char(column+175,y+10,'v',WHITE),y+10,mineral_names[crop_iter->mineral_del],mineral_colors[crop_iter->mineral_del]);
+        int_to_str(crop_iter->rival_farms,num_buf);gfx_draw_raw(column+235,y+10,num_buf,crop_iter->color);
     }
     if (planting) {
-        ui_button(96,n,"Rest",NULL,best==FARMRESTING);
-        gfx_draw_wrapped(column,96+n*UIROW+4,34,"Nothing grows. 2 lowest minerals +10%",GRAY);
-        ui_button(96,n+1,"Plant for Me",NULL,0);
-        gfx_draw_wrapped(column,96+(n+1)*UIROW+4,34,"The best crop here and on every farm after this one",GRAY);
+        add_button(UILEFT,PLANTTOP+n*row_h,UIBUTTONW,button_h,"Rest",n+1,0,best==FARMRESTING);
+        gfx_draw_wrapped(column,PLANTTOP+n*row_h+4,34,"Nothing grows. 2 lowest minerals +10%",GRAY);
+        add_button(UILEFT,PLANTTOP+(n+1)*row_h,UIBUTTONW,button_h,"Plant for Me",n+2,0,0);
+        gfx_draw_wrapped(column,PLANTTOP+(n+1)*row_h+4,34,"The best crop here and on every farm after this one",GRAY);
     }
 
     /* minerals on the farm you're looking at */
-    gfx_draw_string(600,82,"Minerals",WHITE);
-    gfx_rect(600,96,170,130,WHITE);
+    gfx_draw_string(600,PLANTTOP-14,"Minerals",WHITE);
+    gfx_rect(600,PLANTTOP,170,130,WHITE);
     for (n=0;n<MINERALCOUNT;n++) {
         bar_height=12*view->minerals[n];
         if (bar_height>120) { bar_height=120; }
         if (bar_height>0) {
-            gfx_rect_hatch(612+n*32,222-bar_height,20,bar_height,mineral_colors[n],4);
-            gfx_rect(612+n*32,222-bar_height,20,bar_height,mineral_colors[n]);
+            gfx_rect_hatch(612+n*32,PLANTTOP+126-bar_height,20,bar_height,mineral_colors[n],4);
+            gfx_rect(612+n*32,PLANTTOP+126-bar_height,20,bar_height,mineral_colors[n]);
         }
-        gfx_draw_raw(612+n*32,230,mineral_names[n],mineral_colors[n]);
+        gfx_draw_raw(612+n*32,PLANTTOP+134,mineral_names[n],mineral_colors[n]);
         int_to_str(view->minerals[n]*10,num_buf);
-        gfx_draw_raw(gfx_draw_raw(612+n*32,242,num_buf,GRAY),242,"%",GRAY);
+        gfx_draw_raw(gfx_draw_raw(612+n*32,PLANTTOP+146,num_buf,GRAY),PLANTTOP+146,"%",GRAY);
     }
-    gfx_draw_wrapped(600,262,21,"Crops grow better when there's lots of what they use up.",GRAY);
+    gfx_draw_wrapped(600,PLANTTOP+166,21,"Crops grow better when there's lots of what they use up.",GRAY);
 
-    if (planting&&farms->next_farm!=NULL) { ui_hint("The tabs show your other farms. Clicking one just looks, it doesn't change who's planting."); }
+    if (planting&&farms->next_farm!=NULL) { ui_hint("The farm letters show your other farms. Clicking one just looks, it doesn't change who's planting."); }
 }
 
 /* "Farm A would make: 1-Corn $57, 2-Beans $41, 3-Squash no minerals. 4-Rest, 5-Plant for Me" */
@@ -324,6 +332,32 @@ void print_plant_options(struct farm* farms,struct farm* farm,struct crop* crops
         }
     }
     say(". ");print_int(n+1);say("-");say("Rest");say(", ");print_int(n+2);say("-");say("Plant for Me");say("\n");
+}
+
+/* "Planted: Corn A C, Beans B, Rest D" in the History. With lots of farms it takes more than one line */
+void history_planting(struct farm* farms,struct crop* crops,int for_me) {
+    char line[HISTORYLEN*2],part[HISTORYLEN];
+    struct crop *crop_iter=crops;
+    struct farm *farm_iter;
+    int crop_n=0,parts=0;
+    line[0]='\0';
+    text_add(line,tr(for_me?"Plant for Me":"Planted"));text_add(line,":");
+    while (1) {
+        /* every crop, and then the farms that rested */
+        part[0]='\0';
+        text_add(part,(crop_iter!=NULL)?crop_iter->name:tr("Rest"));
+        for (farm_iter=farms;farm_iter!=NULL;farm_iter=farm_iter->next_farm) {
+            if (farm_iter->current_crop==((crop_iter!=NULL)?crop_n:FARMRESTING)) { text_add(part," ");text_add_char(part,farm_iter->name); }
+        }
+        if (my_strlen(part)>my_strlen((crop_iter!=NULL)?crop_iter->name:tr("Rest"))) {
+            if ((int)(my_strlen(line)+my_strlen(part))>HISTORYLEN-4) { history_add(WHITE,line);copy_string(line,"   ");parts=0; }
+            text_add(line,(parts>0)?", ":" ");text_add(line,part);
+            parts++;
+        }
+        if (crop_iter==NULL) { break; }
+        crop_iter=crop_iter->next_crop;crop_n++;
+    }
+    history_add(WHITE,line);
 }
 
 /* Plant for Me: the best crop on this farm and every one after it */
@@ -356,6 +390,7 @@ void prompt_new_crops(struct farm* farms,struct crop* crops,int* ans,struct effe
         say("Crops grow better when there's lots of what they use up.\n");
     }
     while (farm_iter!=NULL) {
+        ui_planting=farm_iter;
         /* "What crop to grow on farm A (Crop ID): " */
         base_prompt[0]='\0';
         text_add(base_prompt,tr("What crop to grow on farm"));text_add(base_prompt," ");text_add_char(base_prompt,farm_iter->name);
@@ -367,10 +402,7 @@ void prompt_new_crops(struct farm* farms,struct crop* crops,int* ans,struct effe
         *ans=0;
 
         while (*ans==0) {
-            while (*ans==0) {
-                gfx_present();
-                button_detect(ans); /* skip mineral check if crop was invalid */
-            }
+            ui_wait(ans);
 
             crop_iter=crops;
             if (*ans<0) { /* GUI Selection to look at other farm info, but no action */
@@ -406,11 +438,15 @@ void prompt_new_crops(struct farm* farms,struct crop* crops,int* ans,struct effe
         free_buttons();
         if (*ans==auto_id) {
             plant_the_rest(farms,farm_iter,crops,effects,items);
+            ui_planting=NULL;
+            history_planting(farms,crops,1);
             return;
         }
         farm_iter->current_crop=(*ans==rest_id)?FARMRESTING:*ans-1;
         farm_iter=farm_iter->next_farm;
     }
+    ui_planting=NULL;
+    history_planting(farms,crops,0);
 }
 
 void print_farm_minerals(struct farm* farms) {
@@ -530,7 +566,7 @@ void gui_town(struct farm* farms,struct effect* effects,int price,int sell_price
     gfx_draw_string(UILEFT,y,"Your farms",WHITE);y+=16;
     for (farm_iter=farms;farm_iter!=NULL;farm_iter=farm_iter->next_farm) {
         farm_text[0]='\0';text_add_char(farm_text,farm_iter->name);text_add(farm_text," ");
-        row=year_harvest_for(farm_iter->name);
+        row=year_harvest_for(&this_year,farm_iter->name);
         if (row==NULL) {
             text_add(farm_text,tr("New"));
             gfx_draw_raw(x,y,farm_text,GREEN);
@@ -572,8 +608,7 @@ int purchase_items(struct farm** farms,int* money,int* ans,struct effect** effec
     *ans=0;
 
     while (*ans==0) {
-        gfx_present();
-        button_detect(ans);
+        ui_wait(ans);
 
         switch (*ans) {
             case 0: { break; } /* no answer given yet. Keep looping */
@@ -599,6 +634,8 @@ int purchase_items(struct farm** farms,int* money,int* ans,struct effect** effec
                 say("Farm Purchased -$");print_int(price);say("\n");
                 say("Money after purchase: ");print_int(*money);say("\n");
                 town_note[0]='\0';text_add(town_note,tr("Bought"));text_add(town_note," ");text_add(town_note,tr("Farm"));text_add(town_note," ");text_add_char(town_note,(*farms)->name);
+                text_add(town_note," $");text_add_int(town_note,price);
+                history_add(GREEN,town_note);
                 break;
             }
             case 3: {
@@ -610,6 +647,8 @@ int purchase_items(struct farm** farms,int* money,int* ans,struct effect** effec
                 }
                 sold_farm=*farms;
                 town_note[0]='\0';text_add(town_note,tr("Sold"));text_add(town_note," ");text_add(town_note,tr("Farm"));text_add(town_note," ");text_add_char(town_note,sold_farm->name);
+                text_add(town_note," $");text_add_int(town_note,sell_price);
+                history_add(ORANGE,town_note);
                 *farms=(*farms)->next_farm; /* grab the next farm before freeing, the memory is gone after */
                 *effects=forget_farm(*effects,sold_farm->name);
                 mem_free(sold_farm);

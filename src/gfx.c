@@ -3,6 +3,7 @@
 
 extern void int_to_str(int num,char* buf);
 extern unsigned long my_strlen(const char* s);
+extern void* my_memcpy(void* dst,const void* src,unsigned long n);
 
 #ifdef _WIN32
     #include "gfxwindows.c"
@@ -234,8 +235,8 @@ static int button_detect(int* ans) {
     return 0;
 }
 
-void add_button(int set_left_x,int set_top_y,int set_width,int set_height,char* set_text,int set_user_input,int is_char,int selected) {
-    int text_pos;char num_buf[10];
+/* somewhere that can be clicked. Clicking it gives user_input as the answer */
+void add_hitbox(int set_left_x,int set_top_y,int set_width,int set_height,int set_user_input) {
     struct button* prev_but_iter=but_iter;
 
     but_iter=mem_alloc(sizeof(struct button));
@@ -249,7 +250,13 @@ void add_button(int set_left_x,int set_top_y,int set_width,int set_height,char* 
     but_iter->top_y=set_top_y;
     but_iter->right_x=set_left_x+set_width;
     but_iter->bot_y=set_top_y+set_height;
+    but_iter->user_input=set_user_input;
+}
 
+void add_button(int set_left_x,int set_top_y,int set_width,int set_height,char* set_text,int set_user_input,int is_char,int selected) {
+    int text_pos;char num_buf[10];
+
+    add_hitbox(set_left_x,set_top_y,set_width,set_height,set_user_input);
     if (is_char) {
         but_iter->user_input=-set_user_input;
         gfx_rect_fill(set_left_x,set_top_y,set_width,set_height,RED);
@@ -263,6 +270,14 @@ void add_button(int set_left_x,int set_top_y,int set_width,int set_height,char* 
     gfx_rect(set_left_x,set_top_y,set_width,set_height,selected?YELLOW:WHITE);
     text_pos=gfx_draw_char(text_pos,set_top_y+10,':',WHITE);
     text_pos=gfx_draw_string(text_pos,set_top_y+10,set_text,WHITE);
+}
+
+/* a button with no number on it, for things you can only click, like the graphs in the Market tab */
+void add_plain_button(int set_left_x,int set_top_y,int set_width,int set_height,const char* set_text,int set_user_input,int selected) {
+    add_hitbox(set_left_x,set_top_y,set_width,set_height,set_user_input);
+    gfx_rect_fill(set_left_x,set_top_y,set_width,set_height,BLUE);
+    gfx_rect(set_left_x,set_top_y,set_width,set_height,selected?YELLOW:WHITE);
+    gfx_draw_string(set_left_x+10,set_top_y+(set_height-8)/2,set_text,WHITE);
 }
 
 void free_buttons() {
@@ -299,11 +314,133 @@ each one, and a gray hint along the bottom.
 int ui_last_year=0,ui_farms=0,ui_step=-1;
 const char* ui_steps[UISTEPS]={ "Events","Report","Town","Plant" };
 
-/* clears everything under the header and puts the title at the top */
+/* ─── tabs ──────────────────────────────────────────────────────── */
+/*
+In a game every screen has tabs along the top instead of a big title. The first tab is the screen itself, where the
+game is waiting for you to pick something. The others let you look at the year, your farms, the market and everything
+you've done without leaving it. Clicking the first tab takes you right back to where you were.
+They're only in the GUI. The terminal asks the same questions it always did.
+*/
+
+#define TABHOME 0
+#define TABTHISYEAR 1
+#define TABFARMS 2
+#define TABMARKET 3
+#define TABHISTORY 4
+#define TABCOUNT 5
+#define TABCODE -1000  /* tabs give TABCODE-tab, so they never get mixed up with a number or a farm letter */
+#define VIEWCODE -1100 /* buttons inside the other tabs give VIEWCODE-n */
+#define VIEWCODES 100
+#define TABY 20
+#define TABH 30
+#define TABTITLELEN 36
+
+const char* tab_labels[TABCOUNT]={ "","This Year","Farms","Market","History" };
+int ui_tab=TABHOME,ui_tabs_end=0;
+char ui_home_title[TABTITLELEN+1]="";
+unsigned int ui_home_color=YELLOW;
+unsigned int *ui_home_frame=NULL; /* the screen the game is waiting on, kept while you look at the other tabs */
+struct button *ui_home_buttons=NULL;
+void(*ui_draw_view)(int tab,int click)=NULL; /* draws the other tabs. They need the whole game, so tabs.c fills this in */
+
+/* one tab. The one you're looking at is open at the bottom, so it joins the screen under it */
+void add_tab(int left_x,int width,const char* label,int tab,unsigned int color) {
+    add_hitbox(left_x,TABY,width,TABH,TABCODE-tab);
+    if (tab!=ui_tab) {
+        gfx_rect_fill(left_x,TABY+4,width,TABH-4,NAVY);
+        gfx_rect(left_x,TABY+4,width,TABH-4,GRAY);
+        gfx_draw_raw(left_x+10,TABY+13,label,color);
+        return;
+    }
+    gfx_rect(left_x,TABY,width,TABH,WHITE);
+    gfx_draw_raw(left_x+10,TABY+11,label,color);
+}
+
+void ui_tab_bar() {
+    int tab,x=UILEFT,width,pad=20,total=0,sel_x=0,sel_w=0;
+    const char* label;
+    for (tab=0;tab<TABCOUNT;tab++) { total+=8*(int)my_strlen((tab==TABHOME)?ui_home_title:tr(tab_labels[tab]))+pad+4; }
+    if (total>SCREENW-2*UILEFT) { pad=8; } /* long titles in some languages */
+    for (tab=0;tab<TABCOUNT;tab++) {
+        label=(tab==TABHOME)?ui_home_title:tr(tab_labels[tab]);
+        width=8*(int)my_strlen(label)+pad;
+        add_tab(x,width,label,tab,(tab==TABHOME)?ui_home_color:((tab==ui_tab)?YELLOW:WHITE));
+        if (tab==ui_tab) { sel_x=x;sel_w=width; }
+        x+=width+4;
+    }
+    ui_tabs_end=x;
+    gfx_hline(0,SCREENW-1,TABY+TABH-1,WHITE);
+    gfx_hline(sel_x+1,sel_x+sel_w-2,TABY+TABH-1,BLACK);
+}
+
+/* clears everything under the header and puts the title at the top. In a game the title is the first tab */
 void ui_screen(const char* title,unsigned int color) {
-    gfx_clear((ui_step<0)?0:15); /* outside of a game there's nothing in the header to keep */
-    /* long titles in some languages don't fit big, so they're drawn small */
-    gfx_draw_big_string(UILEFT,UITITLEY,title,((int)my_strlen(tr(title))*16>SCREENW-2*UILEFT)?1:2,color);
+    int n;
+    if (ui_step<0) {
+        gfx_clear(0); /* outside of a game there's nothing in the header to keep */
+        /* long titles in some languages don't fit big, so they're drawn small */
+        gfx_draw_big_string(UILEFT,UITITLEY,title,((int)my_strlen(tr(title))*16>SCREENW-2*UILEFT)?1:2,color);
+        return;
+    }
+    gfx_clear(15);
+    title=tr(title);
+    for (n=0;title[n]!='\0'&&n<TABTITLELEN;n++) { ui_home_title[n]=title[n]; }
+    ui_home_title[n]='\0';
+    ui_home_color=(color==BLUE)?CYAN:color; /* dark blue is hard to read on black */
+    ui_tab=TABHOME;
+    ui_tab_bar();
+}
+
+/* clears the screen for one of the other tabs */
+void ui_view_screen() {
+    gfx_clear(15);
+    ui_tab_bar();
+}
+
+void ui_show_tab(int tab) {
+    if (tab==ui_tab) { return; }
+    if (ui_tab==TABHOME) {
+        /* keep the screen and its buttons, so they come back just like they were */
+        if (ui_home_frame==NULL) { ui_home_frame=(unsigned int*)mem_alloc(4*SCREENW*SCREENH); }
+        if (ui_home_frame==NULL||ui_draw_view==NULL) { return; }
+        my_memcpy(ui_home_frame,frame_buffer,4*SCREENW*SCREENH);
+        ui_home_buttons=but_iter;
+        but_iter=NULL;
+    } else {
+        free_buttons();
+    }
+    if (tab==TABHOME) {
+        my_memcpy(frame_buffer,ui_home_frame,4*SCREENW*SCREENH);
+        but_iter=ui_home_buttons;
+        ui_home_buttons=NULL;
+        ui_tab=TABHOME;
+        return;
+    }
+    ui_tab=tab;
+    ui_draw_view(tab,0);
+}
+
+/* waits for an answer from the terminal or a button, and draw the buttons first.
+Clicking tabs gets handled in here, so only answers for the screen come back.
+An answer typed in the terminal while you're looking at another tab takes you back to the screen first */
+void ui_wait(int* ans) {
+    int code;
+    while (1) {
+        while (*ans==0) {
+            gfx_present();
+            button_detect(ans);
+        }
+        code=*ans;
+        if (code<=TABCODE&&code>TABCODE-TABCOUNT) {
+            ui_show_tab(TABCODE-code);
+        } else if (code<=VIEWCODE&&code>VIEWCODE-VIEWCODES) {
+            if (ui_tab!=TABHOME) { free_buttons();ui_draw_view(ui_tab,code); }
+        } else {
+            if (ui_tab!=TABHOME) { ui_show_tab(TABHOME); }
+            return;
+        }
+        *ans=0;
+    }
 }
 
 /* button number row+1 in the column under the title, with a note next to it. top is where the column starts */

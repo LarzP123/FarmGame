@@ -1,4 +1,4 @@
-#include "save.c"
+#include "tabs.c"
 
 extern unsigned long get_time();
 extern void set_rand(unsigned long seed);
@@ -8,17 +8,22 @@ extern void set_rand(unsigned long seed);
 /* the header goes back to showing nothing about a game */
 void ui_game_over() {
     ui_step=-1;ui_last_year=0;ui_farms=0;
+    tab_game=NULL;ui_draw_view=NULL;
 }
 
 int play_game(struct game* game,int* ans) {
     int pick,first_year;
+    char text[HISTORYLEN];
     ui_last_year=game->last_year;
+    tab_game=game;
+    ui_draw_view=draw_tab;
     for (;game->year<=game->last_year;game->year++) {
         first_year=(game->year==1800); /* the tips only get printed the first year, after that you know */
         autosave(game);
         ui_farms=count_farms(game->farms);
         ui_step=0;
-        year_start();
+        history_year=game->year;
+        year_start(game->year);
         say("Year: ");print_int(game->year);say("\n");
         gui_basic_utils(game->money,game->year);
         yearly_events(game,ans);
@@ -27,6 +32,10 @@ int play_game(struct game* game,int* ans) {
         market_harvest(game->market,game->farms,game->crops,game->effects,game->year);
         game->money+=farm_growth_effects(game->farms,game->crops,game->effects,&game->items);
         game->money-=expenses_effects(game->farms,game->effects,game->crops,&game->items);
+        /* "Harvest: Made $94, spent $25: +$69" */
+        text[0]='\0';text_add(text,tr("Harvest"));text_add(text,": ");
+        year_total_text(&this_year,text+my_strlen(text));
+        history_add((this_year.income>=this_year.expenses)?GREEN:RED,text);
         market_plan_next_year(game->market,game->crops);
         almanac_news(&game->items,game->market);
         market_record_year(game->market,game->money,game->year);
