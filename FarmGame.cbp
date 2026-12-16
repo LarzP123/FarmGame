@@ -119,6 +119,11 @@
 			<Option compile="0" />
 			<Option link="0" />
 		</Unit>
+		<Unit filename="src/thisyear.c">
+			<Option compilerVar="CC" />
+			<Option compile="0" />
+			<Option link="0" />
+		</Unit>
 		<Unit filename="src/utilslinux.asm">
 			<Option compilerVar="CC" />
 			<Option link="0" />

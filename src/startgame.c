@@ -5,39 +5,57 @@ extern void set_rand(unsigned long seed);
 
 /* plays from game->year until the game is over */
 /* Returns 1 if they played to the end, 0 if they quit to the menu */
+/* the header goes back to showing nothing about a game */
+void ui_game_over() {
+    ui_step=-1;ui_last_year=0;ui_farms=0;
+}
+
 int play_game(struct game* game,int* ans) {
-    int pick;
+    int pick,first_year;
+    ui_last_year=game->last_year;
     for (;game->year<=game->last_year;game->year++) {
+        first_year=(game->year==1800); /* the tips only get printed the first year, after that you know */
         autosave(game);
+        ui_farms=count_farms(game->farms);
+        ui_step=0;
+        year_start();
         say("Year: ");print_int(game->year);say("\n");
         gui_basic_utils(game->money,game->year);
         yearly_events(game,ans);
         stock_arrivals(game,ans);
+        year_events_done();
         market_harvest(game->market,game->farms,game->crops,game->effects,game->year);
         game->money+=farm_growth_effects(game->farms,game->crops,game->effects,&game->items);
         game->money-=expenses_effects(game->farms,game->effects,game->crops,&game->items);
         market_plan_next_year(game->market,game->crops);
         almanac_news(&game->items,game->market);
         market_record_year(game->market,game->money,game->year);
+        ui_step=1;
         gui_basic_utils(game->money,game->year);
         market_report_menu(game->market,game->crops,game->effects,game->money,game->year,ans);
+        ui_step=2;
         gui_basic_utils(game->money,game->year);
-        while ((pick=purchase_items(&game->farms,&game->money,ans,&game->effects,game->crops))==4||pick==5) {
-            if (pick==4) { general_store(game,ans); } else { save_menu(game,ans); }
+        /* you stay in town until you're done buying, selling and shopping */
+        while ((pick=purchase_items(&game->farms,&game->money,ans,&game->effects,game->crops,first_year))!=1&&pick!=6) {
+            if (pick==4) { general_store(game,ans); }
+            if (pick==5) { save_menu(game,ans); }
             gui_basic_utils(game->money,game->year);
         }
         if (pick==6) {
             say("Back to the main menu. The Autosave has the start of ");print_int(game->year);say(".\n");
+            ui_game_over();
             return 0;
         }
+        ui_step=3;
         gui_basic_utils(game->money,game->year);
         print_crop_prices(game->crops);
         print_farm_minerals(game->farms);
-        prompt_new_crops(game->farms,game->crops,ans,game->effects,&game->items);
+        prompt_new_crops(game->farms,game->crops,ans,game->effects,&game->items,first_year);
         game->effects=tick_effects(game->effects);
         say("-------------");
         clear_screen();
     }
+    ui_game_over();
     return 1;
 }
 

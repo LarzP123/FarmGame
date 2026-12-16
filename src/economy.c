@@ -9,6 +9,7 @@ extern unsigned long my_strlen(const char* s);
 #include "gfx.c"
 #include "initfarmsetup.c"
 #include "effects.c"
+#include "thisyear.c"
 
 /*
 How the market works:
@@ -25,10 +26,10 @@ If you watch the graphs you can see where the rivals are going and plant the oth
 
 #define GRAPHYEARS 30
 #define GRAPHROWS 11
-#define GRAPHLEFT 270
-#define GRAPHTOP 60
-#define GRAPHW 500
-#define GRAPHH 320
+#define GRAPHLEFT 350
+#define GRAPHTOP 84
+#define GRAPHW 420
+#define GRAPHH 300
 #define MAXCROPS 8
 #define MAXNEWS 6
 #define NEWSLEN 100
@@ -418,11 +419,12 @@ void print_market_graph(struct market* market,struct crop* crops,int graph) {
     }
 }
 
-void print_market_report(struct market* market,struct crop* crops,struct effect* effects) {
+void print_market_report(struct market* market,struct crop* crops,struct effect* effects,int year,int money) {
     struct crop *crop_iter;
     int i,old_price;
 
-    say("\n=== Market Report ===\n");
+    say("\n=== ");say("Year Report");say(" ===\n");
+    print_year_summary(year,money);
     say("Town Population: ");print_int(market->population);
     say("  Growth: ");print_int(market->growth/10);say(".");print_int(abs_val(market->growth%10));say("%");
     say("  Harvest: ");print_int(market->weather);say("%");
@@ -440,7 +442,7 @@ void print_market_report(struct market* market,struct crop* crops,struct effect*
         print_padded_int(crop_iter->demand,8);
         print_int(crop_iter->rival_farms);say("\n");
     }
-    if (market->news_count>0) { say("News:\n"); }
+    if (market->news_count>0) { say("Headlines:\n"); }
     for (i=0;i<market->news_count;i++) {
         say(" * ");say(market->news[i]);say("\n");
     }
@@ -507,7 +509,7 @@ void gui_crop_legend(struct crop* crops,int y) {
 void gui_supply_demand(struct crop* crops) {
     struct crop *crop_iter;
     int values[MAXCROPS*2];
-    int n=0,low,high,tick,group_w,x,bar_top;
+    int n=0,low,high,tick,group_w,bar_w,x,bar_top;
     char num_buf[12];
 
     for (crop_iter=crops;crop_iter!=NULL&&n<MAXCROPS;crop_iter=crop_iter->next_crop) {
@@ -518,20 +520,22 @@ void gui_supply_demand(struct crop* crops) {
     graph_range(values,n*2,&low,&high,&tick);
     gui_graph_frame(low,high,tick,"Supply (hatched) vs Demand (solid) this year","",0,0);
     group_w=GRAPHW/n;
+    bar_w=(group_w/2-6>25)?25:group_w/2-6; /* with lots of crops the bars get skinny so they don't run into each other */
     n=0;
     for (crop_iter=crops;crop_iter!=NULL&&n<MAXCROPS;crop_iter=crop_iter->next_crop) {
-        x=GRAPHLEFT+n*group_w+group_w/2-30;
+        x=GRAPHLEFT+n*group_w+group_w/2-bar_w-3;
 
         bar_top=graph_y(crop_iter->supply,low,high);
-        gfx_rect_hatch(x,bar_top,25,GRAPHTOP+GRAPHH-bar_top,crop_iter->color,4);
-        gfx_rect(x,bar_top,25,GRAPHTOP+GRAPHH-bar_top,crop_iter->color);
+        gfx_rect_hatch(x,bar_top,bar_w,GRAPHTOP+GRAPHH-bar_top,crop_iter->color,4);
+        gfx_rect(x,bar_top,bar_w,GRAPHTOP+GRAPHH-bar_top,crop_iter->color);
         int_to_str(crop_iter->supply,num_buf);gfx_draw_string(x,bar_top-10,num_buf,WHITE);
 
         bar_top=graph_y(crop_iter->demand,low,high);
-        gfx_rect_fill(x+32,bar_top,25,GRAPHTOP+GRAPHH-bar_top,crop_iter->color);
-        int_to_str(crop_iter->demand,num_buf);gfx_draw_string(x+32,bar_top-10,num_buf,WHITE);
+        gfx_rect_fill(x+bar_w+6,bar_top,bar_w,GRAPHTOP+GRAPHH-bar_top,crop_iter->color);
+        int_to_str(crop_iter->demand,num_buf);gfx_draw_string(x+bar_w+6,bar_top-10,num_buf,WHITE);
 
-        gfx_draw_string(x,GRAPHTOP+GRAPHH+5,crop_iter->name,crop_iter->color);
+        /* names take turns going on two lines so long ones don't run together */
+        gfx_draw_string(x,GRAPHTOP+GRAPHH+5+(n%2)*10,crop_iter->name,crop_iter->color);
         n++;
     }
 }
@@ -550,10 +554,10 @@ void gui_rival_pie(struct crop* crops) {
         n++;
     }
     gfx_draw_string(GRAPHLEFT,GRAPHTOP-15,"What rival farmers are planting next year",WHITE);
-    gfx_pie(GRAPHLEFT+140,GRAPHTOP+GRAPHH/2,140,values,n,colors);
+    gfx_pie(GRAPHLEFT+110,GRAPHTOP+GRAPHH/2,110,values,n,colors);
     for (crop_iter=crops;crop_iter!=NULL;crop_iter=crop_iter->next_crop) {
-        gfx_rect_fill(GRAPHLEFT+300,y,8,8,crop_iter->color);
-        x=gfx_draw_string(GRAPHLEFT+312,y,crop_iter->name,crop_iter->color);
+        gfx_rect_fill(GRAPHLEFT+235,y,8,8,crop_iter->color);
+        x=gfx_draw_string(GRAPHLEFT+247,y,crop_iter->name,crop_iter->color);
         int_to_str(crop_iter->rival_farms,num_buf);
         x=gfx_draw_string(x+8,y,num_buf,WHITE);
         x=gfx_draw_string(x,y," farms ",WHITE);
@@ -563,41 +567,62 @@ void gui_rival_pie(struct crop* crops) {
     }
 }
 
-void gui_market_report(struct market* market,struct crop* crops,struct effect* effects,int graph) {
-    char* labels[]={ "Continue","Crop Prices","Supply/Demand","Rival Plans","Population","Your Money","Food Prices" };
+/* the Year Report has these views. This Year is the summary, and the rest are graphs */
+#define REPORTVIEWS 8
+#define VIEWTHISYEAR 2
+const char* report_labels[REPORTVIEWS]={ "Continue","This Year","Crop Prices","Supply/Demand","Rival Plans","Population","Your Money","Food Prices" };
+
+/* headlines and ongoing effects, wrapped to fit. Returns the y under them */
+int gui_headlines(struct market* market,struct crop* crops,struct effect* effects,int x,int y,int chars,int max_y) {
+    char effect_text[200];
+    int n;
+    if (market->news_count>0&&y<max_y) { gfx_draw_string(x,y,"Headlines",WHITE);y+=14; }
+    for (n=0;n<market->news_count&&y<max_y;n++) {
+        y=gfx_draw_wrapped(x+8,y,chars,market->news[n],YELLOW);
+    }
+    if (effects!=NULL&&y<max_y) { y+=4;gfx_draw_string(x,y,"Ongoing",WHITE);y+=14; }
+    for (;effects!=NULL&&y<max_y;effects=effects->next_effect) {
+        effect_description(effect_text,effects,crops);
+        y=gfx_draw_wrapped(x+8,y,chars,effect_text,CYAN);
+    }
+    return y;
+}
+
+void gui_market_report(struct market* market,struct crop* crops,struct effect* effects,int view,int money) {
     int values[MAXCROPS*GRAPHYEARS];
     unsigned int colors[MAXCROPS];
     struct crop *crop_iter;
-    int n,count=0,series=0;
+    int n,count=0,series=0,y;
     unsigned int line_color[1];
-    char effect_text[200];
-    int news_y=440;
 
     if (!gfx_present()) { return; }
-    gfx_clear(15);
+    ui_screen("Year Report",YELLOW);
+    for (n=0;n<REPORTVIEWS;n++) { ui_button(UITOP,n,report_labels[n],NULL,view==n+1); }
 
-    gfx_draw_string(10,25,"Market Report",WHITE);
-    for (n=0;n<7;n++) {
-        add_button(10,40+n*45,180,35,labels[n],n+1,0,graph==n+1);
-    }
-
-    switch (graph) {
-        case 2: {
+    switch (view) {
+        case VIEWTHISYEAR: {
+            /* everything that happened this year, then what folks in town are talking about */
+            y=gui_year_summary(UINOTEX+15,UITOP,UIHINTY-8,money);
+            gui_headlines(market,crops,effects,UINOTEX+15,y,57,UIHINTY-8);
+            ui_hint("The buttons on the left show graphs of how things have been going.");
+            return;
+        }
+        case 3: {
             count=all_crop_history(crops,FIELDPRICE,values,&series);
             for (crop_iter=crops,n=0;crop_iter!=NULL&&n<MAXCROPS;crop_iter=crop_iter->next_crop) { colors[n++]=crop_iter->color; }
             gui_line_graph(values,series,count,colors,"Crop Prices","$",first_graph_year(market,count));
             gui_crop_legend(crops,GRAPHTOP+GRAPHH+20);
             break;
         }
-        case 3: { gui_supply_demand(crops);break; }
-        case 4: { gui_rival_pie(crops);break; }
-        case 5: {
+        case 4: { gui_supply_demand(crops);break; }
+        case 5: { gui_rival_pie(crops);break; }
+        case 6: {
             count=market_history(market,FIELDPOPULATION,values);
             line_color[0]=CYAN;
             gui_line_graph(values,1,count,line_color,"Town Population","",first_graph_year(market,count));
             break;
         }
-        case 6: {
+        case 7: {
             count=market_history(market,FIELDMONEY,values);
             line_color[0]=GREEN;
             gui_line_graph(values,1,count,line_color,"Your Money","$",first_graph_year(market,count));
@@ -610,25 +635,17 @@ void gui_market_report(struct market* market,struct crop* crops,struct effect* e
             break;
         }
     }
-
-    for (n=0;n<market->news_count;n++) {
-        gfx_draw_string(10,news_y,market->news[n],YELLOW);
-        news_y+=12;
-    }
-    for (;effects!=NULL&&news_y<580;effects=effects->next_effect) {
-        effect_description(effect_text,effects,crops);
-        gfx_draw_string(gfx_draw_string(10,news_y,"Ongoing: ",CYAN),news_y,effect_text,CYAN);
-        news_y+=12;
-    }
+    gui_headlines(market,crops,effects,UILEFT,GRAPHTOP+GRAPHH+40,90,UIHINTY-8);
 }
 
 void market_report_menu(struct market* market,struct crop* crops,struct effect* effects,int money,int year,int* ans) {
-    char* base_prompt="1-Continue, 2-Crop Prices, 3-Supply/Demand, 4-Rival Plans, 5-Population, 6-Your Money, 7-Food Prices. What do: ";
-    int graph=2;
+    char prompt[300];
+    int view=VIEWTHISYEAR;
 
-    print_market_report(market,crops,effects);
-    gui_market_report(market,crops,effects,graph);
-    say(base_prompt);
+    print_market_report(market,crops,effects,year,money);
+    options_prompt(prompt,report_labels,REPORTVIEWS);
+    gui_market_report(market,crops,effects,view,money);
+    say(prompt);
     *ans=0;
 
     while (*ans!=1) {
@@ -637,17 +654,17 @@ void market_report_menu(struct market* market,struct crop* crops,struct effect* 
             button_detect(ans);
         }
         if (*ans==1) { break; }
-        if (*ans>7||*ans<0) {
+        if (*ans>REPORTVIEWS||*ans<0) {
             feedback_update("Num too large.\n");
         } else {
-            graph=*ans;
-            print_market_graph(market,crops,graph);
+            view=*ans;
+            if (view==VIEWTHISYEAR) { print_year_summary(year,money); } else { print_market_graph(market,crops,view-1); }
             free_buttons();
             gui_basic_utils(money,year);
-            gui_market_report(market,crops,effects,graph);
+            gui_market_report(market,crops,effects,view,money);
         }
         *ans=0;
-        say(base_prompt);
+        say(prompt);
     }
     free_buttons();
 }

@@ -53,25 +53,24 @@ void gui_store(const char* title,char labels[][STORELABELLEN],const char** about
     int n,x,y,width;
 
     if (!gfx_present()) { return; }
-    gfx_clear(15);
+    ui_screen(title,YELLOW);
 
     /* the sign out front */
-    gfx_draw_big_string(30,30,title,2,YELLOW);
-    gfx_rect(600,22,170,36,ORANGE);
-    gfx_rect_hatch(601,23,168,34,BROWN,4);
-    gfx_draw_big_string(653,32,"OPEN",2,WHITE);
+    gfx_rect(SCREENW-UILEFT-170,UITITLEY-6,170,32,ORANGE);
+    gfx_rect_hatch(SCREENW-UILEFT-169,UITITLEY-5,168,30,BROWN,4);
+    gfx_draw_big_string(SCREENW-UILEFT-117,UITITLEY+2,"OPEN",2,WHITE);
 
     /* with lots of rows (like lots of farms) the buttons go in columns and there's no room to say anything about them */
-    width=(count>10)?240:260;
+    width=(count>10)?240:UIBUTTONW;
     for (n=0;n<count;n++) {
-        x=30+(n/10)*250;
-        y=70+(n%10)*40;
-        add_button(x,y,width,30,labels[n],n+1,0,0);
-        if (count<=10&&abouts!=NULL) { gfx_draw_wrapped(305,y+4,60,abouts[n],colors[n]); }
+        x=UILEFT+(n/10)*250;
+        y=UITOP+(n%10)*UIROW;
+        add_button(x,y,width,UIBUTTONH,labels[n],n+1,0,0);
+        if (count<=10&&abouts!=NULL) { gfx_draw_wrapped(UINOTEX,y+4,UINOTECHARS,abouts[n],colors[n]); }
     }
 
-    if (note[0]!='\0') { gfx_draw_wrapped(30,475,95,note,GREEN); }
-    gfx_draw_wrapped(30,500,95,footer,WHITE);
+    if (note[0]!='\0') { gfx_draw_wrapped(UILEFT,UITOP+10*UIROW+8,92,note,GREEN); }
+    gfx_draw_wrapped(UILEFT,UITOP+10*UIROW+36,92,footer,WHITE);
 }
 
 /* shows a store screen in the terminal and the GUI. Row 1 is always Leave or Back. Returns what they picked */

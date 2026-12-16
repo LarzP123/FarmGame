@@ -277,130 +277,85 @@ void free_buttons() {
     but_iter=NULL;
 }
 
+/* ─── the look every screen shares ──────────────────────────────── */
+/*
+Every screen is built the same way so the whole game feels like one thing: the header strip on top,
+a big title in the same spot, one column of buttons that are all the same size with a gray note next to
+each one, and a gray hint along the bottom.
+*/
+
+#define UILEFT 30       /* left edge of the title and the buttons */
+#define UITITLEY 24     /* top of the big title */
+#define UITOP 64        /* the first button, right under the title */
+#define UIBUTTONW 250
+#define UIBUTTONH 32
+#define UIROW 40        /* top of one button to the top of the next */
+#define UINOTEX 295     /* the gray notes next to the buttons */
+#define UINOTECHARS 60
+#define UIHINTY 562
+#define UISTEPS 4
+
+/* what the header shows. play_game keeps these up to date. ui_step is -1 when there's no game going */
+int ui_last_year=0,ui_farms=0,ui_step=-1;
+const char* ui_steps[UISTEPS]={ "Events","Report","Town","Plant" };
+
+/* clears everything under the header and puts the title at the top */
+void ui_screen(const char* title,unsigned int color) {
+    gfx_clear((ui_step<0)?0:15); /* outside of a game there's nothing in the header to keep */
+    /* long titles in some languages don't fit big, so they're drawn small */
+    gfx_draw_big_string(UILEFT,UITITLEY,title,((int)my_strlen(tr(title))*16>SCREENW-2*UILEFT)?1:2,color);
+}
+
+/* button number row+1 in the column under the title, with a note next to it. top is where the column starts */
+void ui_button(int top,int row,const char* label,const char* note,int selected) {
+    add_button(UILEFT,top+row*UIROW,UIBUTTONW,UIBUTTONH,(char*)label,row+1,0,selected);
+    if (note!=NULL&&note[0]!='\0') { gfx_draw_wrapped(UINOTEX,top+row*UIROW+4,UINOTECHARS,note,GRAY); }
+}
+
+void ui_hint(const char* text) {
+    gfx_draw_wrapped(UILEFT,UIHINTY,92,text,GRAY);
+}
+
+/* the strip across the top: the year, your money and farms, and where you are in the year */
 void gui_basic_utils(int money,int year) {
-    char num_buf[10];int text_pos=5;
+    char num_buf[12];
+    int text_pos,step,width=0;
 
     if (!gfx_present()) { return; }
-    gfx_clear(0);
+    /* only the strip gets redrawn. The last screen stays up until the next one is drawn, so nothing flashes black */
+    gfx_rect_fill(0,0,SCREENW,15,NAVY);
 
     int_to_str(year,num_buf);
-    text_pos=gfx_draw_string(text_pos,5,"Year:",WHITE);
-    text_pos=gfx_draw_string(text_pos,5,num_buf,WHITE);
-    text_pos=gfx_draw_string(text_pos,5,"  ",WHITE);
-
+    text_pos=gfx_draw_string(UILEFT,4,"Year",WHITE)+8;
+    text_pos=gfx_draw_raw(text_pos,4,num_buf,YELLOW);
+    if (ui_last_year>0) {
+        int_to_str(ui_last_year,num_buf);
+        text_pos=gfx_draw_raw(gfx_draw_raw(text_pos,4,"/",GRAY),4,num_buf,GRAY);
+    }
     int_to_str(money,num_buf);
-    text_pos=gfx_draw_string(text_pos,5,"Money:$",WHITE);
-    text_pos=gfx_draw_string(text_pos,5,num_buf,WHITE);
+    text_pos=gfx_draw_string(text_pos+24,4,"Money",WHITE)+8;
+    text_pos=gfx_draw_raw(gfx_draw_raw(text_pos,4,"$",(money<0)?RED:GREEN),4,num_buf,(money<0)?RED:GREEN);
+    if (ui_farms>0) {
+        int_to_str(ui_farms,num_buf);
+        text_pos=gfx_draw_string(text_pos+24,4,"Farms",WHITE)+8;
+        gfx_draw_raw(text_pos,4,num_buf,WHITE);
+    }
+
+    /* "Events > Report > Town > Plant" on the right, with the part of the year you're on lit up */
+    if (ui_step<0) { return; }
+    for (step=0;step<UISTEPS;step++) { width+=8*my_strlen(tr(ui_steps[step]))+(step>0?24:0); }
+    text_pos=SCREENW-UILEFT-width;
+    for (step=0;step<UISTEPS;step++) {
+        if (step>0) { text_pos=gfx_draw_raw(text_pos,4," > ",GRAY); }
+        text_pos=gfx_draw_string(text_pos,4,ui_steps[step],(step==ui_step)?YELLOW:GRAY);
+    }
 }
 
 void feedback_update(char* string) {
     say(string);
     if (!gfx_present()) { return; }
     gfx_clear(580);
-    gfx_draw_string(gfx_draw_string(10,580,"Invalid Input:",RED),580,string,RED);
-}
-
-void gui_farm_minerals(struct farm* farm_iter,struct crop* crop_iter,char farm_select,char farm_view) {
-    char full_farm_name[40];
-    int button_x=20,n,bar_height,tab_width=0;
-    char num_buf[10];
-    struct farm *count_iter;
-
-    if (!gfx_present()) { return; }
-    gfx_clear(15);
-
-    /* farm tabs share the 700 pixels above the farm view. With lots of farms they get skinny and only show the letter */
-    for (count_iter=farm_iter;count_iter!=NULL;count_iter=count_iter->next_farm) { tab_width++; }
-    tab_width=700/tab_width;
-    if (tab_width>100) { tab_width=100; }
-
-    /* border around farm view window and buttons on top */
-    gfx_rect(button_x,70,700,500,WHITE);
-    while (farm_iter!=NULL) {
-        if (farm_iter->name==farm_view) {
-            /* bars showing minerals on farm */
-            for (n=0;n<MINERALCOUNT;n++) {
-                bar_height=15*(farm_iter->minerals[n]);
-                if (bar_height>160) { bar_height=160; } /* over 100% runs out of the box */
-                gfx_rect_hatch(n*20+80,250-bar_height,10,bar_height,mineral_colors[n],4);
-                gfx_rect(n*20+80,250-bar_height,10,bar_height,mineral_colors[n]);
-                gfx_draw_raw(n*20+80,252,mineral_names[n],mineral_colors[n]);
-            }
-
-            /* outer border and tick marks */
-            gfx_draw_string(50,75,"Minerals",WHITE);
-            gfx_rect(50,85,MINERALCOUNT*20+30,165,WHITE);
-            for (n=1;n<=5;n++) {
-                gfx_hline(50,60,250-30*n,WHITE);
-                int_to_str(n*20,num_buf);
-                gfx_draw_char(gfx_draw_string(50,240-30*n,num_buf,WHITE),240-30*n,'%',WHITE);
-            }
-
-            /* Crop Info Table */
-            n=0;
-            gfx_draw_string(300,90,farm_select==farm_view?"Choose to Plant:":"Crop Name:",WHITE);
-            gfx_draw_string(450,90,"Add:",WHITE);
-            gfx_draw_string(500,90,"Del:",WHITE);
-            gfx_draw_string(550,90,"Price:",WHITE);
-            gfx_draw_string(620,90,"Rivals:",WHITE);
-            while (crop_iter!=NULL) {
-                if (farm_select==farm_view) {
-                    add_button(300,100+40*n,140,20,crop_iter->name,n+1,0,0); /* wide enough for Kartoffeln */
-                } else {
-                    gfx_draw_string(300,100+40*n,crop_iter->name,WHITE);
-                }
-
-                gfx_draw_raw(gfx_draw_char(450,100+40*n,'^',WHITE),100+40*n,mineral_names[crop_iter->mineral_add],mineral_colors[crop_iter->mineral_add]);
-
-                gfx_draw_raw(gfx_draw_char(500,100+40*n,'v',WHITE),100+40*n,mineral_names[crop_iter->mineral_del],mineral_colors[crop_iter->mineral_del]);
-
-                int_to_str(crop_iter->price,num_buf);gfx_draw_string(gfx_draw_char(550,100+40*n,'$',WHITE),100+40*n,num_buf,WHITE);
-
-                int_to_str(crop_iter->rival_farms,num_buf);gfx_draw_string(620,100+40*n,num_buf,crop_iter->color);
-
-                crop_iter=crop_iter->next_crop;
-                n++;
-            }
-            if (farm_select==farm_view) {
-                add_button(300,100+40*n,140,20,"Rest",n+1,0,0);
-                gfx_draw_wrapped(450,100+40*n,42,"Nothing grows. 2 lowest minerals +10%",GRAY);
-            }
-            gfx_draw_wrapped(50,270,28,"Crops grow better when there's lots of what they use up.",GRAY);
-        }
-
-        copy_string(full_farm_name,(char*)tr("Farm"));
-        full_farm_name[my_strlen(full_farm_name)+2]='\0';
-        full_farm_name[my_strlen(full_farm_name)+1]=farm_iter->name;
-        full_farm_name[my_strlen(full_farm_name)]=' ';
-        add_button(button_x,40,tab_width,30,(tab_width==100)?full_farm_name:"",farm_iter->name,1,farm_iter->name==farm_view);
-
-        farm_iter=farm_iter->next_farm;
-        button_x+=tab_width;
-    }
-}
-
-void gui_purchase_items_setup(int buy_price,int sell_price) {
-    char buy_text[60],sell_text[60];
-    char num_buf[10];
-
-    if (!gfx_present()) { return; }
-    gfx_clear(15);
-
-    /* "Buy Farm (-$50)". The words get translated on their own, since the whole thing never matches anything */
-    copy_string(buy_text,(char*)tr("Buy Farm"));copy_string(buy_text+my_strlen(buy_text)," (-$");
-    int_to_str(buy_price,num_buf);
-    copy_string(buy_text+my_strlen(buy_text),num_buf);copy_string(buy_text+my_strlen(buy_text),")");
-    copy_string(sell_text,(char*)tr("Sell Farm"));copy_string(sell_text+my_strlen(sell_text)," (+$");
-    int_to_str(sell_price,num_buf);
-    copy_string(sell_text+my_strlen(sell_text),num_buf);copy_string(sell_text+my_strlen(sell_text),")");
-
-    add_button(50,50,200,40,"Do Nothing",1,0,0);
-    add_button(50,100,200,40,buy_text,2,0,0);
-    add_button(50,150,200,40,sell_text,3,0,0);
-    add_button(50,200,200,40,"General Store",4,0,0);
-    add_button(50,250,200,40,"Save Game",5,0,0);
-    add_button(50,300,200,40,"Quit to Menu",6,0,0);
-    gfx_draw_string(50,360,"Every farm you own makes the next one cost $10 more.",GRAY);
+    gfx_draw_string(gfx_draw_string(UILEFT,580,"Invalid Input:",RED),580,string,RED);
 }
 
 #endif
