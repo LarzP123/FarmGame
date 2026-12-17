@@ -21,6 +21,7 @@ materials. Cheap stuff makes a cheap machine that breaks a lot, and the best stu
                            It's mostly pay, so it goes with prices in town, not with what the materials cost this year */
 #define RECIPECOUNT 5
 #define USEDYEARS 10    /* the rival farms keep a machine about this long, if it doesn't break first */
+#define SETTLEYEARS 5  /* makers stick with their materials the first few years, while prices in town settle down */
 
 const int grade_cost[GRADES]={ 70,100,145 }; /* percent of what the regular stuff costs */
 const int grade_breaks[GRADES]={ 15,6,2 };   /* percent chance a year a machine made of it breaks */
@@ -267,7 +268,7 @@ void makers_year(struct items* items,struct market* market,int year) {
     }
 
     /* makers change their materials */
-    for (n=0;n<MAKERCOUNT;n++) {
+    for (n=0;n<MAKERCOUNT&&year>=1800+SETTLEYEARS;n++) {
         /* a maker that went cheaper goes back once it costs too much reputation, or the materials got cheap again */
         back=(maker_table[n].usual==GRADEBEST)?(items->rep[n]<60):(items->rep[n]<40||costs<115);
         if (items->grade[n]<maker_table[n].usual&&back) {
