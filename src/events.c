@@ -21,7 +21,7 @@ To add an event: write an event_ function, add a row to the table, and bump EVEN
 #define NEEDCROPROOM 2
 #define NEEDMONEY 3
 #define NEEDOILFARM 4
-#define NEEDPOLITICS 5  /* only politics.c runs it */
+#define NEEDPOLITICS 5  /* never on its own. politics.c or labor.c does it now */
 #define NEEDHOMESTEAD 6 /* Congress can pass it once the South isn't there to vote it down */
 #define NEEDITEM 100 /* NEEDITEM+ITEMMULE means you need a Mule */
 
@@ -1091,7 +1091,7 @@ const struct event_info events[EVENTCOUNT]={
     { "Civil War",              '!',RED,     0,1861,1861,1,NEEDPOLITICS, event_civil_war },
     { "Erie Canal",             '~',BLUE,    0,1825,1825,1,NEEDNOTHING, event_canal },
     { "The Grange",             '*',GREEN,   0,1867,1867,1,NEEDNOTHING, event_grange },
-    { "Farm Hands Strike",      '!',RED,     8,1800,1899,0,NEEDNOTHING, event_strike },
+    { "Farm Hands Strike",      '!',RED,     8,1800,1899,0,NEEDPOLITICS, event_strike },
     { "Circus",                 '*',MAGENTA, 6,1800,1899,0,NEEDNOTHING, event_circus },
     { "Big Wedding",            '*',YELLOW,  8,1800,1899,0,NEEDNOTHING, event_big_wedding },
     /* things from the General Store */

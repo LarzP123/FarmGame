@@ -227,6 +227,9 @@ struct effect* give_item(struct items* items,struct farm* farm,int item,struct e
 
 /* ─── what items do ───────────────────────────────────────────── */
 
+/* percent of a full crew's work your farms get this year. labor.c sets it every year */
+int work_percent=100;
+
 /* percent of a normal harvest a farm brings in from all the tools you own */
 int harvest_bonus(struct items* items,struct farm* farm) {
     int n,percent=100;
@@ -245,13 +248,15 @@ int crop_bonus(struct items* items,struct crop* crop) {
     return percent;
 }
 
-/* what one farm makes this year. The market price, then the Silo, then the mills, the soil and the tools, then the weather */
+/* what one farm makes this year. The market price, then the Silo, then the mills, the soil, the tools and the crew, then
+the weather */
 int farm_profit(struct items* items,struct effect* effects,struct farm* farm,struct crop* crop) {
     int profit=crop->price,before_weather;
     if (items->owned[ITEMSILO]&&profit<crop->base_price/2) { profit=crop->base_price/2; }
     profit=profit*crop_bonus(items,crop)/100;
     profit=profit*soil_percent(farm,crop)/100;
     profit=profit*harvest_bonus(items,farm)/100;
+    profit=profit*work_percent/100;
     before_weather=profit;
     profit=effect_percent(effects,EFFECTHARVEST,farm->name,profit);
     if (farm_has(farm,ITEMGREENHOUSE)&&profit<before_weather*3/4) { profit=before_weather*3/4; }

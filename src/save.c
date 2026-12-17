@@ -15,7 +15,9 @@ Saves are plain text with one thing per line, so you can open them up and look (
 The data file (datafile.c) goes along with every save the same way the log does.
 */
 
-#define SAVEVERSION 7 /* 2 added the History, 3 the County, 4 the Bank, 5 Steel and the machine makers, 6 the businesses, 7 the country */
+#define SAVEVERSION 8 /* 2 added the History, 3 the County, 4 the Bank, 5 Steel and the machine makers, 6 the businesses, 7 the
+country, 8 the workers and your kids */
+#define LABORNUMS 23
 #define OLDGOODS 26   /* goods before version 5 */
 #define BANKNUMBERS 35
 #define SAVESLOTS 3
@@ -80,6 +82,70 @@ char* read_whole_file(const char* path) {
     text[size]='\0';
     file_close(file);
     return text;
+}
+
+#define DATACOLS 600
+
+/* cuts one line of the data file at its commas, in place. Returns where the next line starts */
+char* data_split(char* text,char** cells,int* count) {
+    int n=0;
+    cells[n++]=text;
+    while (*text!='\0'&&*text!='\n') {
+        if (*text==','&&n<DATACOLS) { *text='\0';cells[n++]=text+1; }
+        if (*text=='\r') { *text='\0'; }
+        text++;
+    }
+    if (*text=='\n') { *text='\0';text++; }
+    *count=n;
+    return text;
+}
+
+/* the column in the old header with this name. When a name is in the header more than once, like Wheat Price for the crop
+   and the good, the second one here goes with the second one there */
+int data_old_column(char** names,int count,char** now,int column) {
+    int n,seen=0,before=0;
+    for (n=0;n<column;n++) { if (same_text(now[n],now[column])) { before++; } }
+    for (n=0;n<count;n++) {
+        if (!same_text(names[n],now[column])) { continue; }
+        if (seen==before) { return n; }
+        seen++;
+    }
+    return -1;
+}
+
+/* brings back a save's data file. A save from an older Farm Game has other columns, so its rows get moved under
+   today's header by name, and the new columns are left blank */
+int restore_data(struct game* game,const char* from_path) {
+    char header[DATALINE],line[DATALINE];
+    char *old=read_whole_file(from_path),*next,*names[DATACOLS],*cells[DATACOLS],*now[DATACOLS];
+    int where[DATACOLS],old_count,now_count,count,n,size;
+    void *file;
+    if (old==NULL) { return 0; }
+    header[0]='\0';
+    data_columns(header,game,1);
+    size=(int)my_strlen(header);
+    for (n=0;n<size&&old[n]==header[n];n++) { }
+    if (n==size) { mem_free(old);return copy_file(from_path,data_path); }
+    file=file_open(data_path,FILEWRITE);
+    if (file==0) { mem_free(old);return 0; }
+    file_write(file,header,size);
+    data_split(header,now,&now_count);
+    next=data_split(old,names,&old_count);
+    for (n=0;n<now_count;n++) { where[n]=data_old_column(names,old_count,now,n); }
+    while (*next!='\0') {
+        next=data_split(next,cells,&count);
+        if (count==1&&cells[0][0]=='\0') { continue; }
+        line[0]='\0';
+        for (n=0;n<now_count;n++) {
+            if (n>0) { text_add(line,","); }
+            if (where[n]>=0&&where[n]<count) { text_add(line,cells[where[n]]); }
+        }
+        text_add(line,"\n");
+        file_write(file,line,(int)my_strlen(line));
+    }
+    file_close(file);
+    mem_free(old);
+    return 1;
 }
 
 /* prints a whole file in the terminal, a chunk at a time */
@@ -234,6 +300,57 @@ void write_businesses(void* file,char* line,struct game* game) {
 }
 
 /* the whole country: who owns what, the wars and how it's been going */
+void labor_nums(int* nums,int writing) {
+    int *fields[LABORNUMS],n;
+    fields[0]=&labor.pay;fields[1]=&labor.morale;fields[2]=&labor.farmer;fields[3]=&labor.going;
+    fields[4]=&labor.per_farm;fields[5]=&labor.wanted;fields[6]=&labor.hired;fields[7]=&labor.quit;
+    fields[8]=&labor.drafted;fields[9]=&labor.work;fields[10]=&labor.bonus;fields[11]=&labor.more_kids;
+    fields[12]=&labor.school;fields[13]=&labor.school_law;fields[14]=&labor.bunkhouse;fields[15]=&labor.helped;
+    fields[16]=&labor.threat_year;fields[17]=&labor.wave;fields[18]=&labor.baby_due;fields[19]=&labor.once;
+    fields[20]=&labor.news_year;fields[21]=&labor.union_deal;fields[22]=&labor.kid_count;
+    for (n=0;n<LABORNUMS;n++) {
+        if (writing) { nums[n]=*fields[n]; } else { *fields[n]=nums[n]; }
+    }
+}
+
+/* the kids go one field at a time, so each line is one kind of number */
+void kid_fields(int field,int* nums,int writing) {
+    int n,*value;
+    for (n=0;n<MAXKIDS;n++) {
+        switch (field) {
+            case 0: { value=&labor.kids[n].name;break; }
+            case 1: { value=&labor.kids[n].born;break; }
+            case 2: { value=&labor.kids[n].trait;break; }
+            case 3: { value=&labor.kids[n].status;break; }
+            case 4: { value=&labor.kids[n].left;break; }
+            case 5: { value=&labor.kids[n].school;break; }
+            case 6: { value=&labor.kids[n].college;break; }
+            default: { value=&labor.kids[n].place;break; }
+        }
+        if (writing) { nums[n]=*value; } else { *value=nums[n]; }
+    }
+}
+
+const char* kid_tags[8]={ "KIDNAME","KIDBORN","KIDTRAIT","KIDSTATUS","KIDLEFT","KIDSCHOOL","KIDCOLLEGE","KIDPLACE" };
+
+void write_labor(void* file,char* line) {
+    int nums[LABORNUMS],kid_nums[MAXKIDS],n;
+    labor_nums(nums,1);
+    text_add(line,"LABOR");
+    write_line(file,line);
+    write_ints(file,line,"LABORNUMS",nums,LABORNUMS);
+    for (n=0;n<8;n++) {
+        kid_fields(n,kid_nums,1);
+        write_ints(file,line,kid_tags[n],kid_nums,MAXKIDS);
+    }
+    write_ints(file,line,"PULLS",labor.pull,LABORPULLS);
+    write_ints(file,line,"PASTGOING",labor.past_going,LABORYEARS);
+    write_ints(file,line,"PASTPAID",labor.past_paid,LABORYEARS);
+    write_ints(file,line,"PASTCREW",labor.past_crew,LABORYEARS);
+    write_ints(file,line,"PASTFAMILY",labor.past_family,LABORYEARS);
+    write_ints(file,line,"PASTMORALE",labor.past_morale,LABORYEARS);
+}
+
 void write_nation(void* file,char* line) {
     int nums[14];
     nums[0]=nation.tension;nums[1]=nation.britain;nums[2]=nation.mexico;nums[3]=nation.tariff;
@@ -352,6 +469,7 @@ int write_save(struct game* game,const char* path) {
     write_makers(file,line,&game->items);
     write_businesses(file,line,game);
     write_nation(file,line);
+    write_labor(file,line);
     text_add(line,"END");
     write_line(file,line);
     file_close(file);
@@ -508,6 +626,37 @@ void read_nation(struct reader* reader) {
     for (n=0;n<MAXCONFLICTS;n++) { nation.conflict_kind[n]=keep_between(nation.conflict_kind[n],0,CONFLICTKINDS-1); }
 }
 
+void read_labor(struct reader* reader) {
+    int nums[LABORNUMS],kid_nums[MAXKIDS],n;
+    mem_set(nums,0,sizeof(nums));
+    read_ints(reader,"LABORNUMS",nums,LABORNUMS);
+    labor_nums(nums,0);
+    for (n=0;n<8;n++) {
+        mem_set(kid_nums,0,sizeof(kid_nums));
+        read_ints(reader,kid_tags[n],kid_nums,MAXKIDS);
+        kid_fields(n,kid_nums,0);
+    }
+    read_ints(reader,"PULLS",labor.pull,LABORPULLS);
+    read_ints(reader,"PASTGOING",labor.past_going,LABORYEARS);
+    read_ints(reader,"PASTPAID",labor.past_paid,LABORYEARS);
+    read_ints(reader,"PASTCREW",labor.past_crew,LABORYEARS);
+    read_ints(reader,"PASTFAMILY",labor.past_family,LABORYEARS);
+    read_ints(reader,"PASTMORALE",labor.past_morale,LABORYEARS);
+    /* so a broken save can't point off the end of a table */
+    labor.pay=keep_between(labor.pay,0,PAYSTEPS-1);
+    labor.farmer=keep_between(labor.farmer,0,FARMERTRAITS-1);
+    labor.kid_count=keep_between(labor.kid_count,0,MAXKIDS);
+    labor.morale=keep_between(labor.morale,0,100);
+    labor.per_farm=keep_between(labor.per_farm,1,HANDSAFARM);
+    labor.going=keep_between(labor.going,BASEWAGE/4,BASEWAGE*4);
+    for (n=0;n<MAXKIDS;n++) {
+        labor.kids[n].name=keep_between(labor.kids[n].name,0,KIDNAMES-1);
+        labor.kids[n].trait=keep_between(labor.kids[n].trait,0,KIDTRAITS-1);
+        labor.kids[n].status=keep_between(labor.kids[n].status,KIDHOME,KIDCOLLEGE);
+        labor.kids[n].place=keep_between(labor.kids[n].place,0,KIDPLACES-1);
+    }
+}
+
 /* version is the save's. Before version 5 there were fewer goods */
 void read_county(struct reader* reader,struct county* county,int version) {
     int n,goods=(version>=5)?GOODCOUNT:OLDGOODS;
@@ -611,6 +760,7 @@ int read_save(struct game* game,const char* path) {
     /* make a new game first, even if there's no save, so there's always something for end_game to clean up */
     nation_start();
     nation_prices();
+    labor_defaults(0);
     new_game(game);
     text=read_whole_file(path);
     if (text==NULL) { return 0; }
@@ -790,6 +940,11 @@ int read_save(struct game* game,const char* path) {
     } else {
         nation_catch_up(game->year);
     }
+    /* saves from before version 8 didn't have workers, so there are no kids and the crew gets the going wage */
+    if (same_text(word,"LABOR")) {
+        read_labor(&reader);
+        read_word(&reader,word,sizeof(word));
+    }
     if (!same_text(word,"END")) { reader.broken=1; }
 
     mem_free(text);
@@ -867,7 +1022,7 @@ int load_menu(struct game* game,int* ans) {
     stop_log();
     copy_file(log_paths[slot],current_log_path);
     /* saves from before the data file start a new one */
-    if (!copy_file(data_paths[slot],data_path)) { data_start(game); }
+    if (!restore_data(game,data_paths[slot])) { data_start(game); }
     clear_screen();
     print_file(current_log_path);
     start_log(0);

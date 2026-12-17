@@ -1,7 +1,7 @@
 #ifndef TABS
 #define TABS
 
-#include "nationscreen.c"
+#include "laborscreen.c"
 
 /*
 The tabs you can look at from any screen in a game: This Year, Farms, Market, Bank, Nation and History.
@@ -21,6 +21,7 @@ int tab_market_view=3;      /* which graph the Market tab shows. Same numbers as
 int tab_history_page=0;     /* 0 is the newest page */
 int tab_bank_view=BANKMONEY; /* which Bank screen the Bank tab shows */
 int tab_nation_view=NATIONMAP;
+int tab_workers_view=WORKERSCREW;
 
 /* during the events this year's harvest hasn't happened yet, so the tabs show last year's */
 struct this_year* tab_summary() {
@@ -173,6 +174,16 @@ void tab_nation(struct game* game) {
     gui_nation_numbers(UITOP+NATIONVIEWS*UIROW+8);
 }
 
+/* the Workers screens. The tabs are just for looking, so the pay and family buttons aren't here */
+void tab_workers(struct game* game) {
+    int view;
+    for (view=1;view<=WORKERSVIEWS;view++) {
+        add_plain_button(UILEFT,UITOP+(view-1)*UIROW,UIBUTTONW,UIBUTTONH,workers_labels[view],VIEWCODE-view,view==tab_workers_view);
+    }
+    gui_workers_view(game,tab_workers_view);
+    gui_workers_numbers(game,UITOP+WORKERSVIEWS*UIROW+8);
+}
+
 /* everything you've done, newest first. The year only shows on the first line of each year */
 void tab_history() {
     struct history_line *line;
@@ -211,6 +222,7 @@ void draw_tab(int tab,int click) {
     }
     if (tab==TABBANK&&click!=0) { tab_bank_view=VIEWCODE-click; }
     if (tab==TABNATION&&click!=0) { tab_nation_view=VIEWCODE-click; }
+    if (tab==TABWORKERS&&click!=0) { tab_workers_view=VIEWCODE-click; }
     if (tab==TABHISTORY) {
         if (click==0) { tab_history_page=0; }
         if (click==VIEWCODE-1) { tab_history_page++; }
@@ -223,6 +235,7 @@ void draw_tab(int tab,int click) {
         case TABMARKET: { tab_market(tab_game);break; }
         case TABBANK: { tab_bank(tab_game);break; }
         case TABNATION: { tab_nation(tab_game);break; }
+        case TABWORKERS: { tab_workers(tab_game);break; }
         default: { tab_history();break; }
     }
     ui_hint("Just looking. Click the first tab to go back to what you were doing.");

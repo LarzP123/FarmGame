@@ -99,6 +99,15 @@ void data_columns(char* line,struct game* game,int names) {
     data_column(line,names,"War Prices","",DATATENTHS,nation.war_extra);
     data_column(line,names,"Tariff","",DATAINT,nation.tariff);
     data_column(line,names,"Taxes a Farm","",DATATENTHS,nation.tax);
+    data_column(line,names,"Going Wage","",DATAHUNDREDTHS,labor.going);
+    data_column(line,names,"Your Pay","",DATAINT,pay_steps[labor.pay]);
+    data_column(line,names,"Morale","",DATAINT,labor.morale);
+    data_column(line,names,"Hands Hired","",DATATENTHS,labor.hired);
+    data_column(line,names,"Family Hands","",DATATENTHS,family_tenths(game->year));
+    data_column(line,names,"Crew Work","",DATAINT,labor.work);
+    data_column(line,names,"Kids at Home","",DATAINT,kids_at_home());
+    data_column(line,names,"Town Farmhands","",DATATENTHS,game->market->county.people[JOBFARMHANDS]);
+    data_column(line,names,"Farmhand Wealth","",DATAINT,game->market->county.wealth[JOBFARMHANDS]);
 
     /* every crop there could be, so the columns stay put when a new one shows up. One nobody has found yet is all 0 */
     for (good=0;good<GOODCOUNT;good++) {

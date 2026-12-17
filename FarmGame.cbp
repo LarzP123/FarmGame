@@ -113,6 +113,16 @@
 			<Option compile="0" />
 			<Option link="0" />
 		</Unit>
+		<Unit filename="src/labor.c">
+			<Option compilerVar="CC" />
+			<Option compile="0" />
+			<Option link="0" />
+		</Unit>
+		<Unit filename="src/laborscreen.c">
+			<Option compilerVar="CC" />
+			<Option compile="0" />
+			<Option link="0" />
+		</Unit>
 		<Unit filename="src/language.c">
 			<Option compilerVar="CC" />
 			<Option compile="0" />
@@ -165,6 +175,11 @@
 			<Option link="0" />
 		</Unit>
 		<Unit filename="src/thisyear.c">
+			<Option compilerVar="CC" />
+			<Option compile="0" />
+			<Option link="0" />
+		</Unit>
+		<Unit filename="src/workers.c">
 			<Option compilerVar="CC" />
 			<Option compile="0" />
 			<Option link="0" />

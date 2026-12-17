@@ -1422,19 +1422,19 @@ void ask_draft(struct game* game,int slot,int* ans) {
     text_add(text,tr("The army is drafting men for the"));add_war_name(text,slot);
     text_add(text,tr("One of your farm hands got picked."));text_add(text," ");
     if (game->money<amount) {
-        text_add(text,tr("You can't afford a substitute, so your farms cost $2 more to run for 2 years."));
-        game->effects=add_effect(game->effects,EFFECTEXPENSES,2,2,ALLTARGETS,"Drafted");
+        text_add(text,tr("You can't afford a substitute, so he goes, and you'll be a hand short until the war is over."));
+        labor.drafted=smaller(labor.drafted+10,30);
         tell_event(&shown,text,ans);
         return;
     }
     text_add(text,tr("You can pay $"));text_add_int(text,amount);text_add(text," ");
-    text_add(text,tr("to hire somebody to go in his place, or let him go and your farms cost $2 more to run for 2 years."));
+    text_add(text,tr("to hire somebody to go in his place, or let him go and be a hand short until the war is over."));
     if (show_event(&shown,text,option_draft,2,ans)==1) {
         game->money-=amount;
         town_pay(JOBFARMHANDS,amount);
         year_cost_add("Substitute",amount);
     } else {
-        game->effects=add_effect(game->effects,EFFECTEXPENSES,2,2,ALLTARGETS,"Drafted");
+        labor.drafted=smaller(labor.drafted+10,30);
     }
 }
 

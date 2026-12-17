@@ -1,7 +1,7 @@
 #ifndef STORE
 #define STORE
 
-#include "politics.c"
+#include "labor.c"
 
 /*
 The General Store. New things show up on its shelves as the years go by, and what shows up is different every game.
