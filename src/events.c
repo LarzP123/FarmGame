@@ -57,6 +57,8 @@ void new_game(struct game* game) {
     game->effects=NULL;
     create_items(&game->items);
     mem_set(game->event_counts,0,sizeof(game->event_counts));
+    history_clear();
+    year_clear();
 }
 
 /* ─── helpers for events ────────────────────────────────────────── */
@@ -132,12 +134,12 @@ void gui_event(const struct event_info* event,const char* text,const char** opti
     ui_screen(event->name,event->color);
 
     /* the event's picture goes in the corner, where every event puts it */
-    gfx_rect(SCREENW-UILEFT-100,UITITLEY,100,100,event->color);
-    gfx_rect_hatch(SCREENW-UILEFT-99,UITITLEY+1,98,98,event->color,6);
-    gfx_draw_big_char(SCREENW-UILEFT-90,UITITLEY+10,event->icon,10,event->color);
+    gfx_rect(SCREENW-UILEFT-100,UITOP,100,100,event->color);
+    gfx_rect_hatch(SCREENW-UILEFT-99,UITOP+1,98,98,event->color,6);
+    gfx_draw_big_char(SCREENW-UILEFT-90,UITOP+10,event->icon,10,event->color);
 
     text_bottom=gfx_draw_wrapped(UILEFT,UITOP,76,text,WHITE);
-    if (text_bottom<UITITLEY+110) { text_bottom=UITITLEY+110; }
+    if (text_bottom<UITOP+100) { text_bottom=UITOP+100; }
     /* event choices can be long, so these buttons go most of the way across */
     for (n=0;n<option_count;n++) { add_button(UILEFT,text_bottom+10+n*UIROW,SCREENW-2*UILEFT-120,UIBUTTONH,(char*)options[n],n+1,0,0); }
     ui_hint("News from around the county");
@@ -157,6 +159,7 @@ int show_event(const struct event_info* event,const char* text,const char** opti
 
     say("\n*** ");say(event->name);say(" ***\n");
     say(text);say("\n");
+    if (option_count==1) { history_add(GRAY,tr(event->name)); }
     /* news that only needs an OK waits for the Year Report, so it doesn't stop you every time */
     if (option_count==1&&year_news_add(event->name,event->color,text)) { return 1; }
     gui_event(event,text,options,option_count);
@@ -164,8 +167,7 @@ int show_event(const struct event_info* event,const char* text,const char** opti
     *ans=0;
 
     while (*ans==0) {
-        gfx_present();
-        button_detect(ans);
+        ui_wait(ans);
         if (*ans>option_count||*ans<0) {
             feedback_update("Num too large.\n");
             *ans=0;
@@ -173,6 +175,12 @@ int show_event(const struct event_info* event,const char* text,const char** opti
         }
     }
     free_buttons();
+    /* "Loan Offer: Take the loan" so the History has what you picked */
+    if (option_count>1) {
+        prompt[0]='\0';
+        text_add(prompt,tr(event->name));text_add(prompt,": ");text_add(prompt,tr(options[*ans-1]));
+        history_add(event->color,prompt);
+    }
     return *ans;
 }
 

@@ -31,8 +31,7 @@ int wait_for_pick(const char* prompt,int option_count,int* ans) {
     say(prompt);
     *ans=0;
     while (*ans==0) {
-        gfx_present();
-        button_detect(ans);
+        ui_wait(ans);
         if (*ans>option_count||*ans<0) {
             feedback_update("Num too large.\n");
             *ans=0;
@@ -172,6 +171,8 @@ const char* howto_pages[HOWTOPAGES]={
     "5. In Town you can buy a farm, sell a farm, go to the General Store, or save.\n"
     "6. You pick what every farm plants next year, or hit Plant for Me and it picks the best crop for you.\n\n"
     "Type the number of what you want in the terminal, or click a button. "
+    "The tabs along the top let you look at This Year, your Farms, the Market and your History from any screen. "
+    "Click the first tab to go back to what you were doing. "
     "When the game is over you get a rank for how rich you are.\n\n"
     "The game saves itself at the start of every year. Load Game on the main menu picks up where you left off "
     "and prints everything that happened back out in the terminal.",
@@ -212,6 +213,8 @@ const char* howto_translated[TABLELANGS][HOWTOPAGES]={
         "5. En el Pueblo puedes comprar una granja, vender una, ir a la Tienda General o guardar.\n"
         "6. Eliges lo que cada granja planta la proxima temporada, o tocas Planta por Mi y elige el mejor cultivo.\n\n"
         "Escribe el numero de lo que quieres en la terminal, o haz clic en un boton. "
+        "Las pestanas de arriba te dejan ver Esta Temporada, tus Granjas, el Mercado y tu Historia desde cualquier pantalla. "
+        "La primera pestana te devuelve a lo que estabas haciendo. "
         "Al final del juego te dan un rango segun lo rico que seas.\n\n"
         "El juego se guarda solo al inicio de cada temporada. Cargar Juego en el menu principal sigue donde lo dejaste "
         "y vuelve a imprimir todo lo que paso en la terminal.",
@@ -249,6 +252,8 @@ const char* howto_translated[TABLELANGS][HOWTOPAGES]={
         "5. En Ville vous pouvez acheter une ferme, en vendre une, aller au Bazar ou sauvegarder.\n"
         "6. Vous choisissez ce que chaque ferme plante l'annee prochaine, ou Plantez pour Moi choisit la meilleure culture.\n\n"
         "Tapez le numero de ce que vous voulez dans le terminal, ou cliquez sur un bouton. "
+        "Les onglets en haut montrent Cette Annee, vos Fermes, le Marche et votre Historique depuis n'importe quel ecran. "
+        "Le premier onglet vous ramene a ce que vous faisiez. "
         "A la fin de la partie vous recevez un rang selon votre richesse.\n\n"
         "La partie se sauvegarde toute seule au debut de chaque annee. Charger dans le menu principal reprend ou vous en etiez "
         "et reaffiche tout ce qui s'est passe dans le terminal.",
@@ -286,6 +291,8 @@ const char* howto_translated[TABLELANGS][HOWTOPAGES]={
         "5. In der Stadt kannst du einen Hof kaufen, einen verkaufen, in den Gemischtwarenladen gehen oder speichern.\n"
         "6. Du waehlst, was jeder Hof naechstes Jahr anpflanzt, oder Pflanz fuer Mich nimmt die beste Pflanze.\n\n"
         "Tipp die Nummer von dem, was du willst, ins Terminal, oder klick auf einen Knopf. "
+        "Mit den Reitern oben siehst du von jedem Bildschirm aus Dieses Jahr, deine Hoefe, den Markt und deine Chronik. "
+        "Der erste Reiter bringt dich zurueck zu dem, was du gerade gemacht hast. "
         "Am Ende bekommst du einen Rang, je nachdem wie reich du bist.\n\n"
         "Das Spiel speichert sich am Anfang jedes Jahres selbst. Spiel Laden im Hauptmenu macht da weiter, wo du aufgehoert hast, "
         "und gibt alles, was passiert ist, wieder im Terminal aus.",

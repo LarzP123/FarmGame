@@ -42,6 +42,7 @@ struct cost_row {
 };
 
 struct this_year {
+    int year;          /* 0 before the first harvest */
     int collecting;    /* news only waits for the report while the year's events are happening */
     int news_count;
     struct year_news news[NEWSMAX];
@@ -54,9 +55,18 @@ struct this_year {
     int expenses;
 };
 
-struct this_year this_year;
+/* last_year is kept so the This Year tab has something to show while this year's events are still going */
+struct this_year this_year,last_year;
 
-void year_start() {
+/* a new or loaded game hasn't had a harvest yet */
+void year_clear() {
+    mem_set(&this_year,0,sizeof(struct this_year));
+    mem_set(&last_year,0,sizeof(struct this_year));
+}
+
+void year_start(int year) {
+    my_memcpy(&last_year,&this_year,sizeof(struct this_year));
+    this_year.year=year;
     this_year.collecting=1;
     this_year.news_count=0;
     this_year.harvest_count=0;
@@ -107,11 +117,11 @@ void year_cost_add(const char* name,int money) {
     this_year.cost_count++;
 }
 
-/* what the farm did this year, or NULL if it's new since the harvest */
-struct harvest_row* year_harvest_for(char farm) {
+/* what the farm did that year, or NULL if it's new since the harvest */
+struct harvest_row* year_harvest_for(struct this_year* summary,char farm) {
     int n;
-    for (n=0;n<this_year.harvest_count;n++) {
-        if (this_year.harvest[n].farm==farm) { return &this_year.harvest[n]; }
+    for (n=0;n<summary->harvest_count;n++) {
+        if (summary->harvest[n].farm==farm) { return &summary->harvest[n]; }
     }
     return NULL;
 }
@@ -139,22 +149,22 @@ void harvest_row_text(char* text,struct harvest_row* row) {
 }
 
 /* the harvest added up by crop. Returns how many groups there are. groups[n] is the first row of each crop */
-int harvest_groups(int* groups) {
+int harvest_groups(struct this_year* summary,int* groups) {
     int n,g,count=0;
-    for (n=0;n<this_year.harvest_count;n++) {
-        for (g=0;g<count&&this_year.harvest[groups[g]].crop!=this_year.harvest[n].crop;g++) { }
+    for (n=0;n<summary->harvest_count;n++) {
+        for (g=0;g<count&&summary->harvest[groups[g]].crop!=summary->harvest[n].crop;g++) { }
         if (g==count) { groups[count++]=n; }
     }
     return count;
 }
 
 /* "Squash  16 farms  $198" or "Resting  2 farms" */
-void harvest_group_text(char* text,int first) {
-    struct crop *crop=this_year.harvest[first].crop;
+void harvest_group_text(struct this_year* summary,char* text,int first) {
+    struct crop *crop=summary->harvest[first].crop;
     int n,farms=0,money=0,ruined=0;
-    for (n=first;n<this_year.harvest_count;n++) {
-        if (this_year.harvest[n].crop!=crop) { continue; }
-        farms++;money+=this_year.harvest[n].money;ruined+=this_year.harvest[n].ruined;
+    for (n=first;n<summary->harvest_count;n++) {
+        if (summary->harvest[n].crop!=crop) { continue; }
+        farms++;money+=summary->harvest[n].money;ruined+=summary->harvest[n].ruined;
     }
     text[0]='\0';
     text_add(text,(crop==NULL)?tr("Resting"):crop->name);text_add(text,"  ");
@@ -164,23 +174,23 @@ void harvest_group_text(char* text,int first) {
 }
 
 /* "Made $94, spent $25: +$69" */
-void year_total_text(char* text) {
+void year_total_text(struct this_year* summary,char* text) {
     text[0]='\0';
-    text_add(text,tr("Made"));text_add(text," $");text_add_int(text,this_year.income);
-    text_add(text,", ");text_add(text,tr("spent"));text_add(text," $");text_add_int(text,this_year.expenses);
-    text_add(text,": ");text_add_money(text,this_year.income-this_year.expenses);
+    text_add(text,tr("Made"));text_add(text," $");text_add_int(text,summary->income);
+    text_add(text,", ");text_add(text,tr("spent"));text_add(text," $");text_add_int(text,summary->expenses);
+    text_add(text,": ");text_add_money(text,summary->income-summary->expenses);
 }
 
 /* "Costs: Farm upkeep $20, Bank Loan $15" */
-void year_costs_text(char* text) {
+void year_costs_text(struct this_year* summary,char* text) {
     int n;
     text[0]='\0';
     text_add(text,tr("Costs"));text_add(text,": ");
-    for (n=0;n<this_year.cost_count;n++) {
+    for (n=0;n<summary->cost_count;n++) {
         if (n>0) { text_add(text,", "); }
-        text_add(text,tr(this_year.costs[n].name));text_add(text," $");text_add_int(text,this_year.costs[n].money);
+        text_add(text,tr(summary->costs[n].name));text_add(text," $");text_add_int(text,summary->costs[n].money);
     }
-    if (this_year.cost_count==0) { text_add(text,"$0"); }
+    if (summary->cost_count==0) { text_add(text,"$0"); }
 }
 
 /* the harvest as one short block in the terminal */
@@ -190,68 +200,68 @@ void print_year_summary(int year,int money) {
     int groups[HARVESTMAX],group_count;
     say("--- ");print_int(year);say(" ");say("Harvest");say(" ---\n");
     if (this_year.harvest_count>HARVESTSHORT) {
-        group_count=harvest_groups(groups);
-        for (n=0;n<group_count;n++) { harvest_group_text(text,groups[n]);print_text(text);say("\n"); }
+        group_count=harvest_groups(&this_year,groups);
+        for (n=0;n<group_count;n++) { harvest_group_text(&this_year,text,groups[n]);print_text(text);say("\n"); }
     } else {
         for (n=0;n<this_year.harvest_count;n++) { harvest_row_text(text,&this_year.harvest[n]);print_text(text);say("\n"); }
     }
     if (this_year.oil>0) { say("Oil Derricks");say(": $");print_int(this_year.oil);say("\n"); }
-    year_costs_text(text);print_text(text);say("\n");
-    year_total_text(text);print_text(text);
+    year_costs_text(&this_year,text);print_text(text);say("\n");
+    year_total_text(&this_year,text);print_text(text);
     say(". ");say("Money");say(": $");print_int(money);say("\n");
 }
 
-/* the same thing in the GUI, for the Year Report. Returns the y under it */
-int gui_year_summary(int x,int y,int max_y,int money) {
+/* the same thing in the GUI, for the Year Report and the This Year tab. Returns the y under it */
+int gui_year_summary(struct this_year* summary,int x,int y,int max_y,int chars) {
     char text[200];
     int n,shown,rest_money=0,groups[HARVESTMAX],group_count;
 
-    if (this_year.news_count>0) {
+    if (summary->news_count>0) {
         gfx_draw_string(x,y,"News",WHITE);y+=14;
-        for (n=0;n<this_year.news_count&&y<max_y-80;n++) {
+        for (n=0;n<summary->news_count&&y<max_y-80;n++) {
             /* dark blue is hard to read on black */
-            gfx_draw_string(x,y,this_year.news[n].name,(this_year.news[n].color==BLUE)?CYAN:this_year.news[n].color);y+=12;
-            y=gfx_draw_wrapped(x+8,y,57,this_year.news[n].text,WHITE)+2;
+            gfx_draw_string(x,y,summary->news[n].name,(summary->news[n].color==BLUE)?CYAN:summary->news[n].color);y+=12;
+            y=gfx_draw_wrapped(x+8,y,chars,summary->news[n].text,WHITE)+2;
         }
         y+=6;
     }
 
     gfx_draw_string(x,y,"Harvest",WHITE);y+=14;
-    if (this_year.harvest_count>HARVESTSHORT) {
+    if (summary->harvest_count>HARVESTSHORT) {
         /* lots of farms get added up by crop */
-        group_count=harvest_groups(groups);
+        group_count=harvest_groups(summary,groups);
         for (n=0;n<group_count;n++) {
-            harvest_group_text(text,groups[n]);
-            gfx_draw_raw(x+8,y,text,(this_year.harvest[groups[n]].crop==NULL)?GRAY:this_year.harvest[groups[n]].crop->color);y+=12;
+            harvest_group_text(summary,text,groups[n]);
+            gfx_draw_raw(x+8,y,text,(summary->harvest[groups[n]].crop==NULL)?GRAY:summary->harvest[groups[n]].crop->color);y+=12;
         }
     } else {
         /* a line a farm. If there's lots of news and not room for them all, the last few get added up on one line */
-        shown=this_year.harvest_count;
+        shown=summary->harvest_count;
         if (y+(shown+3)*12>max_y) { shown=(max_y-y)/12-4; }
         if (shown<0) { shown=0; }
-        for (n=0;n<this_year.harvest_count;n++) {
+        for (n=0;n<summary->harvest_count;n++) {
             if (n<shown) {
-                harvest_row_text(text,&this_year.harvest[n]);
-                gfx_draw_raw(x+8,y,text,(this_year.harvest[n].crop==NULL)?GRAY:this_year.harvest[n].crop->color);y+=12;
+                harvest_row_text(text,&summary->harvest[n]);
+                gfx_draw_raw(x+8,y,text,(summary->harvest[n].crop==NULL)?GRAY:summary->harvest[n].crop->color);y+=12;
             } else {
-                rest_money+=this_year.harvest[n].money;
+                rest_money+=summary->harvest[n].money;
             }
         }
-        if (shown<this_year.harvest_count) {
+        if (shown<summary->harvest_count) {
             text[0]='\0';
-            text_add_int(text,this_year.harvest_count-shown);text_add(text," ");text_add(text,tr("more farms"));
+            text_add_int(text,summary->harvest_count-shown);text_add(text," ");text_add(text,tr("more farms"));
             text_add(text,"  $");text_add_int(text,rest_money);
             gfx_draw_raw(x+8,y,text,GRAY);y+=12;
         }
     }
-    if (this_year.oil>0) {
-        text[0]='\0';text_add(text,tr("Oil Derricks"));text_add(text,"  $");text_add_int(text,this_year.oil);
+    if (summary->oil>0) {
+        text[0]='\0';text_add(text,tr("Oil Derricks"));text_add(text,"  $");text_add_int(text,summary->oil);
         gfx_draw_raw(x+8,y,text,GOLD);y+=12;
     }
-    year_costs_text(text);
-    y=gfx_draw_wrapped(x+8,y,57,text,GRAY);
-    year_total_text(text);
-    gfx_draw_raw(x+8,y,text,(this_year.income>=this_year.expenses)?GREEN:RED);y+=12;
+    year_costs_text(summary,text);
+    y=gfx_draw_wrapped(x+8,y,chars,text,GRAY);
+    year_total_text(summary,text);
+    gfx_draw_raw(x+8,y,text,(summary->income>=summary->expenses)?GREEN:RED);y+=12;
     return y+6;
 }
 

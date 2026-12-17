@@ -18,7 +18,7 @@ and loading a game prints the whole thing back out so you can scroll up and see 
 Saves are plain text with one thing per line, so you can open them up and look (or cheat).
 */
 
-#define SAVEVERSION 1
+#define SAVEVERSION 2 /* 2 added the History */
 #define SAVESLOTS 3
 #define SAVELINELEN 1024
 #define FILEREAD 0
@@ -205,6 +205,14 @@ int write_save(struct game* game,const char* path) {
         write_line(file,line);
     }
 
+    text_add(line,"HISTORY");line_int(line,history_count);
+    write_line(file,line);
+    for (n=0;n<history_count;n++) {
+        text_add(line,"H");line_int(line,history_at(n)->year);line_int(line,color_spot(history_at(n)->color));
+        text_add(line," ");text_add(line,history_at(n)->text);
+        write_line(file,line);
+    }
+
     text_add(line,"END");
     write_line(file,line);
     file_close(file);
@@ -304,7 +312,7 @@ int read_save(struct game* game,const char* path) {
     struct crop_year *crop_year,*last_crop_year;
     struct farm *farm,*last_farm=NULL;
     struct effect *effect,*last_effect=NULL;
-    char *text,word[20];
+    char *text,word[20],history_text[HISTORYLEN];
     int count,n,years,crop_n;
 
     /* make a new game first, even if there's no save, so there's always something for end_game to clean up */
@@ -427,7 +435,21 @@ int read_save(struct game* game,const char* path) {
         if (last_effect==NULL) { game->effects=effect; } else { last_effect->next_effect=effect; }
         last_effect=effect;
     }
-    expect(&reader,"END");
+
+    /* saves from before version 2 don't have a History */
+    read_word(&reader,word,sizeof(word));
+    if (same_text(word,"HISTORY")) {
+        count=read_int(&reader);
+        for (n=0;n<count&&!reader.broken;n++) {
+            expect(&reader,"H");
+            years=read_int(&reader);
+            crop_n=read_int(&reader);
+            read_rest(&reader,history_text,HISTORYLEN);
+            history_add_year(years,palette[(crop_n>=0&&crop_n<PALETTECOUNT)?crop_n:0],history_text);
+        }
+        read_word(&reader,word,sizeof(word));
+    }
+    if (!same_text(word,"END")) { reader.broken=1; }
 
     mem_free(text);
     if (game->farms==NULL) { game->farms=add_farm(NULL);reader.broken=1; } /* so end_game has something to clean up */
@@ -472,6 +494,8 @@ void save_menu(struct game* game,int* ans) {
         return;
     }
     say("Saved to Slot ");print_int(slot);say("!\n");
+    message[0]='\0';text_add(message,tr("Saved in"));text_add(message," ");text_add(message,tr(save_options[slot]));
+    history_add(CYAN,message);
 }
 
 /* Returns 1 if a game got loaded */

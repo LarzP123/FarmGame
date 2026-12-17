@@ -55,10 +55,12 @@ void gui_store(const char* title,char labels[][STORELABELLEN],const char** about
     if (!gfx_present()) { return; }
     ui_screen(title,YELLOW);
 
-    /* the sign out front */
-    gfx_rect(SCREENW-UILEFT-170,UITITLEY-6,170,32,ORANGE);
-    gfx_rect_hatch(SCREENW-UILEFT-169,UITITLEY-5,168,30,BROWN,4);
-    gfx_draw_big_string(SCREENW-UILEFT-117,UITITLEY+2,"OPEN",2,WHITE);
+    /* the sign out front, up next to the tabs if there's room */
+    if (ui_tabs_end<SCREENW-UILEFT-180) {
+        gfx_rect(SCREENW-UILEFT-170,TABY-2,170,32,ORANGE);
+        gfx_rect_hatch(SCREENW-UILEFT-169,TABY-1,168,30,BROWN,4);
+        gfx_draw_big_string(SCREENW-UILEFT-117,TABY+6,"OPEN",2,WHITE);
+    }
 
     /* with lots of rows (like lots of farms) the buttons go in columns and there's no room to say anything about them */
     width=(count>10)?240:UIBUTTONW;
@@ -97,8 +99,7 @@ int store_menu(struct game* game,const char* title,char labels[][STORELABELLEN],
     *ans=0;
 
     while (*ans==0) {
-        gfx_present();
-        button_detect(ans);
+        ui_wait(ans);
         if (*ans>count||*ans<0) {
             feedback_update("Num too large.\n");
             *ans=0;
@@ -131,6 +132,7 @@ struct farm* pick_farm(struct game* game,int item,char* note,int* ans) {
 }
 
 void buy_item(struct game* game,int item,char* note,int* ans) {
+    char history_text[HISTORYLEN+40];
     struct farm *farm=NULL;
     int price=game->items.price[item],was_dry;
 
@@ -148,6 +150,12 @@ void buy_item(struct game* game,int item,char* note,int* ans) {
     game->effects=give_item(&game->items,farm,item,game->effects);
     text_add(note,"You bought the ");text_add(note,items_table[item].name);text_add(note," for $");text_add_int(note,price);text_add(note,"!");
     if (farm!=NULL) { text_add(note," It's on ");say_farm(note,farm);text_add(note,"."); }
+    /* "Bought Mule $40" or "Bought Aqueduct $90, Farm B" */
+    history_text[0]='\0';
+    text_add(history_text,tr("Bought"));text_add(history_text," ");text_add(history_text,tr(items_table[item].name));
+    text_add(history_text," $");text_add_int(history_text,price);
+    if (farm!=NULL) { text_add(history_text,", ");text_add(history_text,tr("Farm"));text_add(history_text," ");text_add_char(history_text,farm->name); }
+    history_add(GOLD,history_text);
     if (item==ITEMAQUEDUCT&&was_dry) { text_add(note," Water is flowing again."); }
 }
 

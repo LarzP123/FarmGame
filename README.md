@@ -44,6 +44,16 @@ Crop prices are set by supply and demand, so if you watch the market you can see
 - If food gets expensive, folks eat other things and people move away. Cheap food makes the town grow. The weather changes how much everybody harvests.
 
 Every year goes Events, Report, Town, Plant, and the bar across the top of the window shows which part you're on.
+Under it, every screen has tabs. The first tab is the screen the game is waiting on, and the others let you look around
+without losing your place:
+
+- This Year: what every farm made, what it all cost, the news and the headlines. While the year's events are happening it shows last year.
+- Farms: every farm on one line with what it made, what it's growing next, its minerals and what's built on it.
+- Market: the same graphs as the Year Report.
+- History: everything you did, newest first. Farms bought and sold, what got planted, what you bought at the General Store,
+what you picked when something happened, and how every harvest went. It's saved with the game.
+
+Click the first tab to go back. The tabs are only in the window, the terminal asks the same questions it always did.
 
 - The Year Report starts on This Year: what every farm made, what it all cost, and any news that didn't need an answer.
 It also has graphs of crop prices, supply vs demand, what the rivals are planting next year, the town's population,
@@ -90,7 +100,7 @@ The game saves itself at the start of every year to `farmgame_autosave.txt`. Pic
 that into one of 3 slots, or 6-Quit to Menu to stop playing. Load Game on the main menu lists every save with its year, money and
 farms. Saves are from the start of a year, so you play that year over again after loading.
 
-Saves are plain ASCII with one thing per line (the year, every farm, crop, market year, item and effect), so you can open them
+Saves are plain ASCII with one thing per line (the year, every farm, crop, market year, item, effect and History line), so you can open them
 and look. Everything the game prints in the terminal also goes into `farmgame_log.txt`, and every save gets a copy of the log.
 Loading a game prints the whole log back out so you can scroll up and see everything that happened.
 

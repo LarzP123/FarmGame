@@ -10,6 +10,7 @@ extern unsigned long my_strlen(const char* s);
 #include "initfarmsetup.c"
 #include "effects.c"
 #include "thisyear.c"
+#include "history.c"
 
 /*
 How the market works:
@@ -588,25 +589,15 @@ int gui_headlines(struct market* market,struct crop* crops,struct effect* effect
     return y;
 }
 
-void gui_market_report(struct market* market,struct crop* crops,struct effect* effects,int view,int money) {
+/* one of the graphs, with the headlines under it. view is the same as the Year Report's buttons, 3 and up */
+void gui_market_graph(struct market* market,struct crop* crops,struct effect* effects,int view) {
     int values[MAXCROPS*GRAPHYEARS];
     unsigned int colors[MAXCROPS];
     struct crop *crop_iter;
-    int n,count=0,series=0,y;
+    int n,count=0,series=0;
     unsigned int line_color[1];
 
-    if (!gfx_present()) { return; }
-    ui_screen("Year Report",YELLOW);
-    for (n=0;n<REPORTVIEWS;n++) { ui_button(UITOP,n,report_labels[n],NULL,view==n+1); }
-
     switch (view) {
-        case VIEWTHISYEAR: {
-            /* everything that happened this year, then what folks in town are talking about */
-            y=gui_year_summary(UINOTEX+15,UITOP,UIHINTY-8,money);
-            gui_headlines(market,crops,effects,UINOTEX+15,y,57,UIHINTY-8);
-            ui_hint("The buttons on the left show graphs of how things have been going.");
-            return;
-        }
         case 3: {
             count=all_crop_history(crops,FIELDPRICE,values,&series);
             for (crop_iter=crops,n=0;crop_iter!=NULL&&n<MAXCROPS;crop_iter=crop_iter->next_crop) { colors[n++]=crop_iter->color; }
@@ -638,6 +629,23 @@ void gui_market_report(struct market* market,struct crop* crops,struct effect* e
     gui_headlines(market,crops,effects,UILEFT,GRAPHTOP+GRAPHH+40,90,UIHINTY-8);
 }
 
+void gui_market_report(struct market* market,struct crop* crops,struct effect* effects,int view,int money) {
+    int n,y;
+
+    if (!gfx_present()) { return; }
+    ui_screen("Year Report",YELLOW);
+    for (n=0;n<REPORTVIEWS;n++) { ui_button(UITOP,n,report_labels[n],NULL,view==n+1); }
+
+    if (view==VIEWTHISYEAR) {
+        /* everything that happened this year, then what folks in town are talking about */
+        y=gui_year_summary(&this_year,UINOTEX+15,UITOP,UIHINTY-8,57);
+        gui_headlines(market,crops,effects,UINOTEX+15,y,57,UIHINTY-8);
+        ui_hint("The buttons on the left show graphs of how things have been going.");
+        return;
+    }
+    gui_market_graph(market,crops,effects,view);
+}
+
 void market_report_menu(struct market* market,struct crop* crops,struct effect* effects,int money,int year,int* ans) {
     char prompt[300];
     int view=VIEWTHISYEAR;
@@ -649,10 +657,7 @@ void market_report_menu(struct market* market,struct crop* crops,struct effect* 
     *ans=0;
 
     while (*ans!=1) {
-        while (*ans==0) {
-            gfx_present();
-            button_detect(ans);
-        }
+        ui_wait(ans);
         if (*ans==1) { break; }
         if (*ans>REPORTVIEWS||*ans<0) {
             feedback_update("Num too large.\n");

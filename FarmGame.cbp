@@ -78,6 +78,11 @@
 			<Option compile="0" />
 			<Option link="0" />
 		</Unit>
+		<Unit filename="src/history.c">
+			<Option compilerVar="CC" />
+			<Option compile="0" />
+			<Option link="0" />
+		</Unit>
 		<Unit filename="src/initfarmsetup.c">
 			<Option compilerVar="CC" />
 			<Option compile="0" />
@@ -115,6 +120,11 @@
 			<Option compiler="gcc" use="1" buildCommand="compilehelpers\wslbuild.bat $file obj/Debug/main $object" />
 		</Unit>
 		<Unit filename="src/store.c">
+			<Option compilerVar="CC" />
+			<Option compile="0" />
+			<Option link="0" />
+		</Unit>
+		<Unit filename="src/tabs.c">
 			<Option compilerVar="CC" />
 			<Option compile="0" />
 			<Option link="0" />
