@@ -1364,6 +1364,7 @@ const struct phrase phrases[]={
     { "You bought","Compraste","Vous avez achete","Du hast gekauft" },
     { "You can't buy that one now","Ahora no puedes comprar ese","Vous ne pouvez pas l'acheter maintenant","Das kannst du jetzt nicht kaufen" },
     { "Rivers, canals, railroads and your team","Rios, canales, ferrocarriles y tus animales","Fleuves, canaux, chemins de fer et votre attelage","Fluesse, Kanaele, Eisenbahnen und dein Gespann" },
+    { "You ran them off and kept everything","Los echaste y conservaste todo","Vous les avez chasses et avez tout garde","Du hast sie verjagt und alles behalten" },
     { NULL,NULL,NULL,NULL }
 };
 

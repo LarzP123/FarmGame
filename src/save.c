@@ -998,6 +998,7 @@ int read_save(struct game* game,const char* path) {
     } else {
         freight_catch_up(game->year);
     }
+    freight_loaded(&game->market->county,game->year);
     if (!same_text(word,"END")) { reader.broken=1; }
 
     mem_free(text);

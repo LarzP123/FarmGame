@@ -264,6 +264,19 @@ void fuel_year(struct county* county,int year) {
     freight.fuel[FUELGAS]=freight.gas;
 }
 
+/* after loading a game: fuel at today's prices and last year's band, the way they'd be if you never left */
+void freight_loaded(struct county* county,int year) {
+    int index=year-1801;
+    freight.fuel[FUELCORN]=price_pct(county,GOODCORN);
+    freight.fuel[FUELTIMBER]=price_pct(county,GOODTIMBER);
+    freight.fuel[FUELCOAL]=price_pct(county,GOODCOAL);
+    freight.fuel[FUELGAS]=freight.gas;
+    if (index>=0&&index<FREIGHTYEARS&&freight.past_band[index]>0) {
+        ship_in_pct=100+BANDIN*freight.past_band[index]/100;
+        ship_out_pct=100-BANDOUT*freight.past_band[index]/100;
+    }
+}
+
 /* ─── events before the harvest ─────────────────────────────────── */
 
 int ship_event_ok(struct game* game,int n) {
@@ -479,10 +492,12 @@ void cargo_event(struct game* game,int route,int* ans) {
             if (year<1816&&roll_pct(8)) {
                 info=&cargo_events[CARGOPIRATES];
                 text_add(text,tr("River pirates stopped your flatboat at a cave on the Ohio. They want a tenth of the cargo to let it pass."));
-                if (ship_ask(info,text,"Fight them off","Pay them",ans)==1&&roll_pct(50)) {
-                    lost=cargo_lose(game,route,40);text[0]='\0';text_add(text,tr("They won."));cargo_lost_text(text,lost);
-                    ship_tell(info,text,ans);
-                } else { cargo_lose(game,route,10); }
+                if (ship_ask(info,text,"Fight them off","Pay them",ans)!=1) { cargo_lose(game,route,10);return; }
+                text[0]='\0';
+                if (roll_pct(50)) {
+                    lost=cargo_lose(game,route,40);text_add(text,tr("They won."));cargo_lost_text(text,lost);
+                } else { text_add(text,tr("You ran them off and kept everything.")); }
+                ship_tell(info,text,ans);
                 return;
             }
             if (roll_pct(6)) {

@@ -248,7 +248,7 @@ void gui_ship_crops(struct game* game) {
         gfx_draw_string(TABLEX+256,y,way,(sold_by==NOROUTE)?GRAY:route_table[sold_by].color);
         y+=TABLEROW+2;
     }
-    gui_bank_note(y+8,crops_about,GRAY);
+    gfx_draw_wrapped(TABLEX,y+8,61,crops_about,GRAY);
 }
 
 /* one way's cost over the years. It isn't drawn in the years it wasn't running */
@@ -292,7 +292,7 @@ void gui_ship_team(struct game* game) {
         if (team==ship_look_team&&team!=freight.team) { color=YELLOW; }
         y=gfx_draw_wrapped(TABLEX,y,61,text,color)+6;
     }
-    gui_bank_note(y+6,"Your team hauls every harvest you ship to the landing, or all the way back east on the wagon road. Next Team picks one to look at, and Buy It buys it.",GRAY);
+    gfx_draw_wrapped(TABLEX,y+6,61,"Your team hauls every harvest you ship to the landing, or all the way back east on the wagon road. Next Team picks one to look at, and Buy It buys it.",GRAY);
 }
 
 void gui_ship_view(struct game* game,int view) {

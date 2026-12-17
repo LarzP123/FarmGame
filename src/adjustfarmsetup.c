@@ -613,7 +613,8 @@ void gui_town(struct farm* farms,struct effect* effects,int price,int sell_price
         x+=185;
         if (x>SCREENW-185) { x=UILEFT;y+=12; }
     }
-    ui_hint("Every farm you own makes the next one cost $10 more.");
+    /* with lots of farms the list runs down to where the tip goes, and the Buy Farm button already says what one costs */
+    if (((x==UILEFT)?y:y+12)<=UIHINTY-2) { ui_hint("Every farm you own makes the next one cost $10 more."); }
 }
 
 /* Returns what they picked: 1 is Continue, 2 and 3 bought or sold a farm, 4 is the General Store, 5 is Save Game, 6 is Quit to Menu */

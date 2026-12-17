@@ -689,7 +689,7 @@ int graph_x(int i,int point_count) {
 }
 
 void gui_graph_frame(int low,int high,int tick,const char* title,const char* unit,int first_year,int point_count) {
-    int value,y,x,label_x,year,year_step;
+    int value,y,x,label_x,year,year_step,label_step;
     char num_buf[12];
 
     gfx_draw_string(GRAPHLEFT,GRAPHTOP-15,title,WHITE);
@@ -703,14 +703,15 @@ void gui_graph_frame(int low,int high,int tick,const char* title,const char* uni
         gfx_draw_string(gfx_draw_string(label_x,y-4,unit,WHITE),y-4,num_buf,WHITE);
     }
     if (point_count>2) {
-        /* a dotted line every 5 or 10 years, with the year under it if it has room */
-        year_step=(point_count<=21)?5:((point_count<=60)?10:25);
+        /* a dotted line every 5 or 10 years, with the year under it if it has room. Long graphs only label every 20 */
+        year_step=(point_count<=21)?5:10;
+        label_step=(point_count<=60)?year_step:20;
         for (year=first_year+1;year<first_year+point_count-1;year++) {
             if (year%year_step!=0) { continue; }
             x=graph_x(year-first_year,point_count);
             for (y=GRAPHTOP+2;y<GRAPHTOP+GRAPHH-1;y+=4) { gfx_put_pixel(x,y,BLUE); }
             gfx_vline(x,GRAPHTOP+GRAPHH,GRAPHTOP+GRAPHH+3,WHITE);
-            if (x>GRAPHLEFT+48&&x<GRAPHLEFT+GRAPHW-56) {
+            if (year%label_step==0&&x>GRAPHLEFT+48&&x<GRAPHLEFT+GRAPHW-56) {
                 int_to_str(year,num_buf);
                 gfx_draw_string(x-16,GRAPHTOP+GRAPHH+5,num_buf,GRAY);
             }
