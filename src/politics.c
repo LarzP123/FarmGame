@@ -31,7 +31,7 @@ makes everything happen the year it really did, for old saves and for checking t
 
 #define REGIONS 48
 #define NOREGION -1
-#define NATIONYEARS 101  /* 1800 to 1900 */
+#define NATIONYEARS GAMEYEARS
 #define TELLMAX 14
 #define TELLLEN 300
 

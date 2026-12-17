@@ -15,9 +15,10 @@ Saves are plain text with one thing per line, so you can open them up and look (
 The data file (datafile.c) goes along with every save the same way the log does.
 */
 
-#define SAVEVERSION 8 /* 2 added the History, 3 the County, 4 the Bank, 5 Steel and the machine makers, 6 the businesses, 7 the
-country, 8 the workers and your kids */
+#define SAVEVERSION 9 /* 2 added the History, 3 the County, 4 the Bank, 5 Steel and the machine makers, 6 the businesses, 7 the
+country, 8 the workers and your kids, 9 shipping */
 #define LABORNUMS 23
+#define FREIGHTNUMS 27
 #define OLDGOODS 26   /* goods before version 5 */
 #define BANKNUMBERS 35
 #define SAVESLOTS 3
@@ -351,6 +352,32 @@ void write_labor(void* file,char* line) {
     write_ints(file,line,"PASTMORALE",labor.past_morale,LABORYEARS);
 }
 
+void freight_nums(int* nums,int writing) {
+    int *fields[FREIGHTNUMS],n;
+    fields[0]=&freight.how;fields[1]=&freight.team;fields[2]=&freight.grange;fields[3]=&freight.road_year;
+    fields[4]=&freight.erie_year;fields[5]=&freight.canal_vote;fields[6]=&freight.canal_year;fields[7]=&freight.canal_gone;
+    fields[8]=&freight.steam_year;fields[9]=&freight.coal_year;fields[10]=&freight.flat_last;fields[11]=&freight.rail_year;
+    fields[12]=&freight.rail2_year;fields[13]=&freight.trust_year;fields[14]=&freight.granger_year;fields[15]=&freight.icc_year;
+    fields[16]=&freight.reefer_year;fields[17]=&freight.steamwagon_year;fields[18]=&freight.motor_year;fields[19]=&freight.markup;
+    fields[20]=&freight.rail_name;fields[21]=&freight.rail2_name;fields[22]=&freight.motor_name;fields[23]=&freight.river_closed;
+    fields[24]=&freight.canal_closed;fields[25]=&freight.gas;fields[26]=&freight.epizootic;
+    for (n=0;n<FREIGHTNUMS;n++) {
+        if (writing) { nums[n]=*fields[n]; } else { *fields[n]=nums[n]; }
+    }
+}
+
+const char* freight_tags[ROUTES]={ "PASTWAGON","PASTFLATBOAT","PASTSTEAMBOAT","PASTCANAL","PASTRAIL" };
+
+void write_freight(void* file,char* line) {
+    int nums[FREIGHTNUMS],route;
+    freight_nums(nums,1);
+    text_add(line,"FREIGHT");
+    write_line(file,line);
+    write_ints(file,line,"FREIGHTNUMS",nums,FREIGHTNUMS);
+    for (route=0;route<ROUTES;route++) { write_ints(file,line,freight_tags[route],freight.past_cost[route],FREIGHTYEARS); }
+    write_ints(file,line,"PASTBAND",freight.past_band,FREIGHTYEARS);
+}
+
 void write_nation(void* file,char* line) {
     int nums[14];
     nums[0]=nation.tension;nums[1]=nation.britain;nums[2]=nation.mexico;nums[3]=nation.tariff;
@@ -470,6 +497,7 @@ int write_save(struct game* game,const char* path) {
     write_businesses(file,line,game);
     write_nation(file,line);
     write_labor(file,line);
+    write_freight(file,line);
     text_add(line,"END");
     write_line(file,line);
     file_close(file);
@@ -657,6 +685,23 @@ void read_labor(struct reader* reader) {
     }
 }
 
+void read_freight(struct reader* reader) {
+    int nums[FREIGHTNUMS],route;
+    mem_set(nums,0,sizeof(nums));
+    read_ints(reader,"FREIGHTNUMS",nums,FREIGHTNUMS);
+    freight_nums(nums,0);
+    for (route=0;route<ROUTES;route++) { read_ints(reader,freight_tags[route],freight.past_cost[route],FREIGHTYEARS); }
+    read_ints(reader,"PASTBAND",freight.past_band,FREIGHTYEARS);
+    /* so a broken save can't point off the end of a table */
+    freight.how=keep_between(freight.how,0,SHIPROUTE+ROUTES-1);
+    freight.team=keep_between(freight.team,0,TEAMS-1);
+    freight.markup=keep_between(freight.markup,100,200);
+    freight.rail_name=keep_between(freight.rail_name,0,RAILNAMES*RAILNAMES-1);
+    freight.rail2_name=keep_between(freight.rail2_name,0,RAILNAMES*RAILNAMES-1);
+    freight.motor_name=keep_between(freight.motor_name,0,MOTORNAMES-1);
+    freight.gas=keep_between(freight.gas,50,160);
+}
+
 /* version is the save's. Before version 5 there were fewer goods */
 void read_county(struct reader* reader,struct county* county,int version) {
     int n,goods=(version>=5)?GOODCOUNT:OLDGOODS;
@@ -761,6 +806,7 @@ int read_save(struct game* game,const char* path) {
     nation_start();
     nation_prices();
     labor_defaults(0);
+    freight_history();
     new_game(game);
     text=read_whole_file(path);
     if (text==NULL) { return 0; }
@@ -945,6 +991,14 @@ int read_save(struct game* game,const char* path) {
         read_labor(&reader);
         read_word(&reader,word,sizeof(word));
     }
+    /* saves from before version 9 didn't have shipping, so it goes the way it really did */
+    if (same_text(word,"FREIGHT")) {
+        read_freight(&reader);
+        read_word(&reader,word,sizeof(word));
+    } else {
+        freight_catch_up(game->year);
+    }
+    freight_loaded(&game->market->county,game->year);
     if (!same_text(word,"END")) { reader.broken=1; }
 
     mem_free(text);

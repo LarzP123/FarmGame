@@ -329,8 +329,9 @@ They're only in the GUI. The terminal asks the same questions it always did.
 #define TABBANK 4
 #define TABNATION 5
 #define TABWORKERS 6
-#define TABHISTORY 7
-#define TABCOUNT 8
+#define TABSHIPPING 7
+#define TABHISTORY 8
+#define TABCOUNT 9
 #define TABCODE -1000  /* tabs give TABCODE-tab, so they never get mixed up with a number or a farm letter */
 #define VIEWCODE -1100 /* buttons inside the other tabs give VIEWCODE-n */
 #define VIEWCODES 100
@@ -338,7 +339,7 @@ They're only in the GUI. The terminal asks the same questions it always did.
 #define TABH 30
 #define TABTITLELEN 36
 
-const char* tab_labels[TABCOUNT]={ "","This Year","Farms","Market","Bank","Nation","Workers","History" };
+const char* tab_labels[TABCOUNT]={ "","This Year","Farms","Market","Bank","Nation","Workers","Shipping","History" };
 int ui_tab=TABHOME,ui_tabs_end=0;
 char ui_home_title[TABTITLELEN+1]="";
 unsigned int ui_home_color=YELLOW;
@@ -348,24 +349,32 @@ void(*ui_draw_view)(int tab,int click)=NULL; /* draws the other tabs. They need 
 
 /* one tab. The one you're looking at is open at the bottom, so it joins the screen under it */
 void add_tab(int left_x,int width,const char* label,int tab,unsigned int color) {
+    int text_x=left_x+(width-8*(int)my_strlen(label))/2; /* in the middle, so tight tabs in long languages don't spill over */
     add_hitbox(left_x,TABY,width,TABH,TABCODE-tab);
     if (tab!=ui_tab) {
         gfx_rect_fill(left_x,TABY+4,width,TABH-4,NAVY);
         gfx_rect(left_x,TABY+4,width,TABH-4,GRAY);
-        gfx_draw_raw(left_x+10,TABY+13,label,color);
+        gfx_draw_raw(text_x,TABY+13,label,color);
         return;
     }
     gfx_rect(left_x,TABY,width,TABH,WHITE);
-    gfx_draw_raw(left_x+10,TABY+11,label,color);
+    gfx_draw_raw(text_x,TABY+11,label,color);
 }
 
 void ui_tab_bar() {
-    int tab,x=UILEFT,width,pad=20,total=0,sel_x=0,sel_w=0;
+    int tab,x=UILEFT,width,pad=20,total=0,sel_x=0,sel_w=0,room,n;
+    char home[TABTITLELEN+1];
     const char* label;
     for (tab=0;tab<TABCOUNT;tab++) { total+=8*(int)my_strlen((tab==TABHOME)?ui_home_title:tr(tab_labels[tab]))+pad+4; }
     if (total>SCREENW-2*UILEFT) { pad=8; } /* long titles in some languages */
+    /* a really long title gets cut so the last tab still fits on the screen */
+    room=SCREENW-UILEFT-pad;
+    for (tab=1;tab<TABCOUNT;tab++) { room-=8*(int)my_strlen(tr(tab_labels[tab]))+pad+4; }
+    for (n=0;n<TABTITLELEN&&ui_home_title[n]!='\0'&&n<room/8;n++) { home[n]=ui_home_title[n]; }
+    home[n]='\0';
+    if (ui_home_title[n]!='\0'&&n>0) { home[n-1]='.'; }
     for (tab=0;tab<TABCOUNT;tab++) {
-        label=(tab==TABHOME)?ui_home_title:tr(tab_labels[tab]);
+        label=(tab==TABHOME)?home:tr(tab_labels[tab]);
         width=8*(int)my_strlen(label)+pad;
         add_tab(x,width,label,tab,(tab==TABHOME)?ui_home_color:((tab==ui_tab)?YELLOW:WHITE));
         if (tab==ui_tab) { sel_x=x;sel_w=width; }

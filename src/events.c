@@ -21,8 +21,9 @@ To add an event: write an event_ function, add a row to the table, and bump EVEN
 #define NEEDCROPROOM 2
 #define NEEDMONEY 3
 #define NEEDOILFARM 4
-#define NEEDPOLITICS 5  /* never on its own. politics.c or labor.c does it now */
+#define NEEDPOLITICS 5  /* never on its own. politics.c, labor.c or shipping.c does it now */
 #define NEEDHOMESTEAD 6 /* Congress can pass it once the South isn't there to vote it down */
+#define NEEDRAILROAD 7  /* the railroad is being built through the county */
 #define NEEDITEM 100 /* NEEDITEM+ITEMMULE means you need a Mule */
 
 int homestead_ok=0; /* politics.c sets it */
@@ -1064,7 +1065,7 @@ const struct event_info events[EVENTCOUNT]={
     { "Land Bust",              '$',RED,     8,1800,1899,0,NEEDNOTHING, event_land_bust },
     { "Oil!",                   '?',MAGENTA,10,1859,1899,0,NEEDTWOFARMS,event_oil },
     { "The Oil Man Is Back",    '$',MAGENTA, 6,1860,1899,0,NEEDOILFARM, event_oil_again },
-    { "Railroad Survey",        '?',WHITE,   8,1830,1899,0,NEEDTWOFARMS,event_railroad_right_of_way },
+    { "Railroad Survey",        '?',WHITE,   8,1830,1899,0,NEEDRAILROAD,event_railroad_right_of_way },
     { "Homestead Act",          '*',GREEN,   0,1862,1885,1,NEEDHOMESTEAD,event_homestead_act },
     { "Squatters",              '?',RED,    10,1800,1899,0,NEEDNOTHING, event_squatters },
     { "Neighbors Moving West",  '?',GREEN,  10,1800,1899,0,NEEDNOTHING, event_neighbor_moving },
@@ -1082,14 +1083,14 @@ const struct event_info events[EVENTCOUNT]={
     { "Army Contract",          '$',GREEN,  10,1800,1899,0,NEEDNOTHING, event_army_contract },
     { "Fad",                    '*',MAGENTA,10,1800,1899,0,NEEDNOTHING, event_fad },
     { "Health Scare",           '!',RED,    10,1800,1899,0,NEEDNOTHING, event_health_scare },
-    { "Railroad Comes to Town", '@',WHITE,  15,1830,1860,1,NEEDNOTHING, event_railroad_arrives },
+    { "Railroad Comes to Town", '@',WHITE,  15,1830,1860,1,NEEDPOLITICS, event_railroad_arrives },
     { "Gold Rush",              '$',GOLD,    0,1849,1849,1,NEEDNOTHING, event_gold_rush },
     { "Wagon Train",            '*',GREEN,  10,1800,1899,0,NEEDNOTHING, event_immigrants },
     { "Cholera",                '!',GREEN,   0,1832,1832,0,NEEDNOTHING, event_cholera },
     { "Cholera",                '!',GREEN,   0,1849,1849,0,NEEDNOTHING, event_cholera },
     { "Cholera",                '!',GREEN,   0,1866,1866,0,NEEDNOTHING, event_cholera },
     { "Civil War",              '!',RED,     0,1861,1861,1,NEEDPOLITICS, event_civil_war },
-    { "Erie Canal",             '~',BLUE,    0,1825,1825,1,NEEDNOTHING, event_canal },
+    { "Erie Canal",             '~',BLUE,    0,1825,1825,1,NEEDPOLITICS, event_canal },
     { "The Grange",             '*',GREEN,   0,1867,1867,1,NEEDNOTHING, event_grange },
     { "Farm Hands Strike",      '!',RED,     8,1800,1899,0,NEEDPOLITICS, event_strike },
     { "Circus",                 '*',MAGENTA, 6,1800,1899,0,NEEDNOTHING, event_circus },
@@ -1121,6 +1122,7 @@ int event_possible(struct game* game,int event_n) {
         case NEEDOILFARM: { return farm_with_oil(game)!=NULL&&game->farms->next_farm!=NULL; }
         case NEEDPOLITICS: { return 0; }
         case NEEDHOMESTEAD: { return homestead_ok; }
+        case NEEDRAILROAD: { return railroad_building(game->year)&&game->farms->next_farm!=NULL; }
         default: { break; }
     }
     if (event->needs>=NEEDITEM) { return owns(game,event->needs-NEEDITEM); }

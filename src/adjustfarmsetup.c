@@ -105,11 +105,12 @@ void print_crop_prices(struct crop* crops) {
 }
 
 int farm_growth_effects(struct farm* farms,struct crop* crops,struct effect* effects,struct items* items) {
-    int i,money_increase,profit,soil,ruined;
+    int i,money_increase,profit,soil,ruined,shipped_of[MAXCROPS];
     struct farm *farm_iter=farms;
     struct crop *crop_iter;
 
     money_increase=0;
+    for (i=0;i<MAXCROPS;i++) { shipped_of[i]=0; }
     while(farm_iter!=NULL) {
         if (farm_has(farm_iter,ITEMDERRICK)) {
             year_oil_add(east_dollars(DERRICKOIL));
@@ -127,9 +128,16 @@ int farm_growth_effects(struct farm* farms,struct crop* crops,struct effect* eff
             crop_iter=crop_iter->next_crop;
         }
         soil=soil_percent(farm_iter,crop_iter);
+        /* the more of one crop goes to the city, the less the city pays for each one */
+        ships_before=(farm_iter->current_crop<MAXCROPS)?shipped_of[farm_iter->current_crop]:0;
         profit=farm_profit(items,effects,farm_iter,crop_iter);
+        ships_before=0;
         ruined=effect_active(effects,EFFECTDROUGHT,farm_iter->name)||effect_active(effects,EFFECTNOWATER,farm_iter->name)||effect_active(effects,EFFECTBLIGHT,farm_iter->current_crop);
         if (ruined) { profit=0; }
+        if (sold_by!=NOROUTE&&profit>0) {
+            freight.shipped[sold_by]+=profit;
+            if (farm_iter->current_crop<MAXCROPS) { shipped_of[farm_iter->current_crop]++; }
+        }
         year_harvest_add(farm_iter->name,crop_iter,profit,soil,ruined);
         money_increase+=profit;
         add_mineral(farm_iter,crop_iter->mineral_add,1);
@@ -229,7 +237,9 @@ int planted_before(struct farm* farms,struct farm* farm,int crop_n) {
 int crop_estimate(struct items* items,struct effect* effects,struct farm* farms,struct farm* farm,struct crop* crop,int crop_n) {
     int profit,price_now=crop->price;
     crop->price=next_price(crop,planted_before(farms,farm,crop_n)+1);
+    ships_before=planted_before(farms,farm,crop_n);
     profit=farm_profit(items,effects,farm,crop);
+    ships_before=0;
     crop->price=price_now;
     return profit;
 }
@@ -535,8 +545,8 @@ int farm_price(struct effect* effects,int farm_count) {
 
 /* ─── town ──────────────────────────────────────────────────────── */
 
-#define TOWNOPTIONS 9
-const char* town_labels[TOWNOPTIONS]={ "Continue","Buy Farm","Sell Farm","General Store","Save Game","Quit to Menu","Bank","Nation","Workers" };
+#define TOWNOPTIONS 10
+const char* town_labels[TOWNOPTIONS]={ "Continue","Buy Farm","Sell Farm","General Store","Save Game","Quit to Menu","Bank","Nation","Workers","Shipping" };
 char town_note[100]=""; /* what just happened, like "Bought Farm B". It shows once */
 
 /* "Farm price: $80 ($50 + Land Boom $30)". The part in () only shows when something is changing land prices */
@@ -588,6 +598,7 @@ void gui_town(struct farm* farms,struct effect* effects,int price,int sell_price
     ui_button(UITOP,6,town_labels[6],"Interest rates, inflation and where the town's money went",0);
     ui_button(UITOP,7,town_labels[7],"The map, the wars, slavery and taxes",0);
     ui_button(UITOP,8,town_labels[8],"Wages, your crew and your kids",0);
+    ui_button(UITOP,9,town_labels[9],"Rivers, canals, railroads and your team",0);
 
     y=UITOP+TOWNOPTIONS*UIROW+12;
     if (town_note[0]!='\0') { gfx_draw_string(UILEFT,y,town_note,GREEN);town_note[0]='\0'; }
@@ -611,7 +622,8 @@ void gui_town(struct farm* farms,struct effect* effects,int price,int sell_price
         x+=185;
         if (x>SCREENW-185) { x=UILEFT;y+=12; }
     }
-    ui_hint("Every farm you own makes the next one cost $10 more.");
+    /* with lots of farms the list runs down to where the tip goes, and the Buy Farm button already says what one costs */
+    if (((x==UILEFT)?y:y+12)<=UIHINTY-2) { ui_hint("Every farm you own makes the next one cost $10 more."); }
 }
 
 /* Returns what they picked: 1 is Continue, 2 and 3 bought or sold a farm, 4 is the General Store, 5 is Save Game, 6 is Quit to Menu */
@@ -629,7 +641,8 @@ int purchase_items(struct farm** farms,int* money,int* ans,struct effect** effec
     text_add(base_prompt,", 6-");text_add(base_prompt,tr(town_labels[5]));
     text_add(base_prompt,", 7-");text_add(base_prompt,tr(town_labels[6]));
     text_add(base_prompt,", 8-");text_add(base_prompt,tr(town_labels[7]));
-    text_add(base_prompt,", 9-");text_add(base_prompt,tr(town_labels[8]));text_add(base_prompt,". ");text_add(base_prompt,tr("What do"));text_add(base_prompt,": ");
+    text_add(base_prompt,", 9-");text_add(base_prompt,tr(town_labels[8]));
+    text_add(base_prompt,", 10-");text_add(base_prompt,tr(town_labels[9]));text_add(base_prompt,". ");text_add(base_prompt,tr("What do"));text_add(base_prompt,": ");
 
     say("\n=== ");say("Town");say(" ===\n");
     farm_price_text(price_text,*effects,count_farms(*farms));
@@ -653,6 +666,7 @@ int purchase_items(struct farm** farms,int* money,int* ans,struct effect** effec
             case 7: { break; }
             case 8: { break; }
             case 9: { break; }
+            case 10: { break; }
             case 2: {
                 if(*money<price) {
                     feedback_update("Do not have enough money.\n");

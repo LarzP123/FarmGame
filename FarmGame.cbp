@@ -83,6 +83,11 @@
 			<Option compile="0" />
 			<Option link="0" />
 		</Unit>
+		<Unit filename="src/freight.c">
+			<Option compilerVar="CC" />
+			<Option compile="0" />
+			<Option link="0" />
+		</Unit>
 		<Unit filename="src/gfx.c">
 			<Option compilerVar="CC" />
 			<Option compile="0" />
@@ -154,6 +159,16 @@
 			<Option link="0" />
 		</Unit>
 		<Unit filename="src/save.c">
+			<Option compilerVar="CC" />
+			<Option compile="0" />
+			<Option link="0" />
+		</Unit>
+		<Unit filename="src/shipping.c">
+			<Option compilerVar="CC" />
+			<Option compile="0" />
+			<Option link="0" />
+		</Unit>
+		<Unit filename="src/shipscreen.c">
 			<Option compilerVar="CC" />
 			<Option compile="0" />
 			<Option link="0" />

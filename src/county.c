@@ -68,7 +68,7 @@ out about even. Then you show up with your farms and mess it all up.
 #define FARMPREMIUM 125 /* percent of the base price crops normally sell for */
 #define PRICEFLOOR 20   /* percent of the base price. Same as crops always had */
 #define PRICECAP 300
-#define SHIPIN 180      /* percent of the normal price where merchants start shipping more in */
+#define SHIPIN 180      /* percent of the normal price where merchants start shipping more in, in 1800 */
 #define EASTWAR 1000    /* war_level with no war going */
 #define SHIPOUT 60      /* and where they start buying it up to ship out */
 #define CLEARROUNDS 40
@@ -465,6 +465,8 @@ int base_normal(int good) {
 /* what the country is doing to prices. politics.c sets these every year */
 int war_level=EASTWAR;     /* per mille prices back east are up from wars */
 int tariff_pct=0;          /* percent more something has to cost before merchants ship it in, for everything but crops */
+int ship_in_pct=SHIPIN;    /* percent of the price back east where merchants ship more in. Freight moves it every year */
+int ship_out_pct=SHIPOUT;  /* and where they buy it up to ship out */
 int east_extra[GOODCOUNT]; /* percent more (or less) one good goes for back east, like Cotton in a blockade */
 
 int normal_price(int good) { return bigger(at_level(base_normal(good),town_level),1); }
@@ -490,8 +492,8 @@ int price_response(int normal,int price,int give) {
 /* what merchants from the city ship in when it's pricey, out of what people want. Pricey means pricey next to back east */
 int ship_in(int good,int price,int wanted) {
     int pct=price*100/world_price(good);
-    if (pct<=SHIPIN+(good_table[good].is_crop?0:tariff_pct)) { return 0; }
-    return part_of(wanted,smaller(pct-SHIPIN,120),240);
+    if (pct<=ship_in_pct+(good_table[good].is_crop?0:tariff_pct)) { return 0; }
+    return part_of(wanted,smaller(pct-ship_in_pct,120),240);
 }
 
 int county_total(struct county* county) {
@@ -776,7 +778,7 @@ void county_try(struct county* county,const int* price,const int* budget,const i
         if (!county->have[good]) { continue; }
         pct=price[good]*100/world_price(good);
         shipped[good]=ship_in(good,price[good],demand[good]);
-        if (pct<SHIPOUT) { shipped[good]=-part_of(supply[good],(SHIPOUT-pct)*2,100); }
+        if (pct<ship_out_pct) { shipped[good]=-part_of(supply[good],(ship_out_pct-pct)*2,100); }
     }
 }
 
@@ -813,7 +815,7 @@ void monopoly_plan(struct county* county,int job,const int* price,const int* bud
     for (h=0;h<5&&holds[h]>=lowest;h++) {
         sold=full*holds[h]/100;
         /* the price folks would pay for just that much, once merchants ship in their part */
-        low=bigger(normal_price(good)*SHIPOUT/100,lowest_price(good));
+        low=bigger(normal_price(good)*ship_out_pct/100,lowest_price(good));
         high=highest_price(good);
         for (step=0;step<8;step++) {
             mid=(low+high)/2;

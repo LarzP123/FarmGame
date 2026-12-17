@@ -233,9 +233,9 @@ void labor_pulls(struct game* game) {
     if (year>=1897) { labor.pull[PULLGOLD]=-4; }
 
     /* the railroads are always hiring */
-    if (year>=1830&&year<1850) { labor.pull[PULLRAILROAD]=-2; }
-    if (year>=1850&&year<1874) { labor.pull[PULLRAILROAD]=-4; }
-    if (year>=1874) { labor.pull[PULLRAILROAD]=-2; }
+    /* railroads are going up all over from the 1830s, and the most hands go while this game's is being built here */
+    if (year>=1830) { labor.pull[PULLRAILROAD]=-2; }
+    if (railroad_building(year)) { labor.pull[PULLRAILROAD]=-4; }
 }
 
 int pull_total() {
@@ -565,7 +565,8 @@ int crew_event_ok(struct game* game,int n) {
     const struct crew_event *info=&crew_events[n];
     if (game->year<info->first||game->year>info->last) { return 0; }
     switch (n) {
-        case CREWRAILROAD: case CREWNEIGHBOR: { return labor.hired>=10&&labor.pay<=PAYGOING; }
+        case CREWRAILROAD: { return railroad_building(game->year)&&labor.hired>=10&&labor.pay<=PAYGOING; }
+        case CREWNEIGHBOR: { return labor.hired>=10&&labor.pay<=PAYGOING; }
         case CREWHURT: case CREWWEDDING: case CREWCHICKENS: case CREWSINGING: { return labor.hired>=10; }
         case CREWNAPPING: { return labor.hired>=20; }
         case CREWBUNKHOUSE: { return !labor.bunkhouse&&count_farms(game->farms)>=2; }

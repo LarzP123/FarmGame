@@ -29,7 +29,7 @@ at $2.50, so at the going wage with no kids it costs the same as before.
 #define KIDNAMES 40
 #define KIDTRAITS 9
 #define FARMERTRAITS 6
-#define LABORYEARS 101
+#define LABORYEARS GAMEYEARS
 #define LABORPULLS 8
 #define KIDCOST 100       /* hundredths of a dollar a kid costs a year, at 1800 prices */
 #define TUITION 6         /* dollars a year of college, at 1800 prices */
