@@ -410,7 +410,8 @@ const struct conflict_info conflict_table[CONFLICTKINDS]={
 #define THINGHOSTILE 29     /* the last year people talked about war with Britain */
 #define THINGWV 30
 #define THINGHOMESTEAD 31   /* Congress can pass the Homestead Act */
-#define THINGS 32
+#define THINGSMUGGLERS 32   /* the smugglers asked you during the embargo */
+#define THINGS 33
 
 /* how the South leaving went */
 #define SPLITNONE 0
@@ -452,6 +453,8 @@ struct nation {
     int conflict_end[MAXCONFLICTS];     /* the year it ended, or 0 while it's going */
     int conflict_front[MAXCONFLICTS];   /* the Civil War: 100 or more and the Union wins, -60 or less and the South does */
     int conflict_out[MAXCONFLICTS];
+    int asked[MAXCONFLICTS];            /* the choices a war brought you, so each comes once a war */
+    int bonds;                          /* dollars the government owes you for war bonds */
     int past_tension[NATIONYEARS];
     int past_tariff[NATIONYEARS];
     int past_free[NATIONYEARS];
@@ -1176,7 +1179,7 @@ void nation_borders(struct effect** effects,int year) {
     }
     if (!nation.happened[THINGPIG]&&year>=1856&&year<=1862&&nation.owner[REGWA]==OWNERUS&&nation_roll(25,year==1859)) {
         nation.happened[THINGPIG]=year;
-        nation_say("Pig War",YELLOW,0,"An American shot a British pig on an island near Washington. Both sides sent soldiers. Only the pig died.",NULL,NULL,NULL);
+        nation_say("Pig War",YELLOW,0,"An American shot a British pig near Washington. Both sides sent soldiers. Only the pig died.",NULL,NULL,NULL);
     }
     /* two states next to each other argue over a creek */
     if (!nation_history&&rand_range(1,100)<=3) {
@@ -1366,6 +1369,146 @@ void war_effects(struct game* game) {
     }
 }
 
+/* ─── choices a war brings you ──────────────────────────────────── */
+
+#define ASKBONDS 1
+#define ASKDRAFT 2
+#define ASKCONTRACT 4
+
+const char* option_bonds[]={ "Buy the bonds","No thanks" };
+const char* option_draft[]={ "Pay for a substitute","Let him go" };
+const char* option_contract[]={ "Sign up","Stay out of it" };
+const char* option_smugglers[]={ "Sell to the smugglers","Obey the embargo" };
+
+void nation_event(struct event_info* shown,const char* name,unsigned int color) {
+    shown->name=name;shown->icon='!';shown->color=color;shown->weight=0;
+    shown->first_year=0;shown->last_year=0;shown->once=0;shown->needs=NEEDNOTHING;shown->happen=NULL;
+}
+
+/* "...the War of 1812. " in the current language */
+void add_war_name(char* text,int slot) {
+    text_add(text," ");text_add(text,tr(conflict_table[nation.conflict_kind[slot]].name));text_add(text,". ");
+}
+
+/* the government borrows from farmers too. You get a third more back once the war's over, but if prices go way up in
+the war, a dollar back then buys less */
+void ask_bonds(struct game* game,int slot,int* ans) {
+    struct event_info shown;
+    char text[EVENTTEXTLEN];
+    int amount=town_dollars(40);
+    if (game->money<amount) { return; }
+    nation_event(&shown,"War Bonds",GOLD);
+    text[0]='\0';
+    text_add(text,tr("The government is selling bonds to pay for the"));add_war_name(text,slot);
+    text_add(text,tr("Put in $"));text_add_int(text,amount);text_add(text," ");
+    text_add(text,tr("now and get back a third more once the war is over."));
+    if (show_event(&shown,text,option_bonds,2,ans)==1) {
+        game->money-=amount;
+        nation.bonds+=amount+amount/3;
+        year_cost_add("War Bonds",amount);
+    }
+}
+
+void ask_draft(struct game* game,int slot,int* ans) {
+    struct event_info shown;
+    char text[EVENTTEXTLEN];
+    int amount=town_dollars(30);
+    nation_event(&shown,"The Draft",RED);
+    text[0]='\0';
+    text_add(text,tr("The army is drafting men for the"));add_war_name(text,slot);
+    text_add(text,tr("One of your farm hands got picked."));text_add(text," ");
+    if (game->money<amount) {
+        text_add(text,tr("You can't afford a substitute, so your farms cost $2 more to run for 2 years."));
+        game->effects=add_effect(game->effects,EFFECTEXPENSES,2,2,ALLTARGETS,"Drafted");
+        tell_event(&shown,text,ans);
+        return;
+    }
+    text_add(text,tr("You can pay $"));text_add_int(text,amount);text_add(text," ");
+    text_add(text,tr("to hire somebody to go in his place, or let him go and your farms cost $2 more to run for 2 years."));
+    if (show_event(&shown,text,option_draft,2,ans)==1) {
+        game->money-=amount;
+        town_pay(JOBFARMHANDS,amount);
+        year_cost_add("Substitute",amount);
+    } else {
+        game->effects=add_effect(game->effects,EFFECTEXPENSES,2,2,ALLTARGETS,"Drafted");
+    }
+}
+
+void ask_contract(struct game* game,int slot,int* ans) {
+    struct event_info shown;
+    char text[EVENTTEXTLEN];
+    int crop_n=random_crop(game);
+    struct crop *crop=crop_at(game->crops,crop_n);
+    if (crop==NULL) { return; }
+    nation_event(&shown,"Army Supply",OLIVE);
+    text[0]='\0';
+    text_add(text,tr("An army quartermaster wants farms around here to sell"));text_add(text," ");text_add(text,crop->name);text_add(text," ");
+    text_add(text,tr("to the troops in the"));add_war_name(text,slot);
+    text_add(text,tr("Sign up and the army buys a lot more of it for 2 years, but your hands have to haul it to the fort, so farms cost $2 more to run."));
+    if (show_event(&shown,text,option_contract,2,ans)==1) {
+        game->effects=add_effect(game->effects,EFFECTDEMAND,2,150,crop_n,"Army Supply");
+        game->effects=add_effect(game->effects,EFFECTEXPENSES,2,2,ALLTARGETS,"Hauling for the Army");
+    }
+}
+
+void ask_smugglers(struct game* game,int* ans) {
+    struct event_info shown;
+    char text[EVENTTEXTLEN];
+    int amount=town_dollars(30),fine=town_dollars(40);
+    nation_event(&shown,"Smugglers",ORANGE);
+    text[0]='\0';
+    text_add(text,tr("With the embargo on, nothing can ship out. Some smugglers want to sneak your crops up to Canada for $"));
+    text_add_int(text,amount);text_add(text,". ");
+    text_add(text,tr("If the customs men catch them, you pay a fine of $"));text_add_int(text,fine);text_add(text,".");
+    if (show_event(&shown,text,option_smugglers,2,ans)!=1) { return; }
+    text[0]='\0';
+    if (rand_range(1,100)<=70) {
+        text_add(text,tr("The smugglers made it across the border."));
+        get_paid(game,text,amount);
+    } else {
+        game->money-=fine;
+        year_cost_add("Embargo Fine",fine);
+        text_add(text,tr("The customs men caught the smugglers, and the smugglers gave you up. You paid the fine."));
+    }
+    tell_event(&shown,text,ans);
+}
+
+/* one choice a year at most, from the wars that are going */
+void war_choices(struct game* game,int* ans) {
+    struct event_info shown;
+    const struct conflict_info *info;
+    char text[EVENTTEXTLEN];
+    int n;
+    if (nation.bonds>0&&wars_going()==0) {
+        nation_event(&shown,"War Bonds",GOLD);
+        text[0]='\0';
+        text_add(text,tr("The war is over, and the government paid back your war bonds."));
+        get_paid(game,text,nation.bonds);
+        this_year.income+=nation.bonds;
+        nation.bonds=0;
+        tell_event(&shown,text,ans);
+    }
+    if (nation.embargo>0&&!nation.happened[THINGSMUGGLERS]&&rand_range(1,100)<=60) {
+        nation.happened[THINGSMUGGLERS]=game->year;
+        ask_smugglers(game,ans);
+        return;
+    }
+    for (n=0;n<nation.conflict_count;n++) {
+        if (nation.conflict_end[n]!=0) { continue; }
+        info=&conflict_table[nation.conflict_kind[n]];
+        if (info->kind==CONFLICTNATIVE) { continue; }
+        if (!(nation.asked[n]&ASKBONDS)&&info->cost>=60&&rand_range(1,100)<=50) {
+            nation.asked[n]|=ASKBONDS;ask_bonds(game,n,ans);return;
+        }
+        if (!(nation.asked[n]&ASKDRAFT)&&info->hands>=2&&game->year>nation.conflict_start[n]&&rand_range(1,100)<=50) {
+            nation.asked[n]|=ASKDRAFT;ask_draft(game,n,ans);return;
+        }
+        if (!(nation.asked[n]&ASKCONTRACT)&&info->demand>0&&rand_range(1,100)<=35) {
+            nation.asked[n]|=ASKCONTRACT;ask_contract(game,n,ans);return;
+        }
+    }
+}
+
 /* the year's politics: the country changes, then you hear about it */
 void nation_year(struct game* game,int* ans) {
     struct event_info shown;
@@ -1375,14 +1518,14 @@ void nation_year(struct game* game,int* ans) {
     war_effects(game);
     for (n=0;n<tell_count;n++) {
         if (tells[n].big) {
-            shown.name=tells[n].name;shown.icon='!';shown.color=tells[n].color;shown.weight=0;
-            shown.first_year=0;shown.last_year=0;shown.once=0;shown.needs=NEEDNOTHING;shown.happen=NULL;
+            nation_event(&shown,tells[n].name,tells[n].color);
             tell_event(&shown,tells[n].text,ans);
         } else {
             add_early_news(tells[n].text);
         }
     }
     tell_count=0;
+    war_choices(game,ans);
 }
 
 /* what every farm pays the country this year */

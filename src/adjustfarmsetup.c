@@ -523,8 +523,8 @@ int farm_price(struct effect* effects,int farm_count) {
 
 /* ─── town ──────────────────────────────────────────────────────── */
 
-#define TOWNOPTIONS 7
-const char* town_labels[TOWNOPTIONS]={ "Continue","Buy Farm","Sell Farm","General Store","Save Game","Quit to Menu","Bank" };
+#define TOWNOPTIONS 8
+const char* town_labels[TOWNOPTIONS]={ "Continue","Buy Farm","Sell Farm","General Store","Save Game","Quit to Menu","Bank","Nation" };
 char town_note[100]=""; /* what just happened, like "Bought Farm B". It shows once */
 
 /* "Farm price: $80 ($50 + Land Boom $30)". The part in () only shows when something is changing land prices */
@@ -574,6 +574,7 @@ void gui_town(struct farm* farms,struct effect* effects,int price,int sell_price
     ui_button(UITOP,4,town_labels[4],"Copy this year's autosave into a save slot",0);
     ui_button(UITOP,5,town_labels[5],"The autosave keeps the start of this year",0);
     ui_button(UITOP,6,town_labels[6],"Interest rates, inflation and where the town's money went",0);
+    ui_button(UITOP,7,town_labels[7],"The map, the wars, slavery and taxes",0);
 
     y=UITOP+TOWNOPTIONS*UIROW+12;
     if (town_note[0]!='\0') { gfx_draw_string(UILEFT,y,town_note,GREEN);town_note[0]='\0'; }
@@ -613,7 +614,8 @@ int purchase_items(struct farm** farms,int* money,int* ans,struct effect** effec
     text_add(base_prompt,"), 3-");text_add(base_prompt,tr(town_labels[2]));text_add(base_prompt,"(+$");text_add_int(base_prompt,sell_price);
     text_add(base_prompt,"), 4-");text_add(base_prompt,tr(town_labels[3]));text_add(base_prompt,", 5-");text_add(base_prompt,tr(town_labels[4]));
     text_add(base_prompt,", 6-");text_add(base_prompt,tr(town_labels[5]));
-    text_add(base_prompt,", 7-");text_add(base_prompt,tr(town_labels[6]));text_add(base_prompt,". ");text_add(base_prompt,tr("What do"));text_add(base_prompt,": ");
+    text_add(base_prompt,", 7-");text_add(base_prompt,tr(town_labels[6]));
+    text_add(base_prompt,", 8-");text_add(base_prompt,tr(town_labels[7]));text_add(base_prompt,". ");text_add(base_prompt,tr("What do"));text_add(base_prompt,": ");
 
     say("\n=== ");say("Town");say(" ===\n");
     farm_price_text(price_text,*effects,count_farms(*farms));
@@ -635,6 +637,7 @@ int purchase_items(struct farm** farms,int* money,int* ans,struct effect** effec
             case 5: { break; }
             case 6: { break; }
             case 7: { break; }
+            case 8: { break; }
             case 2: {
                 if(*money<price) {
                     feedback_update("Do not have enough money.\n");

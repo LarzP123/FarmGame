@@ -78,6 +78,7 @@ int play_game(struct game* game,int* ans) {
                 if (pick==4) { general_store(game,ans); }
                 if (pick==5) { save_menu(game,ans); }
                 if (pick==7) { bank_menu(game,ans); }
+                if (pick==8) { nation_menu(game,ans); }
                 gui_basic_utils(game->money,game->year);
             }
         }

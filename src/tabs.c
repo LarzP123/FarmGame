@@ -1,10 +1,10 @@
 #ifndef TABS
 #define TABS
 
-#include "bankscreen.c"
+#include "nationscreen.c"
 
 /*
-The tabs you can look at from any screen in a game: This Year, Farms, Market, Bank and History.
+The tabs you can look at from any screen in a game: This Year, Farms, Market, Bank, Nation and History.
 They only look. Nothing you click in them changes the game, so the screen you came from is
 right where you left it when you click its tab again. gfx.c does the clicking, this draws them.
 */
@@ -20,6 +20,7 @@ struct game* tab_game=NULL; /* the game the tabs are showing. play_game sets it 
 int tab_market_view=3;      /* which graph the Market tab shows. Same numbers as the Year Report's buttons */
 int tab_history_page=0;     /* 0 is the newest page */
 int tab_bank_view=BANKMONEY; /* which Bank screen the Bank tab shows */
+int tab_nation_view=NATIONMAP;
 
 /* during the events this year's harvest hasn't happened yet, so the tabs show last year's */
 struct this_year* tab_summary() {
@@ -162,6 +163,16 @@ void tab_bank(struct game* game) {
     gui_bank_view(&game->market->county,tab_bank_view);
 }
 
+/* the Nation screens, with a button for each one down the left */
+void tab_nation(struct game* game) {
+    int view;
+    for (view=1;view<=NATIONVIEWS;view++) {
+        add_plain_button(UILEFT,UITOP+(view-1)*UIROW,UIBUTTONW,UIBUTTONH,nation_labels[view],VIEWCODE-view,view==tab_nation_view);
+    }
+    gui_nation_view(tab_nation_view,game->year);
+    gui_nation_numbers(UITOP+NATIONVIEWS*UIROW+8);
+}
+
 /* everything you've done, newest first. The year only shows on the first line of each year */
 void tab_history() {
     struct history_line *line;
@@ -199,6 +210,7 @@ void draw_tab(int tab,int click) {
         tab_market_view=VIEWCODE-click;
     }
     if (tab==TABBANK&&click!=0) { tab_bank_view=VIEWCODE-click; }
+    if (tab==TABNATION&&click!=0) { tab_nation_view=VIEWCODE-click; }
     if (tab==TABHISTORY) {
         if (click==0) { tab_history_page=0; }
         if (click==VIEWCODE-1) { tab_history_page++; }
@@ -210,6 +222,7 @@ void draw_tab(int tab,int click) {
         case TABFARMS: { tab_farms(tab_game);break; }
         case TABMARKET: { tab_market(tab_game);break; }
         case TABBANK: { tab_bank(tab_game);break; }
+        case TABNATION: { tab_nation(tab_game);break; }
         default: { tab_history();break; }
     }
     ui_hint("Just looking. Click the first tab to go back to what you were doing.");
