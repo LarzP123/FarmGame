@@ -58,6 +58,11 @@
 			<Option compile="0" />
 			<Option link="0" />
 		</Unit>
+		<Unit filename="src/datafile.c">
+			<Option compilerVar="CC" />
+			<Option compile="0" />
+			<Option link="0" />
+		</Unit>
 		<Unit filename="src/economy.c">
 			<Option compilerVar="CC" />
 			<Option compile="0" />

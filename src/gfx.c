@@ -424,6 +424,13 @@ void ui_show_tab(int tab) {
 /* waits for an answer from the terminal or a button, and draw the buttons first.
 Clicking tabs gets handled in here, so only answers for the screen come back.
 An answer typed in the terminal while you're looking at another tab takes you back to the screen first */
+/* Just Watch: the farm runs itself. Hitting Enter is the next year, and typing end skips to the end */
+#define ANSEND 9001  /* they typed end, or clicked Skip to the End */
+#define ANSMENU 9002 /* they typed menu, or clicked Main Menu */
+int watching=0;      /* 1 in a Just Watch game */
+int watch_to_end=0;  /* 1 once they skipped to the end */
+int watch_quit=0;    /* 1 when they want the main menu */
+
 void ui_wait(int* ans) {
     int code;
     while (1) {
@@ -442,6 +449,13 @@ void ui_wait(int* ans) {
         }
         *ans=0;
     }
+}
+
+/* shows the frame and lets the window handle its clicks, without waiting for an answer */
+void ui_keep_alive() {
+    int ignored=0;
+    gfx_present();
+    button_detect(&ignored);
 }
 
 /* button number row+1 in the column under the title, with a note next to it. top is where the column starts */

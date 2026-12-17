@@ -139,6 +139,15 @@ int farm_growth_effects(struct farm* farms,struct crop* crops,struct effect* eff
     return money_increase;
 }
 
+/* 1 if they typed word (any case) and nothing else */
+int typed_word(const char* buf,const char* word) {
+    int n;
+    for (n=0;word[n]!='\0';n++) {
+        if (buf[n]!=word[n]&&buf[n]!=word[n]-'a'+'A') { return 0; }
+    }
+    return buf[n]=='\n'||buf[n]=='\r'||buf[n]==' '||buf[n]=='\0';
+}
+
 #ifdef _WIN32
 static unsigned long __stdcall prompt_num_async(void* arg) {
 #else
@@ -161,6 +170,10 @@ static long prompt_num_async(void* arg) {
             continue;
         }
 
+        /* in a Just Watch game, Enter is the next year and end skips to the end */
+        if (watching&&(buf[0]=='\n'||buf[0]=='\r')) { log_bytes("\n",1);*verified_ans=1;continue; }
+        if (watching&&typed_word(buf,"end")) { log_bytes("end\n",4);*verified_ans=ANSEND;continue; }
+        if (watching&&typed_word(buf,"menu")) { log_bytes("menu\n",5);*verified_ans=ANSMENU;continue; }
         if (text_to_int(buf,&num_ans)!=1) {
             say("Not a number. Try again.\n");
             continue;

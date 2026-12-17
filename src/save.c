@@ -1,12 +1,8 @@
 #ifndef SAVE
 #define SAVE
 
-#include "mainmenu.c"
+#include "datafile.c"
 
-extern void* file_open(const char* path,int mode);
-extern int file_read(void* file,char* buf,int size);
-extern int file_write(void* file,const char* buf,int size);
-extern void file_close(void* file);
 extern void set_log_file(void* file);
 
 /*
@@ -16,6 +12,7 @@ so loading a game always starts at the beginning of a year.
 Everything printed in the terminal also goes into a log. Every save gets a copy of the log,
 and loading a game prints the whole thing back out so you can scroll up and see what happened.
 Saves are plain text with one thing per line, so you can open them up and look (or cheat).
+The data file (datafile.c) goes along with every save the same way the log does.
 */
 
 #define SAVEVERSION 5 /* 2 added the History, 3 the County, 4 the Bank, 5 Steel and the machine makers */
@@ -23,13 +20,10 @@ Saves are plain text with one thing per line, so you can open them up and look (
 #define BANKNUMBERS 35
 #define SAVESLOTS 3
 #define SAVELINELEN 1024
-#define FILEREAD 0
-#define FILEWRITE 1
-#define FILEAPPEND 2
-
 const char* save_paths[SAVESLOTS+1]={ "farmgame_autosave.txt","farmgame_save1.txt","farmgame_save2.txt","farmgame_save3.txt" };
 const char* log_paths[SAVESLOTS+1]={ "farmgame_autosave_log.txt","farmgame_save1_log.txt","farmgame_save2_log.txt","farmgame_save3_log.txt" };
 const char* current_log_path="farmgame_log.txt";
+const char* data_paths[SAVESLOTS+1]={ "farmgame_autosave_data.csv","farmgame_save1_data.csv","farmgame_save2_data.csv","farmgame_save3_data.csv" };
 void* current_log=0;
 
 /* colors are saved as a spot in this list, since the numbers are different on Windows and Linux */
@@ -320,6 +314,7 @@ int write_save(struct game* game,const char* path) {
 void autosave(struct game* game) {
     write_save(game,save_paths[0]);
     copy_file(current_log_path,log_paths[0]);
+    copy_file(data_path,data_paths[0]);
 }
 
 /* ─── reading a save ────────────────────────────────────────────── */
@@ -717,6 +712,7 @@ void save_menu(struct game* game,int* ans) {
         feedback_update("Couldn't save. Is the folder read only?\n");
         return;
     }
+    copy_file(data_paths[0],data_paths[slot]);
     say("Saved to Slot ");print_int(slot);say("!\n");
     message[0]='\0';text_add(message,tr("Saved in"));text_add(message," ");text_add(message,tr(save_options[slot]));
     history_add(CYAN,message);
@@ -748,6 +744,8 @@ int load_menu(struct game* game,int* ans) {
     /* the slot's log becomes the log for this game, and gets printed back out */
     stop_log();
     copy_file(log_paths[slot],current_log_path);
+    /* saves from before the data file start a new one */
+    if (!copy_file(data_paths[slot],data_path)) { data_start(game); }
     clear_screen();
     print_file(current_log_path);
     start_log(0);

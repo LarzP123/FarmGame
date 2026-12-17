@@ -9,6 +9,23 @@ extern void set_rand(unsigned long seed);
 void ui_game_over() {
     ui_step=-1;ui_last_year=0;ui_farms=0;
     tab_game=NULL;ui_draw_view=NULL;
+    watching=0;watch_to_end=0;watch_quit=0;
+}
+
+/* in a Just Watch game the farm buys another farm when it has 3 times what one costs, the harvest made money and
+there's still a whole year of costs left after. It never sells one */
+void watch_town(struct game* game) {
+    int price=farm_price(game->effects,count_farms(game->farms));
+    char text[HISTORYLEN];
+    if (game->money<price*3||game->money-price<this_year.expenses*2||this_year.income<=this_year.expenses||count_farms(game->farms)>=MAXFARMS) { return; }
+    game->farms=add_farm(game->farms);
+    game->money-=price;
+    town_pay(JOBRICHFOLKS,price); /* the rich people who owned the land */
+    text[0]='\0';text_add(text,tr("Bought"));text_add(text," ");text_add(text,tr("Farm"));text_add(text," ");text_add_char(text,game->farms->name);
+    text_add(text," $");text_add_int(text,price);
+    say(text);say("\n");
+    history_add(GREEN,text);
+    ui_farms=count_farms(game->farms);
 }
 
 int play_game(struct game* game,int* ans) {
@@ -46,14 +63,21 @@ int play_game(struct game* game,int* ans) {
         ui_step=1;
         gui_basic_utils(game->money,game->year);
         market_report_menu(game->market,game->crops,game->effects,game->money,game->year,ans);
+        data_add_year(game);
         ui_step=2;
         gui_basic_utils(game->money,game->year);
-        /* you stay in town until you're done buying, selling and shopping */
-        while ((pick=purchase_items(&game->farms,&game->money,ans,&game->effects,game->crops,first_year))!=1&&pick!=6) {
-            if (pick==4) { general_store(game,ans); }
-            if (pick==5) { save_menu(game,ans); }
-            if (pick==7) { bank_menu(game,ans); }
-            gui_basic_utils(game->money,game->year);
+        pick=1;
+        if (watching) {
+            watch_town(game);
+            if (watch_quit) { pick=6; }
+        } else {
+            /* you stay in town until you're done buying, selling and shopping */
+            while ((pick=purchase_items(&game->farms,&game->money,ans,&game->effects,game->crops,first_year))!=1&&pick!=6) {
+                if (pick==4) { general_store(game,ans); }
+                if (pick==5) { save_menu(game,ans); }
+                if (pick==7) { bank_menu(game,ans); }
+                gui_basic_utils(game->money,game->year);
+            }
         }
         if (pick==6) {
             say("Back to the main menu. The Autosave has the start of ");print_int(game->year);say(".\n");
@@ -64,7 +88,12 @@ int play_game(struct game* game,int* ans) {
         gui_basic_utils(game->money,game->year);
         print_crop_prices(game->crops);
         print_farm_minerals(game->farms);
-        prompt_new_crops(game->farms,game->crops,ans,game->effects,&game->items,first_year);
+        if (watching) {
+            plant_the_rest(game->farms,game->farms,game->crops,game->effects,&game->items);
+            history_planting(game->farms,game->crops,1);
+        } else {
+            prompt_new_crops(game->farms,game->crops,ans,game->effects,&game->items,first_year);
+        }
         game->effects=tick_effects(game->effects);
         say("-------------");
         clear_screen();
@@ -92,6 +121,7 @@ int main() {
         } else {
             start_log(1);
             new_game_setup(&game,&ans);
+            data_start(&game);
         }
         if (!play_game(&game,&ans)) { end_game(&game);stop_log();continue; }
         menu_pick=game_over(&game,&ans);

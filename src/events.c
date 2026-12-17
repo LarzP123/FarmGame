@@ -203,6 +203,11 @@ int show_event(const struct event_info* event,const char* text,const char** opti
     if (option_count==1) { history_add(GRAY,tr(event->name)); }
     /* news that only needs an OK waits for the Year Report, so it doesn't stop you every time */
     if (option_count==1&&year_news_add(event->name,event->color,text)) { return 1; }
+    /* nobody's there to pick in a Just Watch game, so the farm passes on everything */
+    if (watching) {
+        say(prompt);say(tr(options[option_count-1]));say("\n");
+        return option_count;
+    }
     gui_event(event,text,options,option_count);
     say(prompt);
     *ans=0;
