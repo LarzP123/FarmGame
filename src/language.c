@@ -1461,6 +1461,7 @@ const struct phrase phrases[]={
     { "Catalog Seeds","Semillas del catalogo","Graines du catalogue","Katalogsamen" },
     { "The Federal Reserve lent","La Reserva Federal le presto efectivo a","La Reserve Federale a prete du liquide a","Die Federal Reserve lieh der" },
     { "cash, so the run on it stopped","y la corrida paro","et la panique est finie","Bargeld. Der Ansturm ist vorbei" },
+    { "At the car factory","En la fabrica de autos","A l'usine d'autos","In der Autofabrik" },
     { NULL,NULL,NULL,NULL }
 };
 

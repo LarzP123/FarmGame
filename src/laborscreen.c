@@ -26,7 +26,7 @@ const char* workers_labels[WORKERSOPTIONS]={ "Back","Crew","Family","Wages","Pay
 
 const char* kid_where[KIDPLACES]={
     "At the mill","Down the road","Out west","In California","In the army","At sea","On the railroad",
-    "Teaching school","Pie shop","With the circus","Back east","On a riverboat"
+    "Teaching school","Pie shop","With the circus","Back east","On a riverboat","At the car factory"
 };
 
 /* "2.5" for 25 tenths of a hand */
