@@ -1344,17 +1344,15 @@ struct effect* effect_named(struct effect* effects,int category,const char* name
 }
 
 /* every war that's going has its armies buying food and its hands gone, for as long as it goes. When it ends they're
-over at the end of the year */
+over at the end of the year. A save from before politics might still have the old Civil War's effects, and those have
+the same name, so the war's own only start once those run out */
 void war_effects(struct game* game) {
-    int n,old_war=-1;
+    int n;
     const struct conflict_info *info;
     struct effect *effect;
-    for (n=0;n<EVENTCOUNT;n++) { if (same_text(events[n].name,"Civil War")) { old_war=n; } }
     for (n=0;n<nation.conflict_count;n++) {
         info=&conflict_table[nation.conflict_kind[n]];
         if (nation.conflict_end[n]==0) {
-            /* a save from before politics already has the old Civil War's effects */
-            if (nation.conflict_kind[n]==CCIVIL&&old_war>=0&&game->event_counts[old_war]>0) { continue; }
             if (info->demand>0&&effect_named(game->effects,EFFECTDEMAND,info->name)==NULL) {
                 game->effects=add_effect(game->effects,EFFECTDEMAND,99,info->demand,ALLTARGETS,info->name);
             }
