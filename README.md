@@ -169,6 +169,9 @@ so it usually stays close to history without being the same every time.
 Oregon Country, the Texas Republic, the Confederate States and a few more) and, if it's American, it's Native land, a
 Territory or a State. Territories organize and join a few years earlier or later than they really did, and a state can come
 in free or with slavery.
+- On the screen the map is one piece of green land on the sea. A thick line shows up only where one country meets another,
+so new lines appear when part of the country breaks off. A dashed line shows where the states end, Native land is darker
+green, slave land has stripes, and the fighting has a red line around it.
 - 35 kinds of wars can happen, each in its own years with its own odds: the Barbary pirates, the War of 1812, the Mexican War,
 the Civil War, wars along the frontier where American Indian nations fight for their land, the Philippine War, a border war
 with Mexico, and some that never happened, like a war with Britain over Oregon, a second war with Mexico or an invasion of
@@ -227,7 +230,7 @@ Every year each of the 8 parts of the country gets its own rain, and the Pacific
   It's rare: about 1 game in 11, almost always after a war in Europe.
 - **Events:** the old Drought, Flood and Perfect Rain only happen in a year the rain goes that way.
 - **Where to see it:** under 8-Nation in town, or the Nation tab.
-  - **Weather** is the map colored by this year's rain, with who has what around the edges.
+  - **Weather** is the same map colored by this year's rain, with each area's number on it and the country lines on top.
   - **Rain** graphs the rain here and on the Plains every year, with the El Nino and La Nina years along the bottom and dust
     storm years along the top.
 - **Old saves** start out with normal weather and the Plains plowed as far as they're settled.
