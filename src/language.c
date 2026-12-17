@@ -1365,6 +1365,7 @@ const struct phrase phrases[]={
     { "Rivers, canals, railroads and your team","Rios, canales, ferrocarriles y tus animales","Fleuves, canaux, chemins de fer et votre attelage","Fluesse, Kanaele, Eisenbahnen und dein Gespann" },
     { "You ran them off and kept everything","Los echaste y conservaste todo","Vous les avez chasses et avez tout garde","Du hast sie verjagt und alles behalten" },
     { "Shipped is what a harvest brings in the city after freight and what spoils on the way. Each extra harvest of one crop you ship in a year gets 4% less. Tomatoes and squash spoil fast","Enviado es lo que una cosecha saca en la ciudad tras el flete y lo que se estropea en el camino. Cada cosecha extra de un mismo cultivo que envias en un ano saca un 4% menos. Los tomates y la calabaza se estropean rapido","Expedie, c'est ce que rapporte une recolte en ville apres le fret et ce qui s'abime en route. Chaque recolte en plus d'une meme culture expediee dans l'annee rapporte 4% de moins. Tomates et courges s'abiment vite","Verschickt ist, was eine Ernte in der Stadt nach Fracht und Verderb bringt. Jede weitere Ernte derselben Frucht im Jahr bringt 4% weniger. Tomaten und Kuerbis verderben schnell" },
+    { "Every slot is a .csv you can graph in a spreadsheet","Cada espacio es un .csv que puedes graficar en una hoja de calculo","Chaque emplacement est un .csv a mettre en graphique dans un tableur","Jeder Platz ist eine .csv, die du in einer Tabelle grafisch darstellen kannst" },
     { NULL,NULL,NULL,NULL }
 };
 

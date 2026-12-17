@@ -15,18 +15,24 @@ Saves are plain text with one thing per line, so you can open them up and look (
 The data file (datafile.c) goes along with every save the same way the log does.
 */
 
-#define SAVEVERSION 9 /* 2 added the History, 3 the County, 4 the Bank, 5 Steel and the machine makers, 6 the businesses, 7 the
-country, 8 the workers and your kids, 9 shipping */
+#define SAVEVERSION 10 /* 2 added the History, 3 the County, 4 the Bank, 5 Steel and the machine makers, 6 the businesses, 7 the
+country, 8 the workers and your kids, 9 shipping, 10 it all went in one .csv with the data */
 #define LABORNUMS 23
 #define FREIGHTNUMS 27
 #define OLDGOODS 26   /* goods before version 5 */
 #define BANKNUMBERS 35
 #define SAVESLOTS 3
 #define SAVELINELEN 1024
-const char* save_paths[SAVESLOTS+1]={ "farmgame_autosave.txt","farmgame_save1.txt","farmgame_save2.txt","farmgame_save3.txt" };
+/* a save is one .csv: every year so far, one row a year like farmgame_data.csv, and the game itself under it on lines
+   that start with SAVEMARK. A spreadsheet can graph the rows on top, and loading reads the lines underneath */
+#define SAVEMARK '#'
+const char* save_paths[SAVESLOTS+1]={ "farmgame_autosave.csv","farmgame_save1.csv","farmgame_save2.csv","farmgame_save3.csv" };
 const char* log_paths[SAVESLOTS+1]={ "farmgame_autosave_log.txt","farmgame_save1_log.txt","farmgame_save2_log.txt","farmgame_save3_log.txt" };
 const char* current_log_path="farmgame_log.txt";
-const char* data_paths[SAVESLOTS+1]={ "farmgame_autosave_data.csv","farmgame_save1_data.csv","farmgame_save2_data.csv","farmgame_save3_data.csv" };
+/* saves from before version 10 were a .txt with the game and a _data.csv next to it */
+const char* old_save_paths[SAVESLOTS+1]={ "farmgame_autosave.txt","farmgame_save1.txt","farmgame_save2.txt","farmgame_save3.txt" };
+const char* old_data_paths[SAVESLOTS+1]={ "farmgame_autosave_data.csv","farmgame_save1_data.csv","farmgame_save2_data.csv","farmgame_save3_data.csv" };
+int save_marking=0; /* 1 while a save is being written, so every line gets SAVEMARK in front */
 void* current_log=0;
 
 /* colors are saved as a spot in this list, since the numbers are different on Windows and Linux */
@@ -87,6 +93,33 @@ char* read_whole_file(const char* path) {
 
 #define DATACOLS 600
 
+/* where the game starts in a .csv save: the first line that starts with SAVEMARK. NULL if there isn't one */
+char* save_start(char* text) {
+    char *at=text;
+    while (*at!='\0') {
+        if (*at==SAVEMARK) { return at; }
+        while (*at!='\0'&&*at!='\n') { at++; }
+        if (*at=='\n') { at++; }
+    }
+    return NULL;
+}
+
+/* turns the game part of a .csv save back into a plain save, in place, by taking the SAVEMARK off every line. An old .txt
+   save has no SAVEMARK, so it comes back the way it was */
+char* save_part(char* text) {
+    char *start=save_start(text),*at,*out;
+    int line_start=1;
+    if (start==NULL) { return text; }
+    at=start;out=start;
+    while (*at!='\0') {
+        if (line_start&&*at==SAVEMARK) { at++;line_start=0;continue; }
+        line_start=(*at=='\n');
+        *out++=*at++;
+    }
+    *out='\0';
+    return start;
+}
+
 /* cuts one line of the data file at its commas, in place. Returns where the next line starts */
 char* data_split(char* text,char** cells,int* count) {
     int n=0;
@@ -122,13 +155,17 @@ int restore_data(struct game* game,const char* from_path) {
     int where[DATACOLS],old_count,now_count,count,n,size;
     void *file;
     if (old==NULL) { return 0; }
+    /* in a .csv save the rows stop where the game starts */
+    next=save_start(old);
+    if (next!=NULL) { *next='\0'; }
+    if (old[0]=='\0') { mem_free(old);return 0; }
     header[0]='\0';
     data_columns(header,game,1);
     size=(int)my_strlen(header);
     for (n=0;n<size&&old[n]==header[n];n++) { }
-    if (n==size) { mem_free(old);return copy_file(from_path,data_path); }
     file=file_open(data_path,FILEWRITE);
     if (file==0) { mem_free(old);return 0; }
+    if (n==size) { write_text(file,old);file_close(file);mem_free(old);return 1; }
     file_write(file,header,size);
     data_split(header,now,&now_count);
     next=data_split(old,names,&old_count);
@@ -181,6 +218,14 @@ void line_int(char* line,int num) {
 }
 
 void write_line(void* file,char* line) {
+    char mark[2];
+    int n;
+    if (save_marking) {
+        mark[0]=SAVEMARK;mark[1]='\0';
+        write_text(file,mark);
+        /* so a spreadsheet doesn't think a quote starts a cell that runs on for lines */
+        for (n=0;line[n]!='\0';n++) { if (line[n]=='"') { line[n]='\''; } }
+    }
     text_add(line,"\n");
     write_text(file,line);
     line[0]='\0';
@@ -417,8 +462,14 @@ int write_save(struct game* game,const char* path) {
     struct farm *farm;
     struct effect *effect;
     int count,n;
+    char *data;
     void *file=file_open(path,FILEWRITE);
     if (file==0) { return 0; }
+
+    /* every year so far on top, the same as farmgame_data.csv */
+    data=read_whole_file(data_path);
+    if (data!=NULL) { write_text(file,data);mem_free(data); }
+    save_marking=1;
 
     /* the first line is all the slot list needs */
     line[0]='\0';
@@ -500,6 +551,7 @@ int write_save(struct game* game,const char* path) {
     write_freight(file,line);
     text_add(line,"END");
     write_line(file,line);
+    save_marking=0;
     file_close(file);
     return 1;
 }
@@ -508,7 +560,6 @@ int write_save(struct game* game,const char* path) {
 void autosave(struct game* game) {
     write_save(game,save_paths[0]);
     copy_file(current_log_path,log_paths[0]);
-    copy_file(data_path,data_paths[0]);
 }
 
 /* ─── reading a save ────────────────────────────────────────────── */
@@ -772,21 +823,30 @@ void read_bank(struct reader* reader,struct bank* bank) {
 
 /* the year, money and farms from the first line, for the slot list.
 Returns 0 if there's no save there, and -1 if a newer Farm Game made it */
-int save_summary(const char* path,int* year,int* money,int* farms) {
-    char buf[100];
-    struct reader reader;
-    int got,version;
+int file_there(const char* path) {
     void *file=file_open(path,FILEREAD);
     if (file==0) { return 0; }
-    got=file_read(file,buf,sizeof(buf)-1);
     file_close(file);
-    buf[(got>0)?got:0]='\0';
-    reader.at=buf;reader.broken=0;
+    return 1;
+}
+
+/* the slot's .csv, or the .txt an older Farm Game saved there */
+const char* slot_path(int slot) {
+    return (file_there(save_paths[slot])||!file_there(old_save_paths[slot]))?save_paths[slot]:old_save_paths[slot];
+}
+
+int save_summary(const char* path,int* year,int* money,int* farms) {
+    struct reader reader;
+    int version;
+    char *text=read_whole_file(path);
+    if (text==NULL) { return 0; }
+    reader.at=save_part(text);reader.broken=0;
     expect(&reader,"FARMGAME");
     version=read_int(&reader);
     *year=read_int(&reader);
     *money=read_int(&reader);
     *farms=read_int(&reader);
+    mem_free(text);
     if (reader.broken) { return 0; }
     return (version>SAVEVERSION)?-1:1;
 }
@@ -810,7 +870,7 @@ int read_save(struct game* game,const char* path) {
     new_game(game);
     text=read_whole_file(path);
     if (text==NULL) { return 0; }
-    reader.at=text;reader.broken=0;
+    reader.at=save_part(text);reader.broken=0;
 
     expect(&reader,"FARMGAME");
     version=read_int(&reader);
@@ -1012,7 +1072,7 @@ int read_save(struct game* game,const char* path) {
 void slot_about(char* text,int slot) {
     int year,money,farms,found;
     text[0]='\0';
-    found=save_summary(save_paths[slot],&year,&money,&farms);
+    found=save_summary(slot_path(slot),&year,&money,&farms);
     if (found==0) { text_add(text,tr("Empty"));return; }
     if (found<0) { text_add(text,tr("From a newer Farm Game. Can't load it"));return; }
     text_add(text,tr("Start of"));text_add(text," ");text_add_int(text,year);text_add(text,", $");text_add_int(text,money);
@@ -1035,7 +1095,7 @@ void save_menu(struct game* game,int* ans) {
     message[0]='\0';
     text_add(message,tr("Saves keep the game from the start of"));text_add(message," ");text_add_int(message,game->year);
     text_add(message,", ");text_add(message,tr("so when you load it you'll do this year over again. Saving over a slot replaces what was in it"));
-    text_add(message,".");
+    text_add(message,". ");text_add(message,tr("Every slot is a .csv you can graph in a spreadsheet."));
     pick=menu_screen("Save Game",message,save_options,abouts,SAVESLOTS+1,ans);
     if (pick==1) { return; }
     slot=pick-1; /* Back is 1, so Slot 1 is 2 */
@@ -1043,7 +1103,6 @@ void save_menu(struct game* game,int* ans) {
         feedback_update("Couldn't save. Is the folder read only?\n");
         return;
     }
-    copy_file(data_paths[0],data_paths[slot]);
     say("Saved to Slot ");print_int(slot);say("!\n");
     message[0]='\0';text_add(message,tr("Saved in"));text_add(message," ");text_add(message,tr(save_options[slot]));
     history_add(CYAN,message);
@@ -1064,7 +1123,7 @@ int load_menu(struct game* game,int* ans) {
         slot_names,abouts,SAVESLOTS+2,ans);
     if (pick==1) { return 0; }
     slot=pick-2;
-    if (!read_save(game,save_paths[slot])) {
+    if (!read_save(game,slot_path(slot))) {
         end_game(game);
         message[0]='\0';
         text_add(message,tr("There's no game in"));text_add(message," ");text_add(message,tr(slot_names[pick-1]));
@@ -1075,8 +1134,8 @@ int load_menu(struct game* game,int* ans) {
     /* the slot's log becomes the log for this game, and gets printed back out */
     stop_log();
     copy_file(log_paths[slot],current_log_path);
-    /* saves from before the data file start a new one */
-    if (!restore_data(game,data_paths[slot])) { data_start(game); }
+    /* the rows on top of the save become farmgame_data.csv again. Saves from before the data file start a new one */
+    if (!restore_data(game,file_there(save_paths[slot])?save_paths[slot]:old_data_paths[slot])) { data_start(game); }
     clear_screen();
     print_file(current_log_path);
     start_log(0);
