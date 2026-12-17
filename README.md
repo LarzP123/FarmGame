@@ -186,14 +186,56 @@ by the Civil War, or later in a Confederacy that got away.
   - The tariff is how much pricier things from back east have to get before merchants ship them in.
   - The embargo makes crops sell for less back east, and a blockade of the South makes Cotton and Tobacco pricey.
   - Wars ask you things: buy war bonds and get a third more back after the war, pay for a substitute when a farm hand gets
-    drafted, sell to the army for 2 years, or sell to smugglers during the embargo.
+    drafted (or let him go and be a hand short until the war's over), sell to the army for 2 years, or sell to smugglers
+    during the embargo.
 - Pick 8-Nation in town, or the Nation tab, for the map, a graph of tension with free and slave states, every war so far
 and how it came out, and a graph of the tariff, war prices and taxes.
 - Old saves get the country the way it really went up to the year they were saved in.
 
+# Workers
+
+Every farm needs hands, and in Ohio everyone who works has to be paid. Slavery is against the law here. The numbers are in
+`src/workers.c`, what happens every year is in `src/labor.c`, and the Workers screens are in `src/laborscreen.c`.
+
+- Every farm needs 4 hands. A Mechanical Reaper and a Steam Tractor each do one hand's work on every farm.
+- The going wage starts at $2.50 a hand a year, so 4 hands cost what running a farm always did. After that it follows how
+well the town's farmhands are getting by. When fewer of them are around, the rival farms shrink, crops sell for more, and the
+hands who are left want more.
+- You pick what you pay, from 70% to 130% of the going wage. Pay less and the crew gets fed up. Pay more and they work harder,
+stay, and are easy to find. Morale goes from 0 to 100. When it's low the hands threaten to walk off: give them a raise, pay a
+bonus, talk them round, or say no and watch some of them go.
+- Farms that are short-handed grow less. When hands are leaving town for gold, free land or the railroad, or there's a big war,
+they're harder to find.
+- You're a different farmer every game: Kindly, Stern, Thrifty, Jolly, Stubborn or Pious, and it changes how the hands feel
+about you.
+- Your kids eat and need clothes from the day they're born. They help a little from 8 and work like a full hand from 16.
+Every kid has a name and a personality (Hard-working, Lazy, Clever, Restless, Homebody, Strong, Bookish, Mischievous or
+Charming), and most grow up and leave: to the mill, out west, to sea, to the circus. Some send money home. School takes young
+kids out of the fields part of the year, but the ones who go help the farms more when they grow up, and a bookish one might
+go to college. Ohio makes school the law around 1877.
+- 16 kinds of events with your crew: the railroad hiring them away, a hand kicked by a mule, harvest dances, hands asleep in
+the hayloft, a bunkhouse, Sundays off, newcomers from Europe, weddings, a steam threshing crew, a labor union, barn raisings,
+a chicken thief, a singing hand, a rival farmer offering more, heat waves and a fishing trip.
+- Hands come to town and leave it every year, and the Crew screen shows why:
+  - Newcomers from Europe come in waves: after the wars with Napoleon, in the 1830s, after the potato famine and 1848, after
+    the Civil War and in the 1880s.
+  - Poor families keep moving north from the slave states, because it's hard to earn a living where planters use the unpaid
+    work of enslaved people. Fewer come once Congress bans bringing enslaved people in from abroad, since slavery spreads
+    more slowly after that.
+  - People escaping slavery come through on their way to Canada. You can help them north, offer them paid work, or stay out
+    of it. After the Fugitive Slave Act, helping them can get you fined and most go all the way to Canada. If the South
+    leaves the country, nobody here has to send anyone back, so more stay.
+  - Once slavery ends, some of the people freed come north looking for work.
+  - Soldiers come home after a big war looking for work.
+  - Free land out west, the Homestead Act, gold and the railroads pull hands away, so wages go up.
+- The events about slavery are told plainly. There's no way to own anyone, and nothing pays you for turning anyone in.
+- Pick 9-Workers in town, or the Workers tab, for your crew, your family and a graph of wages. In town you can change what you
+pay and switch more kids and school on and off. Old saves start with no kids, so they cost what they did.
+
 # Random Events
 
-Every year something might happen. There are 83 events in `src/events.c` and some of them ask you to make a choice.
+Every year something might happen. There are 83 events in `src/events.c` and some of them ask you to make a choice. The
+Farm Hands Strike is off now, since the Workers have their own.
 
 - Money: bandits, rich uncles, card games with strangers, snake oil salesmen, barn fires, bake sales
 - Weather: droughts, floods, hail, tornados, locusts, early frost. A drought or blight on a farm makes its harvest worth $0
@@ -231,7 +273,7 @@ The game saves itself at the start of every year to `farmgame_autosave.txt`. Pic
 that into one of 3 slots, or 6-Quit to Menu to stop playing. Load Game on the main menu lists every save with its year, money and
 farms. Saves are from the start of a year, so you play that year over again after loading.
 
-Saves are plain ASCII with one thing per line (the year, every farm, crop, market year, item, effect and History line, everybody in the county, the bank, the machine makers and the country), so you can open them
+Saves are plain ASCII with one thing per line (the year, every farm, crop, market year, item, effect and History line, everybody in the county, the bank, the machine makers, the country, and your workers and kids), so you can open them
 and look. Everything the game prints in the terminal also goes into `farmgame_log.txt`, and every save gets a copy of the log.
 Loading a game prints the whole log back out so you can scroll up and see everything that happened.
 
@@ -305,6 +347,8 @@ Every game, played or watched, writes `farmgame_data.csv` next to the game with 
 - your money, net worth, farms and debt;
 - the town's people and rival farms;
 - the bank: rates, inflation, the price level, M0 to M3, velocity and loans;
+- the country: tension, free and slave states, territories, wars, war prices, the tariff and taxes;
+- your workers: the going wage, what you pay, morale, hands hired, how much your family works, and the town's farmhands;
 - every crop's price, supply, demand and farms;
 - every good's price and how much was made, wanted and shipped in;
 - every job's people, pay and wealth;

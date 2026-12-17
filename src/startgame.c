@@ -44,6 +44,7 @@ int play_game(struct game* game,int* ans) {
         say("Year: ");print_int(game->year);say("\n");
         gui_basic_utils(game->money,game->year);
         nation_year(game,ans);
+        labor_year(game,ans);
         yearly_events(game,ans);
         stock_arrivals(game,ans);
         year_events_done();
@@ -79,6 +80,7 @@ int play_game(struct game* game,int* ans) {
                 if (pick==5) { save_menu(game,ans); }
                 if (pick==7) { bank_menu(game,ans); }
                 if (pick==8) { nation_menu(game,ans); }
+                if (pick==9) { workers_menu(game,ans); }
                 gui_basic_utils(game->money,game->year);
             }
         }
