@@ -90,6 +90,46 @@ int remove_farm(struct game* game,struct farm* gone) {
     return 1;
 }
 
+/* what all your farms would sell for, one at a time */
+int land_worth(struct game* game) {
+    int count=count_farms(game->farms),total=0;
+    while (count-->0) { total+=farm_price(game->effects,count); }
+    return total;
+}
+
+/* When you owe the bank more than FORECLOSESHARE percent of what your land would sell for, it forecloses: it sells your
+newest farm, then the next one, until you owe less than that. It always leaves you one farm, and writes off what that
+one can't cover */
+#define FORECLOSESHARE 80
+void foreclose(struct game* game) {
+    struct farm *gone;
+    char text[160];
+    int price,forgive;
+    while (game->money<0&&-game->money*100>land_worth(game)*FORECLOSESHARE&&game->farms->next_farm!=NULL) {
+        gone=game->farms;
+        price=farm_price(game->effects,count_farms(game->farms)-1);
+        text[0]='\0';text_add(text,tr("The bank foreclosed on"));text_add(text," ");text_add(text,tr("Farm"));text_add(text," ");
+        text_add_char(text,gone->name);text_add(text," ");text_add(text,tr("and sold it for"));text_add(text," $");text_add_int(text,price);text_add(text,".");
+        history_add(RED,text);
+        add_news(game->market,text,"","");
+        game->farms=gone->next_farm;
+        game->effects=forget_farm(game->effects,gone->name);
+        mem_free(gone);
+        game->money+=price;
+        town_pay(JOBRICHFOLKS,-price); /* the rich people who bought it */
+    }
+    if (game->money<0&&-game->money*100>land_worth(game)*FORECLOSESHARE) {
+        forgive=-game->money-part_of(land_worth(game),FORECLOSESHARE,100);
+        game->money+=forgive;
+        bank_forgive(&game->market->county,forgive);
+        text[0]='\0';text_add(text,tr("The bank wrote off"));text_add(text," $");text_add_int(text,forgive);text_add(text," ");
+        text_add(text,tr("of what you owed. Your last farm isn't worth more."));
+        history_add(RED,text);
+        add_news(game->market,text,"","");
+    }
+    bank_player_owes(&game->market->county,game->money);
+}
+
 void say_farm(char* text,struct farm* farm) {
     text_add(text,"Farm ");text_add_char(text,farm->name);
 }
@@ -246,12 +286,18 @@ void event_tax_collector(struct game* game,const struct event_info* event,int* a
     tell_event(event,text,ans);
 }
 
-const char* option_loan[]={ "Take the $100 loan","No thanks" };
+const char* option_loan[]={ "Take the loan","No thanks" };
 void event_loan_offer(struct game* game,const struct event_info* event,int* ans,char* text) {
-    text_add(text,"The bank offers you $100 right now. You'd pay back $15 a year for 10 years.");
+    /* the bank lends at the town's rate. Paying it back over 10 years, the interest comes to a bit over half of a
+    year's interest on all of it every year */
+    int rate=(guess_county!=NULL)?guess_county->bank.rate:60,amount=town_dollars(100),payment;
+    payment=amount/10+(amount*rate*55+99999)/100000;
+    text_add(text,"The bank offers you $");text_add_int(text,amount);text_add(text," right now at ");
+    text_add_int(text,rate/10);text_add(text,".");text_add_int(text,rate%10);text_add(text,"% a year. You'd pay back $");
+    text_add_int(text,payment);text_add(text," a year for 10 years.");
     if (show_event(event,text,option_loan,2,ans)==1) {
-        game->money+=100;
-        game->effects=add_effect(game->effects,EFFECTLOAN,10,15,ALLTARGETS,"Bank Loan");
+        game->money+=amount;
+        game->effects=add_effect(game->effects,EFFECTLOAN,10,payment,ALLTARGETS,"Bank Loan");
     }
 }
 
@@ -404,14 +450,15 @@ void event_mysterious_stranger(struct game* game,const struct event_info* event,
     }
 }
 
+/* a run on the bank. It fails at the harvest, and everybody who had money in it loses part of it, you too */
 void event_bank_panic(struct game* game,const struct event_info* event,int* ans,char* text) {
-    text_add(text,"The Panic of ");text_add_int(text,game->year);text_add(text,"! The bank in town failed.");
+    text_add(text,"The Panic of ");text_add_int(text,game->year);text_add(text,"! Everybody is lining up to get their money out of the bank. It won't last the year.");
     if (game->money>0) {
-        text_add(text," You only got back part of your savings.");
-        pay(game,text,game->money*2/5);
+        text_add(text," You'll lose about a third of your savings.");
     } else {
         text_add(text," Good thing you didn't have any money in it.");
     }
+    if (guess_county!=NULL) { guess_county->bank.panic=1; }
     game->effects=add_effect(game->effects,EFFECTLANDPRICE,2,-15,ALLTARGETS,"Bank Panic");
     tell_event(event,text,ans);
 }
@@ -865,7 +912,7 @@ void event_traveling_salesman(struct game* game,const struct event_info* event,i
             if (!farm_has(farm_iter,item)&&(item!=ITEMDERRICK||farm_iter->has_oil)) { farm=farm_iter; }
         }
     }
-    price=game->items.price[item]*3/4;
+    price=item_price(&game->items,item)*3/4;
     /* "an Aqueduct", "a Mule" */
     text_add(text,is_vowel(items_table[item].name[0])?"A traveling salesman has an ":"A traveling salesman has a ");text_add(text,items_table[item].name);text_add(text," in his wagon. ");
     text_add(text,items_table[item].about);

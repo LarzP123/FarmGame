@@ -32,6 +32,8 @@ int play_game(struct game* game,int* ans) {
         market_harvest(game->market,game->farms,game->crops,game->effects,game->year);
         game->money+=farm_growth_effects(game->farms,game->crops,game->effects,&game->items);
         game->money-=expenses_effects(game->farms,game->effects,game->crops,&game->items);
+        game->money+=bank_interest(game->market,game->money);
+        foreclose(game);
         /* "Harvest: Made $94, spent $25: +$69" */
         text[0]='\0';text_add(text,tr("Harvest"));text_add(text,": ");
         year_total_text(&this_year,text+my_strlen(text));
@@ -48,6 +50,7 @@ int play_game(struct game* game,int* ans) {
         while ((pick=purchase_items(&game->farms,&game->money,ans,&game->effects,game->crops,first_year))!=1&&pick!=6) {
             if (pick==4) { general_store(game,ans); }
             if (pick==5) { save_menu(game,ans); }
+            if (pick==7) { bank_menu(game,ans); }
             gui_basic_utils(game->money,game->year);
         }
         if (pick==6) {

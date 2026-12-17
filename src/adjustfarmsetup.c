@@ -111,8 +111,8 @@ int farm_growth_effects(struct farm* farms,struct crop* crops,struct effect* eff
     money_increase=0;
     while(farm_iter!=NULL) {
         if (farm_has(farm_iter,ITEMDERRICK)) {
-            year_oil_add(DERRICKOIL);
-            money_increase+=DERRICKOIL;
+            year_oil_add(east_dollars(DERRICKOIL));
+            money_increase+=east_dollars(DERRICKOIL);
         }
         if (farm_iter->current_crop==FARMRESTING) {
             rest_farm(farm_iter);
@@ -478,7 +478,7 @@ void print_farm_minerals(struct farm* farms) {
 /* every farm costs $10 to run, plus $1 for every other farm you have. Big farms need foremen and bookkeepers.
 Returns what all of them cost together */
 int farm_upkeep(struct effect* effects,int farm_count) {
-    int farm_cost=10+(farm_count-1)+effect_total(effects,EFFECTEXPENSES,ALLTARGETS);
+    int farm_cost=town_dollars(10+(farm_count-1))+effect_total(effects,EFFECTEXPENSES,ALLTARGETS);
     return (farm_cost<0)?0:farm_cost*farm_count;
 }
 
@@ -486,6 +486,7 @@ int expenses_effects(struct farm* farms,struct effect* effects,struct crop* crop
     struct effect *effect_iter=effects;
     int cost_acc=farm_upkeep(effects,count_farms(farms));
     year_cost_add("Farm upkeep",cost_acc);
+    town_pay(JOBFARMHANDS,cost_acc); /* the hands that work your farms */
     for (;effect_iter!=NULL;effect_iter=effect_iter->next_effect) {
         if (effect_iter->category==EFFECTLOAN) {
             year_cost_add(effect_iter->name,effect_iter->magnitude);
@@ -493,8 +494,9 @@ int expenses_effects(struct farm* farms,struct effect* effects,struct crop* crop
         }
     }
     if (items->owned[ITEMTRACTOR]) {
-        year_cost_add("Tractor coal",TRACTORCOAL);
-        cost_acc+=TRACTORCOAL;
+        year_cost_add("Tractor coal",town_dollars(TRACTORCOAL));
+        cost_acc+=town_dollars(TRACTORCOAL);
+        town_pay(JOBCOALMINERS,town_dollars(TRACTORCOAL));
     }
     return cost_acc;
 }
@@ -502,14 +504,14 @@ int expenses_effects(struct farm* farms,struct effect* effects,struct crop* crop
 /* what the next farm costs. Every farm you own makes the next one $10 more, since folks know you can pay.
 Selling one gets you what it would cost to buy it back */
 int farm_price(struct effect* effects,int farm_count) {
-    int price=40+10*farm_count+effect_total(effects,EFFECTLANDPRICE,ALLTARGETS);
+    int price=town_dollars(40+10*farm_count)+effect_total(effects,EFFECTLANDPRICE,ALLTARGETS);
     return (price<10)?10:price;
 }
 
 /* ─── town ──────────────────────────────────────────────────────── */
 
-#define TOWNOPTIONS 6
-const char* town_labels[TOWNOPTIONS]={ "Continue","Buy Farm","Sell Farm","General Store","Save Game","Quit to Menu" };
+#define TOWNOPTIONS 7
+const char* town_labels[TOWNOPTIONS]={ "Continue","Buy Farm","Sell Farm","General Store","Save Game","Quit to Menu","Bank" };
 char town_note[100]=""; /* what just happened, like "Bought Farm B". It shows once */
 
 /* "Farm price: $80 ($50 + Land Boom $30)". The part in () only shows when something is changing land prices */
@@ -558,6 +560,7 @@ void gui_town(struct farm* farms,struct effect* effects,int price,int sell_price
     ui_button(UITOP,3,town_labels[3],"Tools, fertilizer, buildings and more",0);
     ui_button(UITOP,4,town_labels[4],"Copy this year's autosave into a save slot",0);
     ui_button(UITOP,5,town_labels[5],"The autosave keeps the start of this year",0);
+    ui_button(UITOP,6,town_labels[6],"Interest rates, inflation and where the town's money went",0);
 
     y=UITOP+TOWNOPTIONS*UIROW+12;
     if (town_note[0]!='\0') { gfx_draw_string(UILEFT,y,town_note,GREEN);town_note[0]='\0'; }
@@ -596,7 +599,8 @@ int purchase_items(struct farm** farms,int* money,int* ans,struct effect** effec
     text_add(base_prompt,", 2-");text_add(base_prompt,tr(town_labels[1]));text_add(base_prompt,"(-$");text_add_int(base_prompt,price);
     text_add(base_prompt,"), 3-");text_add(base_prompt,tr(town_labels[2]));text_add(base_prompt,"(+$");text_add_int(base_prompt,sell_price);
     text_add(base_prompt,"), 4-");text_add(base_prompt,tr(town_labels[3]));text_add(base_prompt,", 5-");text_add(base_prompt,tr(town_labels[4]));
-    text_add(base_prompt,", 6-");text_add(base_prompt,tr(town_labels[5]));text_add(base_prompt,". ");text_add(base_prompt,tr("What do"));text_add(base_prompt,": ");
+    text_add(base_prompt,", 6-");text_add(base_prompt,tr(town_labels[5]));
+    text_add(base_prompt,", 7-");text_add(base_prompt,tr(town_labels[6]));text_add(base_prompt,". ");text_add(base_prompt,tr("What do"));text_add(base_prompt,": ");
 
     say("\n=== ");say("Town");say(" ===\n");
     farm_price_text(price_text,*effects,count_farms(*farms));
@@ -617,6 +621,7 @@ int purchase_items(struct farm** farms,int* money,int* ans,struct effect** effec
             case 4: { break; }
             case 5: { break; }
             case 6: { break; }
+            case 7: { break; }
             case 2: {
                 if(*money<price) {
                     feedback_update("Do not have enough money.\n");
@@ -632,6 +637,7 @@ int purchase_items(struct farm** farms,int* money,int* ans,struct effect** effec
                 }
                 *farms=add_farm(*farms);
                 *money-=price;
+                town_pay(JOBRICHFOLKS,price); /* the rich people who owned the land */
                 say("Farm Purchased -$");print_int(price);say("\n");
                 say("Money after purchase: ");print_int(*money);say("\n");
                 town_note[0]='\0';text_add(town_note,tr("Bought"));text_add(town_note," ");text_add(town_note,tr("Farm"));text_add(town_note," ");text_add_char(town_note,(*farms)->name);
@@ -654,6 +660,7 @@ int purchase_items(struct farm** farms,int* money,int* ans,struct effect** effec
                 *effects=forget_farm(*effects,sold_farm->name);
                 mem_free(sold_farm);
                 *money+=sell_price;
+                town_pay(JOBRICHFOLKS,-sell_price);
                 say("Farm Sold +$");print_int(sell_price);say("\n");
                 break;
             }

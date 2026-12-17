@@ -39,7 +39,7 @@ out about even. Then you show up with your farms and mess it all up.
 #define NEEDCOUNT 10
 #define FOLKCLASSES 3
 #define NOGOOD -1
-#define TOWNNEWS 4
+#define TOWNNEWS 6
 #define NEWSLEN 100
 #define CURVEPOINTS 12
 #define PASTYEARS 12
@@ -59,7 +59,7 @@ out about even. Then you show up with your farms and mess it all up.
 #define GIVELOTS 3
 #define GIVEALL 4    /* folks only buy it when it's cheap */
 
-#define SHOPCUT 5       /* percent of every sale the general store keeps */
+#define SHOPCUT 6       /* percent of what every job makes that the general store keeps */
 #define OWNERCUT 25     /* percent of a workshop's profit the rich folks who own it keep */
 #define RENTCUT 10      /* percent of what the rival farms sell their crops for that goes to the rich folks who own the land */
 #define MONOPOLYCUT 50  /* percent of what a monopoly's workers make that the company keeps */
@@ -72,6 +72,10 @@ out about even. Then you show up with your farms and mess it all up.
 #define SHIPOUT 60      /* and where they start buying it up to ship out */
 #define CLEARROUNDS 40
 #define MAXFOLKS 100000 /* the town stops growing here. It's a city by then */
+#define MONEYYEARS 30   /* years of money history the Bank screens show */
+#define RATEPOINTS 12   /* interest rates the loan curves get worked out at */
+#define LEDGERLINES 12  /* ways money comes into town or leaves it */
+#define LEVELONE 1000   /* a price level of 1000 is what things cost in 1800 */
 
 #define GOODCORN 0
 #define GOODBEANS 1
@@ -101,6 +105,7 @@ out about even. Then you show up with your farms and mess it all up.
 #define GOODBRITTLE 25
 
 #define JOBFARMHANDS 0
+#define JOBCOALMINERS 4
 #define JOBSHOPKEEPERS 17
 #define JOBRICHFOLKS 18
 #define JOBDRIFTERS 19
@@ -228,6 +233,66 @@ int need_for(int need,int folk_class) {
     return (folk_class==CLASSMIDDLE)?need_table[need].middle:need_table[need].rich;
 }
 
+/* The town's money and its bank. Money is in cents, rates are in tenths of a percent, and price levels have LEVELONE
+as what things cost in 1800. bank.c runs it */
+struct bank {
+    int cash[JOBCOUNT];        /* everything every job has, in their pockets or in the bank */
+    int debt[JOBCOUNT];        /* what every job owes the bank */
+    int last_earned[JOBCOUNT]; /* what every job made last year */
+    int player_in[JOBCOUNT];   /* what you paid each job since the last harvest */
+    int capital;               /* the bank's own money. Below 0 it fails */
+    int player_debt;           /* what you owe the bank, in cents */
+    int player_debt_last;      /* and what you owed the harvest before */
+    int player_lent;           /* the part of what you owe that the bank really lent out, to pay the town */
+    int player_charged;        /* dollars of interest the bank put on what you owe this year */
+    int rate;                  /* what the bank charges a year */
+    int deposit_rate;          /* what it pays on deposits */
+    int level;                 /* the prices the money in town can pay for. Every good's normal price goes by this */
+    int output_price;          /* cents people spent the first year for every 1000 cents it would have cost in 1800 */
+    int norm_velocity;         /* percent: how fast people spent their money the first year */
+    int real_trend;            /* dollars of 1800 prices: about how much the town makes and buys in a year */
+    int expected;              /* how much everybody thinks prices will go up next year */
+    int inflation;             /* how much prices went up this year */
+    int surprise;              /* tenths of a percent prices came out over (or under) what everybody expected */
+    int world;                 /* prices back east */
+    int confidence;            /* percent. Bank failures make people hoard their money */
+    int velocity;              /* percent: how many times every dollar got spent this year */
+    int money;                 /* the money supply: everybody's cash and deposits */
+    int start_money;           /* and what it was before this year */
+    int loans;                 /* everything everybody owes the bank */
+    int new_loans;             /* what the bank lent out this year */
+    int equity;                /* what rich people put into workshops and shops this year */
+    int spending;              /* everything people in town bought this year */
+    int output;                /* what everything they bought would have cost in 1800 */
+    int defaults;              /* tenths of a percent of the loans that went bad this year */
+    int failures;              /* banks that have failed */
+    int panic;                 /* 1 when a panic is coming this year */
+    int failed;                /* 1 when the bank failed this year */
+    int east_share;            /* tenths of a percent of what people spend that goes back east for things the town doesn't make */
+    int coins;                 /* cents in everybody's pockets */
+    int checking;              /* cents in the bank that people pay with */
+    int savings;               /* cents in the bank they're keeping */
+    int certificates;          /* cents locked up in the bank for a year */
+    int vault;                 /* cents in coins the bank has in its vault, the part of the deposits it didn't lend out */
+    int ledger[LEDGERLINES];   /* where money came from and went this year */
+    int curve_want[RATEPOINTS];  /* cents everybody would borrow at each of rate_points */
+    int curve_offer[RATEPOINTS]; /* and the bank would lend */
+    int past_count;
+    int past_year[MONEYYEARS];     /* newest first */
+    int past_level[MONEYYEARS];
+    int past_inflation[MONEYYEARS];
+    int past_drifters[MONEYYEARS]; /* tenths of a percent of the town drifting */
+    int past_rate[MONEYYEARS];
+    int past_money[MONEYYEARS];    /* dollars */
+    int past_velocity[MONEYYEARS];
+    int past_output[MONEYYEARS];   /* dollars at 1800 prices */
+    int past_loans[MONEYYEARS];    /* dollars lent out that year */
+    int past_world[MONEYYEARS];
+    int past_m0[MONEYYEARS];       /* dollars of coins, in pockets and in the vault */
+    int past_m1[MONEYYEARS];       /* dollars of coins in pockets and checking */
+    int past_m2[MONEYYEARS];       /* and savings. All of it with certificates is M3, which is past_money */
+};
+
 struct county {
     int settled;
     int price[GOODCOUNT];
@@ -261,6 +326,18 @@ struct county {
     int past_sold[PASTYEARS][GOODCOUNT];
     int news_count;
     char news[TOWNNEWS][NEWSLEN];
+    int budget[JOBCOUNT];       /* cents 100 of them spend this year. The bank works it out from their money */
+    int spent[JOBCOUNT];        /* cents each job spent this year, all of them together */
+    int earned[JOBCOUNT];       /* and made, after every cut */
+    int invest_cash[GOODCOUNT]; /* cents of building stuff the bank's loans buy */
+    int invest_job[JOBCOUNT];   /* cents each job borrowed to build with */
+    int invest_spent[JOBCOUNT]; /* and what they got to build with */
+    int bought[GOODCOUNT];      /* bushels people in town bought for themselves */
+    int exports;                /* cents merchants paid for what they shipped out */
+    int imports;                /* cents merchants got for what they shipped in */
+    int player_out;             /* cents the town paid you for crops */
+    int poor_need;              /* cents for 100 poor people to live a year at this year's prices */
+    struct bank bank;
 };
 
 /* ─── little helpers ────────────────────────────────────────────── */
@@ -305,18 +382,36 @@ int per_hundred(int part,int whole) {
     return part/bigger(whole/100,1);
 }
 
+/* part for every 1000 of whole, even when part is huge */
+int per_mille(int part,int whole) {
+    if (whole<1) { return 0; }
+    if (part<2000000&&part>-2000000) { return part*1000/whole; }
+    return part/bigger(whole/1000,1);
+}
+
 int is_workshop(int job) {
     return job_table[job].input!=NOGOOD;
 }
 
-/* what a good sells for when there's just enough of it */
-int normal_price(int good) {
+int town_level=LEVELONE;  /* what everybody in town expects prices to be this year. The bank works it out */
+int world_level=LEVELONE; /* prices back east, where the merchants come from */
+
+/* cents at a price level */
+int at_level(int cents,int level) { return part_of(cents,level,LEVELONE); }
+
+/* what a good sells for in 1800 when there's just enough of it */
+int base_normal(int good) {
     return good_table[good].base_price*(good_table[good].is_crop?FARMPREMIUM:100)/100;
 }
 
-int lowest_price(int good) { return bigger(good_table[good].base_price*PRICEFLOOR/100,1); }
-int highest_price(int good) { return good_table[good].base_price*PRICECAP/100; }
-int curve_price(int good,int point) { return bigger(good_table[good].base_price*curve_pct[point]/100,1); }
+/* what a good sells for when there's just enough of it, at the prices everybody expects this year */
+int normal_price(int good) { return bigger(at_level(base_normal(good),town_level),1); }
+/* and what it goes for back east */
+int world_price(int good) { return bigger(at_level(base_normal(good),world_level),1); }
+
+int lowest_price(int good) { return bigger(at_level(good_table[good].base_price*PRICEFLOOR/100,town_level),1); }
+int highest_price(int good) { return bigger(at_level(good_table[good].base_price*PRICECAP/100,town_level),2); }
+int curve_price(int good,int point) { return bigger(at_level(good_table[good].base_price*curve_pct[point]/100,town_level),1); }
 
 /* how much of something folks buy at this price for every 100 they'd buy at the normal price */
 int price_response(int normal,int price,int give) {
@@ -330,9 +425,9 @@ int price_response(int normal,int price,int give) {
     }
 }
 
-/* what merchants from the city ship in when it's pricey, out of what folks want */
+/* what merchants from the city ship in when it's pricey, out of what people want. Pricey means pricey next to back east */
 int ship_in(int good,int price,int wanted) {
-    int pct=price*100/normal_price(good);
+    int pct=price*100/world_price(good);
     if (pct<=SHIPIN) { return 0; }
     return part_of(wanted,smaller(pct-SHIPIN,120),240);
 }
@@ -518,7 +613,9 @@ void folk_wants(struct county* county,int job,int budget,const int* price,const 
     left=budget-cost*got/100;
     *fed=smaller(100,got*appetite/100);
     *fun=0;
-    fun_scale=keep_between(county->wealth[job],100,400);
+    /* people with more money than usual buy more nice things, and less when they're short */
+    cost=need_cost(county,folk_class,price,food_cost);
+    fun_scale=keep_between((county->wealth[job]+((cost>0)?per_hundred(budget,cost):county->wealth[job]))/2,100,400);
     for (tier=TIEREVERY;tier<=TIERFUN;tier++) {
         cost=0;
         for (n=0;n<NEEDCOUNT;n++) {
@@ -559,7 +656,7 @@ void county_try(struct county* county,const int* price,const int* budget,const i
         for (k=0;k<count;k++) { input_want[goods[k]]+=plan[n]*per[k]/100; }
     }
     for (good=0;good<GOODCOUNT;good++) {
-        demand[good]=part_of(demand[good]+input_want[good],demand_pct[good],100);
+        demand[good]=part_of(demand[good]+input_want[good],demand_pct[good],100)+county->invest_cash[good]/bigger(price[good],1);
         input_want[good]=part_of(input_want[good],demand_pct[good],100);
         if (county->have[good]) { shipped[good]=ship_in(good,price[good],demand[good]); }
     }
@@ -579,7 +676,7 @@ void county_try(struct county* county,const int* price,const int* budget,const i
     /* merchants from the city ship in what's pricey and buy up what's cheap */
     for (good=0;good<GOODCOUNT;good++) {
         if (!county->have[good]) { continue; }
-        pct=price[good]*100/normal_price(good);
+        pct=price[good]*100/world_price(good);
         shipped[good]=ship_in(good,price[good],demand[good]);
         if (pct<SHIPOUT) { shipped[good]=-part_of(supply[good],(SHIPOUT-pct)*2,100); }
     }
@@ -671,12 +768,115 @@ int county_guess(struct county* county,int good,int bushels) {
     return highest_price(good);
 }
 
+/* ─── who paid who ──────────────────────────────────────────────── */
+
+/* the job that makes a good, or NOGOOD for crops */
+int maker_of(int good) {
+    int n;
+    for (n=0;n<JOBCOUNT;n++) {
+        if (job_table[n].makes==good) { return n; }
+    }
+    return NOGOOD;
+}
+
+/* Everything that got bought this year, to the cent. Workshops buy what they used, merchants buy what they ship out,
+and people in town and the builders the bank lent to split up what's left. Every cent somebody paid, somebody got.
+Sets spent[], earned[] before anybody's cut, bought[], exports, imports and what the town paid you for your crops */
+void county_trade(struct county* county,const int* price,const int* budget,const int* grown,const int* rival_grown,const int* demand_pct,const int* supply,const int* out,const int* shipped) {
+    int wants[JOBCOUNT][GOODCOUNT];
+    int weights[GOODCOUNT],household[GOODCOUNT],used[GOODCOUNT],invest[GOODCOUNT],fill[GOODCOUNT],paid[GOODCOUNT],input_paid[JOBCOUNT],goods[3],per[3];
+    int good,n,k,count,food_cost,fed,fun,exported,imported,room,sold,from_merchants,to_merchants,revenue,yours,amount,cost;
+    int invest_paid=0,invest_total=0,given=0,last=NOGOOD;
+
+    food_weights(county,price,weights);
+    food_cost=food_price(price,weights);
+    for (good=0;good<GOODCOUNT;good++) {
+        household[good]=0;used[good]=0;paid[good]=0;county->bought[good]=0;
+        invest[good]=county->invest_cash[good]/bigger(price[good],1);
+    }
+    for (n=0;n<JOBCOUNT;n++) {
+        county->spent[n]=0;county->earned[n]=0;county->invest_spent[n]=0;input_paid[n]=0;
+        for (good=0;good<GOODCOUNT;good++) { wants[n][good]=0; }
+        if (county->people[n]>0) {
+            folk_wants(county,n,budget[n],price,weights,food_cost,wants[n],&fed,&fun);
+            for (good=0;good<GOODCOUNT;good++) {
+                wants[n][good]=part_of(part_of(wants[n][good],county->people[n],1000),demand_pct[good],100);
+                household[good]+=wants[n][good];
+            }
+        }
+        if (is_workshop(n)&&out[n]>0) {
+            count=job_inputs(county,n,price,goods,per);
+            for (k=0;k<count;k++) {
+                amount=out[n]*per[k]/100;
+                used[goods[k]]+=amount;
+                input_paid[n]+=amount*price[goods[k]];
+                paid[goods[k]]+=amount*price[goods[k]];
+            }
+        }
+        invest_total+=county->invest_job[n];
+    }
+    /* how much of what they wanted people got, in tenths of a percent */
+    for (good=0;good<GOODCOUNT;good++) {
+        exported=(shipped[good]<0)?-shipped[good]:0;
+        imported=(shipped[good]>0)?shipped[good]:0;
+        room=bigger(supply[good]-exported+imported-used[good],0);
+        fill[good]=(household[good]+invest[good]>room)?per_mille(room,household[good]+invest[good]):1000;
+    }
+    for (n=0;n<JOBCOUNT;n++) {
+        for (good=0;good<GOODCOUNT;good++) {
+            if (wants[n][good]==0) { continue; }
+            amount=part_of(wants[n][good],fill[good],1000);
+            county->spent[n]+=amount*price[good];
+            paid[good]+=amount*price[good];
+            county->bought[good]+=amount;
+        }
+    }
+    /* the timber, iron and tools the loans bought, split up by who borrowed to build */
+    for (good=0;good<GOODCOUNT;good++) {
+        cost=part_of(invest[good],fill[good],1000)*price[good];
+        invest_paid+=cost;
+        paid[good]+=cost;
+    }
+    for (n=0;n<JOBCOUNT;n++) {
+        if (county->invest_job[n]<=0) { continue; }
+        county->invest_spent[n]=part_of(invest_paid,per_mille(county->invest_job[n],invest_total),1000);
+        given+=county->invest_spent[n];
+        last=n;
+    }
+    if (last!=NOGOOD) { county->invest_spent[last]+=invest_paid-given; }
+    for (n=0;n<JOBCOUNT;n++) { county->spent[n]+=county->invest_spent[n]; }
+
+    /* whoever made it gets paid for it. Merchants get paid for what they shipped in, and pay for what they ship out */
+    county->exports=0;county->imports=0;county->player_out=0;
+    for (good=0;good<GOODCOUNT;good++) {
+        exported=(shipped[good]<0)?-shipped[good]:0;
+        imported=(shipped[good]>0)?shipped[good]:0;
+        sold=used[good]+county->bought[good]+part_of(invest[good],fill[good],1000);
+        from_merchants=smaller(imported,sold);
+        to_merchants=part_of(paid[good],per_mille(from_merchants,sold),1000);
+        revenue=paid[good]-to_merchants+exported*price[good];
+        county->imports+=to_merchants;
+        county->exports+=exported*price[good];
+        if (good_table[good].is_crop) {
+            /* your farms grew some of it, so you get your part */
+            yours=part_of(revenue,per_mille(grown[good]-rival_grown[good],grown[good]),1000);
+            county->player_out+=yours;
+            county->earned[JOBFARMHANDS]+=revenue-yours;
+        } else {
+            n=maker_of(good);
+            if (n!=NOGOOD) { county->earned[n]+=revenue; } else { county->imports+=revenue; }
+        }
+    }
+    for (n=0;n<JOBCOUNT;n++) { county->earned[n]-=input_paid[n]; }
+}
+
 /* Everything gets made, priced and sold. grown[] is what all the farms grew in bushels and rival_grown[] the rival
 farms' part of it. demand_pct[] is 100 for every good unless an event changed how much folks want something */
 void county_year(struct county* county,struct crop* crops,const int* grown,const int* rival_grown,const int* demand_pct,int population,int year) {
     int price[GOODCOUNT],made[GOODCOUNT],supply[GOODCOUNT],demand[GOODCOUNT],shipped[GOODCOUNT],weights[GOODCOUNT],want[GOODCOUNT];
-    int budget[JOBCOUNT],earned[JOBCOUNT],out[JOBCOUNT],base_need[FOLKCLASSES],need_now[FOLKCLASSES];
-    int good,n,round,buying,selling,new_price,sales=0,revenue,profit,food_cost,food_wanted=0,food_got=0,food_fill,fed,fun,capacity,cut,step;
+    int budget[JOBCOUNT],out[JOBCOUNT],base_need[FOLKCLASSES],need_now[FOLKCLASSES];
+    int *earned=county->earned;
+    int good,n,round,buying,selling,new_price,food_cost,food_wanted=0,food_got=0,food_fill,fed,fun,capacity,cut,step;
 
     county->news_count=0;
     for (n=0;n<JOBCOUNT;n++) { county->moved[n]=0; }
@@ -688,7 +888,8 @@ void county_year(struct county* county,struct crop* crops,const int* grown,const
     food_weights(county,price,weights);
     county->base_food_cost=food_price(price,weights);
     for (n=0;n<FOLKCLASSES;n++) { base_need[n]=need_cost(county,n,price,county->base_food_cost); }
-    for (n=0;n<JOBCOUNT;n++) { budget[n]=base_need[job_table[n].folk_class]*county->wealth[n]/100; }
+    /* what everybody spends comes from the money they have. Before the bank opens it goes by how they've been doing */
+    for (n=0;n<JOBCOUNT;n++) { budget[n]=(county->bank.money>0)?county->budget[n]:base_need[job_table[n].folk_class]*county->wealth[n]/100; }
 
     for (good=0;good<GOODCOUNT;good++) { made[good]=grown[good]; }
     for (n=0;n<JOBCOUNT;n++) {
@@ -725,49 +926,36 @@ void county_year(struct county* county,struct crop* crops,const int* grown,const
     }
     county_try(county,price,budget,made,demand_pct,supply,demand,out,shipped);
 
-    /* everything made gets sold, to the town or to merchants. Short things get shipped in */
-    for (n=0;n<JOBCOUNT;n++) { earned[n]=0; }
-    for (good=0;good<GOODCOUNT;good++) {
-        if (good_table[good].is_crop) {
-            earned[JOBFARMHANDS]+=rival_grown[good]*price[good];
-            sales+=rival_grown[good]*price[good];
-        }
-    }
-    earned[JOBRICHFOLKS]+=earned[JOBFARMHANDS]/100*RENTCUT;
-    earned[JOBFARMHANDS]-=earned[JOBFARMHANDS]/100*RENTCUT;
+    /* everybody pays for what they got, to the cent */
+    county_trade(county,price,budget,grown,rival_grown,demand_pct,supply,out,shipped);
+    /* the rich people who own the land get rent from the rival farms */
+    cut=bigger(part_of(earned[JOBFARMHANDS],RENTCUT,100),0);
+    earned[JOBFARMHANDS]-=cut;earned[JOBRICHFOLKS]+=cut;
     for (n=0;n<JOBCOUNT;n++) {
         good=job_table[n].makes;
         if (good==NOGOOD) { continue; }
         if (is_workshop(n)) {
-            revenue=out[n]*price[good];
-            profit=revenue-part_of(out[n],input_cost(county,n,price),100);
-            if (profit>0) {
-                earned[JOBRICHFOLKS]+=profit/100*OWNERCUT;
-                profit-=profit/100*OWNERCUT;
-            }
-            earned[n]+=profit;
-            sales+=revenue;
+            /* and the rich people who own the workshops keep part of the profit */
+            if (earned[n]>0) { cut=part_of(earned[n],OWNERCUT,100);earned[n]-=cut;earned[JOBRICHFOLKS]+=cut; }
             capacity=part_of(county->people[n],county->output[n],1000);
             county->run[n]=(capacity>0)?smaller(out[n]*100/capacity,100):0;
         } else {
-            earned[n]+=made[good]*price[good];
-            sales+=made[good]*price[good];
             county->run[n]=county->hold[n];
         }
         /* the company keeps most of what a monopoly makes */
-        if (county->monopoly[n]&&earned[n]>0) {
-            cut=earned[n]/100*MONOPOLYCUT;
-            earned[n]-=cut;
-            earned[JOBRICHFOLKS]+=cut;
-        }
+        if (county->monopoly[n]&&earned[n]>0) { cut=part_of(earned[n],MONOPOLYCUT,100);earned[n]-=cut;earned[JOBRICHFOLKS]+=cut; }
     }
-    /* the general store takes its cut of everything, and the church feeds the drifters a little */
-    for (n=0;n<JOBCOUNT;n++) { earned[n]=earned[n]/100*(100-SHOPCUT); }
-    earned[JOBSHOPKEEPERS]+=sales/100*SHOPCUT;
+    /* the general store takes its cut of what everybody makes, and the church gets the rich to feed the drifters a little */
+    for (n=0;n<JOBCOUNT;n++) {
+        if (n==JOBSHOPKEEPERS||earned[n]<=0) { continue; }
+        cut=part_of(earned[n],SHOPCUT,100);earned[n]-=cut;earned[JOBSHOPKEEPERS]+=cut;
+    }
     food_weights(county,price,weights);
     food_cost=food_price(price,weights);
     for (n=0;n<FOLKCLASSES;n++) { need_now[n]=need_cost(county,n,price,food_cost); }
-    earned[JOBDRIFTERS]+=part_of(need_now[CLASSPOOR],county->people[JOBDRIFTERS],1000)*30/100;
+    county->poor_need=need_now[CLASSPOOR];
+    cut=smaller(part_of(need_now[CLASSPOOR],county->people[JOBDRIFTERS],1000)*30/100,bigger(earned[JOBRICHFOLKS],0)/3);
+    earned[JOBRICHFOLKS]-=cut;earned[JOBDRIFTERS]+=cut;
 
     /* how much of the food folks wanted they could get */
     for (good=0;good<GOODCOUNT;good++) {
@@ -874,6 +1062,44 @@ void county_hire_drifters(struct county* county) {
     county->people[JOBDRIFTERS]-=county->people[JOBDRIFTERS]*8/100;
 }
 
+/* moves tenths of a person from a job to the Drifters without counting it as moving yet. county_plan counts it */
+void lay_off(struct county* county,int job,int tenths) {
+    tenths=keep_between(tenths,0,county->people[job]);
+    county->people[job]-=tenths;
+    county->people[JOBDRIFTERS]+=tenths;
+}
+
+/* Jobs grow with what the bank lent to build with: a new job costs about 3 years of a poor person's living in timber,
+iron and tools. Drifters get the new jobs first. Pay doesn't come down as fast as prices do, so when prices come in lower
+than everybody expected, shops and workshops can't afford everybody and let some go. When prices come in higher, they
+hire. That's the Phillips curve. Workshops that hardly have anything to work on let people go too */
+void county_jobs(struct county* county) {
+    int n,tenths,hired,total=0,surprise=county->bank.surprise,cost=bigger(county->poor_need*3/100,1);
+    for (n=0;n<JOBCOUNT;n++) {
+        if (n==JOBRICHFOLKS||n==JOBDRIFTERS||!county->open[n]||county->people[n]==0) { continue; }
+        if (county->invest_spent[n]>0) {
+            tenths=smaller(county->invest_spent[n]/cost*10,county->people[n]/5);
+            hired=smaller(tenths,county->people[JOBDRIFTERS]);
+            county->people[JOBDRIFTERS]-=hired;
+            county->people[n]+=tenths;
+        }
+        if (surprise<-20) { lay_off(county,n,part_of(county->people[n],smaller((-surprise-20)/3,40),1000)); }
+        if (is_workshop(n)&&county->run[n]<60) { lay_off(county,n,part_of(county->people[n],(60-county->run[n])/4,100)); }
+        total+=county->people[n];
+    }
+    if (surprise>20&&total>0) {
+        hired=part_of(county->people[JOBDRIFTERS],smaller((surprise-20)*6,500),1000);
+        for (n=0;n<JOBCOUNT;n++) {
+            if (n==JOBRICHFOLKS||n==JOBDRIFTERS||!county->open[n]) { continue; }
+            tenths=share_of(hired,county->people[n],total);
+            county->people[n]+=tenths;
+            county->people[JOBDRIFTERS]-=tenths;
+        }
+    }
+    /* the Phillips curve goes by the drifters after everybody got let go or hired */
+    county->bank.past_drifters[0]=per_mille(county->people[JOBDRIFTERS],bigger(county_total(county),1));
+}
+
 /* The town grows by growth folks for every 1000. Then folks switch jobs and the rich get richer, or don't.
 Sets the population and how many rival farms there are */
 void county_plan(struct county* county,int growth,int* population,int* rival_total) {
@@ -912,6 +1138,7 @@ void county_plan(struct county* county,int growth,int* population,int* rival_tot
         county->people[n]+=share_of(room[n],moving,total_room);
     }
     county_hire_drifters(county);
+    county_jobs(county);
     for (n=0;n<JOBCOUNT;n++) {
         change=county->people[n]-before[n];
         county->moved[n]+=change;

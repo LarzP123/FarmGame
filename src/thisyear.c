@@ -49,6 +49,7 @@ struct this_year {
     int harvest_count;
     struct harvest_row harvest[HARVESTMAX];
     int oil;           /* from Oil Derricks */
+    int interest;      /* the bank paid you on your money */
     int income;
     int cost_count;
     struct cost_row costs[COSTMAX];
@@ -71,6 +72,7 @@ void year_start(int year) {
     this_year.news_count=0;
     this_year.harvest_count=0;
     this_year.oil=0;
+    this_year.interest=0;
     this_year.income=0;
     this_year.cost_count=0;
     this_year.expenses=0;
@@ -106,6 +108,11 @@ void year_harvest_add(char farm,struct crop* crop,int money,int soil,int ruined)
 
 void year_oil_add(int money) {
     this_year.oil+=money;
+    this_year.income+=money;
+}
+
+void year_interest_add(int money) {
+    this_year.interest+=money;
     this_year.income+=money;
 }
 
@@ -206,6 +213,7 @@ void print_year_summary(int year,int money) {
         for (n=0;n<this_year.harvest_count;n++) { harvest_row_text(text,&this_year.harvest[n]);print_text(text);say("\n"); }
     }
     if (this_year.oil>0) { say("Oil Derricks");say(": $");print_int(this_year.oil);say("\n"); }
+    if (this_year.interest>0) { say("Bank interest");say(": $");print_int(this_year.interest);say("\n"); }
     year_costs_text(&this_year,text);print_text(text);say("\n");
     year_total_text(&this_year,text);print_text(text);
     say(". ");say("Money");say(": $");print_int(money);say("\n");
@@ -256,6 +264,10 @@ int gui_year_summary(struct this_year* summary,int x,int y,int max_y,int chars) 
     }
     if (summary->oil>0) {
         text[0]='\0';text_add(text,tr("Oil Derricks"));text_add(text,"  $");text_add_int(text,summary->oil);
+        gfx_draw_raw(x+8,y,text,GOLD);y+=12;
+    }
+    if (summary->interest>0) {
+        text[0]='\0';text_add(text,tr("Bank interest"));text_add(text,"  $");text_add_int(text,summary->interest);
         gfx_draw_raw(x+8,y,text,GOLD);y+=12;
     }
     year_costs_text(summary,text);
