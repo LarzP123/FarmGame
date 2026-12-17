@@ -327,8 +327,9 @@ They're only in the GUI. The terminal asks the same questions it always did.
 #define TABFARMS 2
 #define TABMARKET 3
 #define TABBANK 4
-#define TABHISTORY 5
-#define TABCOUNT 6
+#define TABNATION 5
+#define TABHISTORY 6
+#define TABCOUNT 7
 #define TABCODE -1000  /* tabs give TABCODE-tab, so they never get mixed up with a number or a farm letter */
 #define VIEWCODE -1100 /* buttons inside the other tabs give VIEWCODE-n */
 #define VIEWCODES 100
@@ -336,7 +337,7 @@ They're only in the GUI. The terminal asks the same questions it always did.
 #define TABH 30
 #define TABTITLELEN 36
 
-const char* tab_labels[TABCOUNT]={ "","This Year","Farms","Market","Bank","History" };
+const char* tab_labels[TABCOUNT]={ "","This Year","Farms","Market","Bank","Nation","History" };
 int ui_tab=TABHOME,ui_tabs_end=0;
 char ui_home_title[TABTITLELEN+1]="";
 unsigned int ui_home_color=YELLOW;

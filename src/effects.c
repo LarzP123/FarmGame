@@ -18,6 +18,7 @@ Effects that last EFFECTFOREVER years never tick down. Something has to end them
 
 #define ALLTARGETS -1
 #define EFFECTFOREVER 999
+#define EFFECTWAR 99    /* lasts as long as a war goes. politics.c puts it back to 99 every year until the war's over */
 
 /* farm effects. target is a farm's letter */
 #define EFFECTDROUGHT 0   /* the farm makes $0 */
@@ -153,6 +154,8 @@ void effect_description(char* text,struct effect* effect,struct crop* crops) {
     }
     if (effect->duration>=EFFECTFOREVER) {
         text_add(text," - ");text_add(text,tr("until you do something about it"));
+    } else if (effect->duration>=EFFECTWAR-1) {
+        text_add(text," - ");text_add(text,tr("while the war goes on"));
     } else if (effect->duration==1) {
         text_add(text," - ");text_add(text,tr("this year"));
     } else {

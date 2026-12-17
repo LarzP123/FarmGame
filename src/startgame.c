@@ -43,6 +43,7 @@ int play_game(struct game* game,int* ans) {
         year_start(game->year);
         say("Year: ");print_int(game->year);say("\n");
         gui_basic_utils(game->money,game->year);
+        nation_year(game,ans);
         yearly_events(game,ans);
         stock_arrivals(game,ans);
         year_events_done();
@@ -51,6 +52,7 @@ int play_game(struct game* game,int* ans) {
         tools_wear(game);
         game->money+=farm_growth_effects(game->farms,game->crops,game->effects,&game->items);
         game->money-=expenses_effects(game->farms,game->effects,game->crops,&game->items);
+        game->money-=nation_taxes(game);
         game->money+=bank_interest(game->market,game->money);
         foreclose(game);
         /* "Harvest: Made $94, spent $25: +$69" */
@@ -76,6 +78,7 @@ int play_game(struct game* game,int* ans) {
                 if (pick==4) { general_store(game,ans); }
                 if (pick==5) { save_menu(game,ans); }
                 if (pick==7) { bank_menu(game,ans); }
+                if (pick==8) { nation_menu(game,ans); }
                 gui_basic_utils(game->money,game->year);
             }
         }

@@ -355,6 +355,8 @@ const char* play_abouts[]={ "You make every choice","The farm runs itself. Hit E
 /* everybody starts about the same: around $50 and a farm with a little of every mineral */
 void new_game_setup(struct game* game,int* ans) {
     int pick,n;
+    nation_start();
+    nation_prices();
     new_game(game);
     pick=menu_screen("How long do you want to farm?","",length_options,length_abouts,3,ans);
     game->last_year=length_last_years[pick-1];
@@ -380,8 +382,9 @@ const char* rank_jokes[RANKCOUNT]={
 };
 const int rank_worth[RANKCOUNT]={ 0,300,1500,6000,20000,50000,0 }; /* for a whole century. Shorter games need less */
 
+/* war bonds the government hasn't paid back yet count too */
 int net_worth(struct game* game) {
-    return game->money+50*count_farms(game->farms);
+    return game->money+50*count_farms(game->farms)+nation.bonds;
 }
 
 int game_rank(struct game* game) {

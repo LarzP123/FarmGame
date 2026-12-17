@@ -90,6 +90,15 @@ void data_columns(char* line,struct game* game,int names) {
     data_column(line,names,"Loans Gone Bad","",DATATENTHS,bank->defaults);
     data_column(line,names,"Bank Failures","",DATAINT,bank->failures);
     data_column(line,names,"Confidence","",DATAINT,bank->confidence);
+    data_column(line,names,"Tension","",DATAINT,nation.tension);
+    data_column(line,names,"Free States","",DATAINT,count_states(0));
+    data_column(line,names,"Slave States","",DATAINT,count_states(1));
+    data_column(line,names,"Territories","",DATAINT,count_frontier());
+    data_column(line,names,"Seceded States","",DATAINT,count_owned(OWNERSOUTH)+count_owned(OWNERNORTH)+count_owned(OWNERPACIFIC));
+    data_column(line,names,"Wars Going","",DATAINT,wars_going());
+    data_column(line,names,"War Prices","",DATATENTHS,nation.war_extra);
+    data_column(line,names,"Tariff","",DATAINT,nation.tariff);
+    data_column(line,names,"Taxes a Farm","",DATATENTHS,nation.tax);
 
     /* every crop there could be, so the columns stay put when a new one shows up. One nobody has found yet is all 0 */
     for (good=0;good<GOODCOUNT;good++) {

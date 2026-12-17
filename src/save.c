@@ -15,7 +15,7 @@ Saves are plain text with one thing per line, so you can open them up and look (
 The data file (datafile.c) goes along with every save the same way the log does.
 */
 
-#define SAVEVERSION 6 /* 2 added the History, 3 the County, 4 the Bank, 5 Steel and the machine makers, 6 the businesses */
+#define SAVEVERSION 7 /* 2 added the History, 3 the County, 4 the Bank, 5 Steel and the machine makers, 6 the businesses, 7 the country */
 #define OLDGOODS 26   /* goods before version 5 */
 #define BANKNUMBERS 35
 #define SAVESLOTS 3
@@ -233,6 +233,38 @@ void write_businesses(void* file,char* line,struct game* game) {
     write_ints(file,line,"BANKNAME",bank,2);
 }
 
+/* the whole country: who owns what, the wars and how it's been going */
+void write_nation(void* file,char* line) {
+    int nums[14];
+    nums[0]=nation.tension;nums[1]=nation.britain;nums[2]=nation.mexico;nums[3]=nation.tariff;
+    nums[4]=nation.war_extra;nums[5]=nation.war_slow;nums[6]=nation.debt;nums[7]=nation.tax;
+    nums[8]=nation.split;nums[9]=nation.lean;nums[10]=nation.embargo;nums[11]=nation.conflict_count;nums[12]=nation.bonds;nums[13]=nation.bond_war;
+    text_add(line,"NATION");
+    write_line(file,line);
+    write_ints(file,line,"NATIONNUMS",nums,14);
+    write_ints(file,line,"OWNER",nation.owner,REGIONS);
+    write_ints(file,line,"STATUS",nation.status,REGIONS);
+    write_ints(file,line,"SLAVE",nation.slave,REGIONS);
+    write_ints(file,line,"SLIP",nation.slip,REGIONS);
+    write_ints(file,line,"PARTOF",nation.part_of,REGIONS);
+    write_ints(file,line,"JOINED",nation.joined,REGIONS);
+    write_ints(file,line,"FIGHTING",nation.fighting,REGIONS);
+    write_ints(file,line,"HAPPENED",nation.happened,THINGS);
+    write_ints(file,line,"TRIED",nation.tried,CONFLICTKINDS);
+    write_ints(file,line,"WARKIND",nation.conflict_kind,MAXCONFLICTS);
+    write_ints(file,line,"WARSTART",nation.conflict_start,MAXCONFLICTS);
+    write_ints(file,line,"WAREND",nation.conflict_end,MAXCONFLICTS);
+    write_ints(file,line,"WARFRONT",nation.conflict_front,MAXCONFLICTS);
+    write_ints(file,line,"WAROUT",nation.conflict_out,MAXCONFLICTS);
+    write_ints(file,line,"WARASKED",nation.asked,MAXCONFLICTS);
+    write_ints(file,line,"PASTTENSION",nation.past_tension,NATIONYEARS);
+    write_ints(file,line,"PASTTARIFF",nation.past_tariff,NATIONYEARS);
+    write_ints(file,line,"PASTFREE",nation.past_free,NATIONYEARS);
+    write_ints(file,line,"PASTSLAVE",nation.past_slave,NATIONYEARS);
+    write_ints(file,line,"PASTTAX",nation.past_tax,NATIONYEARS);
+    write_ints(file,line,"PASTWAR",nation.past_war,NATIONYEARS);
+}
+
 int write_save(struct game* game,const char* path) {
     char line[SAVELINELEN];
     struct market_year *market_year;
@@ -319,6 +351,7 @@ int write_save(struct game* game,const char* path) {
     write_bank(file,line,&game->market->county.bank);
     write_makers(file,line,&game->items);
     write_businesses(file,line,game);
+    write_nation(file,line);
     text_add(line,"END");
     write_line(file,line);
     file_close(file);
@@ -435,6 +468,46 @@ void read_businesses(struct reader* reader,struct game* game) {
     }
 }
 
+/* after the NATION tag */
+void read_nation(struct reader* reader) {
+    int n,nums[14];
+    read_ints(reader,"NATIONNUMS",nums,14);
+    nation.tension=nums[0];nation.britain=nums[1];nation.mexico=nums[2];nation.tariff=nums[3];
+    nation.war_extra=nums[4];nation.war_slow=nums[5];nation.debt=nums[6];nation.tax=nums[7];
+    nation.split=nums[8];nation.lean=nums[9];nation.embargo=nums[10];
+    nation.conflict_count=keep_between(nums[11],0,MAXCONFLICTS);
+    nation.bonds=bigger(nums[12],0);
+    nation.bond_war=keep_between(nums[13],0,nation.conflict_count);
+    read_ints(reader,"OWNER",nation.owner,REGIONS);
+    read_ints(reader,"STATUS",nation.status,REGIONS);
+    read_ints(reader,"SLAVE",nation.slave,REGIONS);
+    read_ints(reader,"SLIP",nation.slip,REGIONS);
+    read_ints(reader,"PARTOF",nation.part_of,REGIONS);
+    read_ints(reader,"JOINED",nation.joined,REGIONS);
+    read_ints(reader,"FIGHTING",nation.fighting,REGIONS);
+    read_ints(reader,"HAPPENED",nation.happened,THINGS);
+    read_ints(reader,"TRIED",nation.tried,CONFLICTKINDS);
+    read_ints(reader,"WARKIND",nation.conflict_kind,MAXCONFLICTS);
+    read_ints(reader,"WARSTART",nation.conflict_start,MAXCONFLICTS);
+    read_ints(reader,"WAREND",nation.conflict_end,MAXCONFLICTS);
+    read_ints(reader,"WARFRONT",nation.conflict_front,MAXCONFLICTS);
+    read_ints(reader,"WAROUT",nation.conflict_out,MAXCONFLICTS);
+    read_ints(reader,"WARASKED",nation.asked,MAXCONFLICTS);
+    read_ints(reader,"PASTTENSION",nation.past_tension,NATIONYEARS);
+    read_ints(reader,"PASTTARIFF",nation.past_tariff,NATIONYEARS);
+    read_ints(reader,"PASTFREE",nation.past_free,NATIONYEARS);
+    read_ints(reader,"PASTSLAVE",nation.past_slave,NATIONYEARS);
+    read_ints(reader,"PASTTAX",nation.past_tax,NATIONYEARS);
+    read_ints(reader,"PASTWAR",nation.past_war,NATIONYEARS);
+    /* so a broken save can't point off the end of a table */
+    for (n=0;n<REGIONS;n++) {
+        nation.owner[n]=keep_between(nation.owner[n],0,OWNERS-1);
+        nation.status[n]=keep_between(nation.status[n],STATUSNATIVE,STATUSSTATE);
+        nation.part_of[n]=keep_between(nation.part_of[n],NOREGION,REGIONS-1);
+    }
+    for (n=0;n<MAXCONFLICTS;n++) { nation.conflict_kind[n]=keep_between(nation.conflict_kind[n],0,CONFLICTKINDS-1); }
+}
+
 /* version is the save's. Before version 5 there were fewer goods */
 void read_county(struct reader* reader,struct county* county,int version) {
     int n,goods=(version>=5)?GOODCOUNT:OLDGOODS;
@@ -536,6 +609,8 @@ int read_save(struct game* game,const char* path) {
     int count,n,years,crop_n,version;
 
     /* make a new game first, even if there's no save, so there's always something for end_game to clean up */
+    nation_start();
+    nation_prices();
     new_game(game);
     text=read_whole_file(path);
     if (text==NULL) { return 0; }
@@ -706,6 +781,14 @@ int read_save(struct game* game,const char* path) {
         makers_classic(&game->items);
         trusts_classic(&game->market->county);
         bank_classic(&game->market->county);
+    }
+    /* saves from before version 7 didn't have the country, so it goes the way it really did up to now */
+    if (same_text(word,"NATION")) {
+        read_nation(&reader);
+        read_word(&reader,word,sizeof(word));
+        nation_prices();
+    } else {
+        nation_catch_up(game->year);
     }
     if (!same_text(word,"END")) { reader.broken=1; }
 

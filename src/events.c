@@ -21,7 +21,11 @@ To add an event: write an event_ function, add a row to the table, and bump EVEN
 #define NEEDCROPROOM 2
 #define NEEDMONEY 3
 #define NEEDOILFARM 4
+#define NEEDPOLITICS 5  /* only politics.c runs it */
+#define NEEDHOMESTEAD 6 /* Congress can pass it once the South isn't there to vote it down */
 #define NEEDITEM 100 /* NEEDITEM+ITEMMULE means you need a Mule */
+
+int homestead_ok=0; /* politics.c sets it */
 
 struct game {
     int year;
@@ -1061,7 +1065,7 @@ const struct event_info events[EVENTCOUNT]={
     { "Oil!",                   '?',MAGENTA,10,1859,1899,0,NEEDTWOFARMS,event_oil },
     { "The Oil Man Is Back",    '$',MAGENTA, 6,1860,1899,0,NEEDOILFARM, event_oil_again },
     { "Railroad Survey",        '?',WHITE,   8,1830,1899,0,NEEDTWOFARMS,event_railroad_right_of_way },
-    { "Homestead Act",          '*',GREEN,   0,1862,1862,1,NEEDNOTHING, event_homestead_act },
+    { "Homestead Act",          '*',GREEN,   0,1862,1885,1,NEEDHOMESTEAD,event_homestead_act },
     { "Squatters",              '?',RED,    10,1800,1899,0,NEEDNOTHING, event_squatters },
     { "Neighbors Moving West",  '?',GREEN,  10,1800,1899,0,NEEDNOTHING, event_neighbor_moving },
     { "Haunted Barn",           '!',MAGENTA, 5,1800,1899,0,NEEDNOTHING, event_haunted_barn },
@@ -1084,7 +1088,7 @@ const struct event_info events[EVENTCOUNT]={
     { "Cholera",                '!',GREEN,   0,1832,1832,0,NEEDNOTHING, event_cholera },
     { "Cholera",                '!',GREEN,   0,1849,1849,0,NEEDNOTHING, event_cholera },
     { "Cholera",                '!',GREEN,   0,1866,1866,0,NEEDNOTHING, event_cholera },
-    { "Civil War",              '!',RED,     0,1861,1861,1,NEEDNOTHING, event_civil_war },
+    { "Civil War",              '!',RED,     0,1861,1861,1,NEEDPOLITICS, event_civil_war },
     { "Erie Canal",             '~',BLUE,    0,1825,1825,1,NEEDNOTHING, event_canal },
     { "The Grange",             '*',GREEN,   0,1867,1867,1,NEEDNOTHING, event_grange },
     { "Farm Hands Strike",      '!',RED,     8,1800,1899,0,NEEDNOTHING, event_strike },
@@ -1115,6 +1119,8 @@ int event_possible(struct game* game,int event_n) {
         case NEEDCROPROOM: { return count_crops(game->crops)<MAXCROPS; }
         case NEEDMONEY: { return game->money>0; }
         case NEEDOILFARM: { return farm_with_oil(game)!=NULL&&game->farms->next_farm!=NULL; }
+        case NEEDPOLITICS: { return 0; }
+        case NEEDHOMESTEAD: { return homestead_ok; }
         default: { break; }
     }
     if (event->needs>=NEEDITEM) { return owns(game,event->needs-NEEDITEM); }
