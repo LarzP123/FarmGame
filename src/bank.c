@@ -57,7 +57,7 @@ The town's money and its bank.
 #define BUILDSHARE 80     /* percent of a loan that goes into timber, iron and tools */
 #define EASTPULL 250      /* how fast money comes or goes from back east: tenths of a percent of the money a year for every percent prices are off */
 #define FAILLOSS 35       /* percent of their deposits people lose when a bank fails */
-#define WORLDPOINTS 26
+#define WORLDPOINTS 27
 #define HOLDYEARS 2       /* years of what they make rich people keep. They put the rest into workshops and shops */
 #define DEPOSITCUT 75     /* percent of the interest it got the bank can pay out on deposits, at most */
 
@@ -72,10 +72,12 @@ const char* ledger_names[LEDGERLINES]={
     "Loans paid back","Interest paid","Interest on deposits","Bank dividends","Lost in bank failures","Put into a new bank"
 };
 
+int reserve_on=0; /* 1 once there's a Federal Reserve. politics.c sets it */
+
 /* about what prices did around the country in the 1800s, with 1000 as 1800, without the wars. politics.c puts the wars
 on top with war_level. It goes in a straight line between these */
-const int world_years[WORLDPOINTS]={ 1800,1809,1814,1816,1819,1821,1830,1837,1839,1843,1847,1849,1854,1857,1861,1864,1865,1869,1873,1879,1882,1886,1890,1896,1899,1910 };
-const int world_levels[WORLDPOINTS]={ 1000,930,900,880,850,790,710,830,840,580,690,640,840,860,690,700,700,720,740,700,800,640,640,520,580,700 };
+const int world_years[WORLDPOINTS]={ 1800,1809,1814,1816,1819,1821,1830,1837,1839,1843,1847,1849,1854,1857,1861,1864,1865,1869,1873,1879,1882,1886,1890,1896,1899,1910,1913 };
+const int world_levels[WORLDPOINTS]={ 1000,930,900,880,850,790,710,830,840,580,690,640,840,860,690,700,700,720,740,700,800,640,640,520,580,700,690 };
 
 /* prices back east in a year */
 int world_level_for(int year) {
@@ -498,6 +500,11 @@ void bank_after(struct county* county,int year) {
         bank->capital-=dividend;
         bank->cash[JOBRICHFOLKS]+=dividend;
         bank->ledger[LEDGERDIVIDENDS]+=dividend;
+    }
+    /* the Federal Reserve stops a run on a bank that's still good for its money, but not one that's broke */
+    if (bank->panic&&reserve_on&&bank->capital>=0) {
+        bank->panic=0;
+        county_news(county,"The Federal Reserve lent ",bank_name(county)," cash, so the run on it stopped.","");
     }
     if (bank->capital<0||bank->panic) { bank_fail(county); }
 

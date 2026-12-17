@@ -346,9 +346,9 @@ void how_to_play(int* ans) {
 
 /* ─── starting a game ───────────────────────────────────────────── */
 
-const char* length_options[]={ "Short","Medium","The Whole Century" };
-const char* length_abouts[]={ "1800 to 1825","1800 to 1850","1800 to 1900" };
-const int length_last_years[]={ 1824,1849,1899 };
+const char* length_options[]={ "Short","Medium","The Long Haul" };
+const char* length_abouts[]={ "1800 to 1825","1800 to 1850","1800 to 1922" };
+const int length_last_years[]={ 1824,1849,LASTYEAR };
 const char* play_options[]={ "Play","Just Watch" };
 const char* play_abouts[]={ "You make every choice","The farm runs itself. Hit Enter for the next year, or type end to skip to the end" };
 
@@ -356,7 +356,7 @@ const char* play_abouts[]={ "You make every choice","The farm runs itself. Hit E
 void new_game_setup(struct game* game,int* ans) {
     int pick,n;
     nation_start();
-    nation_prices();
+    nation_prices(1799);
     labor_start();
     freight_start();
     new_game(game);

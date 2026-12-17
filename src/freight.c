@@ -18,7 +18,8 @@ at 1800 prices, so it can be next to the price of a crop.
 shipping.c runs the year and the events, and shipscreen.c has the Shipping screens.
 */
 
-#define GAMEYEARS 101       /* 1800 to 1900 */
+#define LASTYEAR 1921       /* the last year of the longest game. It's 1922 when you retire */
+#define GAMEYEARS (LASTYEAR-1800+2) /* 1800 to the year you retire */
 #define FREIGHTYEARS GAMEYEARS
 #define ROUTES 5
 #define ROUTEWAGON 0
@@ -123,6 +124,7 @@ struct freight {
     int reefer_year;       /* refrigerator cars */
     int steamwagon_year;
     int motor_year;
+    int paved_year;        /* the roads get paved for motor wagons */
     int markup;            /* percent of its costs the railroad charges */
     int rail_name;         /* rail_first and rail_last, picked once */
     int rail2_name;
@@ -226,6 +228,7 @@ int route_cost(int route,int year) {
     if (route==ROUTEWAGON) {
         cost=ROADTOLLS+ROADHAULS*team_haul(freight.team,year);
         if (year>=freight.road_year) { cost=cost*3/4; }
+        if (freight.paved_year>0&&year>=freight.paved_year) { cost=cost*3/4; }
     } else {
         cost=with_fuel(route_base(route,year),route_table[route].fuel_pct,route_fuel(route,year));
         if (route==ROUTERAIL&&freight.grange) { cost=cost*85/100; }
@@ -240,6 +243,7 @@ int merchant_cost(int route,int year) {
     if (route==ROUTEWAGON) {
         cost=ROADTOLLS+ROADHAULS*standard_haul();
         if (year>=freight.road_year) { cost=cost*3/4; }
+        if (freight.paved_year>0&&year>=freight.paved_year) { cost=cost*3/4; }
         return cost;
     }
     return route_base(route,year)+standard_haul();
@@ -341,6 +345,7 @@ void freight_history() {
     freight.road_year=1833;freight.erie_year=1825;freight.canal_vote=1825;freight.canal_year=1832;
     freight.steam_year=1817;freight.coal_year=1850;freight.flat_last=1862;freight.rail_year=1851;freight.rail2_year=1856;
     freight.granger_year=1874;freight.icc_year=1887;freight.reefer_year=1881;freight.steamwagon_year=1870;freight.motor_year=1895;
+    freight.paved_year=1916;
     freight.rail_name=0;freight.rail2_name=RAILNAMES+1;
 }
 
@@ -366,6 +371,7 @@ void freight_start() {
     freight.rail_name=rand_range(0,RAILNAMES*RAILNAMES-1);
     freight.rail2_name=(freight.rail_name+rand_range(1,RAILNAMES-1)*(RAILNAMES+1))%(RAILNAMES*RAILNAMES);
     freight.motor_name=rand_range(0,MOTORNAMES-1);
+    freight.paved_year=rand_range(1911,1921);
 }
 
 /* what every way cost this year, for the graph */

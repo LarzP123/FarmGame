@@ -31,7 +31,7 @@ The events about slavery are told plainly. There's no way to own anyone, and not
 #define PLACEWEST 1
 #define PLACEGOLD 2
 #define PLACEWAR 3
-#define KIDPLACES 12
+#define KIDPLACES 13
 
 struct kid_place {
     const char* went;   /* "Ezekiel moved to town to work at the mill." */
@@ -42,18 +42,19 @@ struct kid_place {
 };
 
 const struct kid_place kid_places[KIDPLACES]={
-    { "moved to town to work at the mill.","from the mill.",1800,1899,PLACEANY },
-    { "got married and started a farm down the road.","from down the road.",1800,1899,PLACEANY },
-    { "went west to claim land of their own.","from out west.",1800,1899,PLACEWEST },
+    { "moved to town to work at the mill.","from the mill.",1800,LASTYEAR,PLACEANY },
+    { "got married and started a farm down the road.","from down the road.",1800,LASTYEAR,PLACEANY },
+    { "went west to claim land of their own.","from out west.",1800,LASTYEAR,PLACEWEST },
     { "went to California to look for gold.","from California.",1849,1856,PLACEGOLD },
-    { "joined the army.","from the army.",1800,1899,PLACEWAR },
+    { "joined the army.","from the army.",1800,LASTYEAR,PLACEWAR },
     { "went to sea on a whaling ship.","from a whaling ship.",1800,1860,PLACEANY },
-    { "got a job on the railroad.","from the railroad.",1830,1899,PLACEANY },
-    { "became a schoolteacher in the next county.","from the next county.",1800,1899,PLACEANY },
-    { "opened a pie shop in town.","from the pie shop.",1800,1899,PLACEANY },
-    { "ran off with a traveling circus.","from the circus.",1800,1899,PLACEANY },
-    { "moved to the big city back east.","from back east.",1800,1899,PLACEANY },
-    { "went to work on a riverboat.","from the river.",1811,1899,PLACEANY }
+    { "got a job on the railroad.","from the railroad.",1830,LASTYEAR,PLACEANY },
+    { "became a schoolteacher in the next county.","from the next county.",1800,LASTYEAR,PLACEANY },
+    { "opened a pie shop in town.","from the pie shop.",1800,LASTYEAR,PLACEANY },
+    { "ran off with a traveling circus.","from the circus.",1800,LASTYEAR,PLACEANY },
+    { "moved to the big city back east.","from back east.",1800,LASTYEAR,PLACEANY },
+    { "went to work on a riverboat.","from the river.",1811,LASTYEAR,PLACEANY },
+    { "got a job building motor cars in a big factory.","from the motor car factory.",1908,LASTYEAR,PLACEANY }
 };
 
 #define CREWEVENTS 16
@@ -84,21 +85,21 @@ struct crew_event {
 
 const struct crew_event crew_events[CREWEVENTS]={
     { "Railroad Jobs",ORANGE,6,1830,1890 },
-    { "Hurt Hand",RED,5,1800,1899 },
-    { "Harvest Dance",YELLOW,5,1800,1899 },
-    { "Napping Hands",BROWN,4,1800,1899 },
-    { "Bunkhouse",BROWN,3,1800,1899 },
-    { "Sundays Off",WHITE,3,1800,1899 },
-    { "Newcomers",CYAN,5,1800,1899 },
-    { "Wedding",MAGENTA,3,1800,1899 },
-    { "Threshing Crew",GOLD,3,1850,1899 },
-    { "Union",RED,3,1869,1899 },
-    { "Barn Raising",GREEN,3,1800,1899 },
-    { "Chicken Thief",ORANGE,2,1800,1899 },
-    { "Singing Hand",YELLOW,2,1800,1899 },
-    { "Rival Farmer",ORANGE,3,1800,1899 },
-    { "Heat Wave",RED,3,1800,1899 },
-    { "Fishing Day",BLUE,2,1800,1899 }
+    { "Hurt Hand",RED,5,1800,LASTYEAR },
+    { "Harvest Dance",YELLOW,5,1800,LASTYEAR },
+    { "Napping Hands",BROWN,4,1800,LASTYEAR },
+    { "Bunkhouse",BROWN,3,1800,LASTYEAR },
+    { "Sundays Off",WHITE,3,1800,LASTYEAR },
+    { "Newcomers",CYAN,5,1800,LASTYEAR },
+    { "Wedding",MAGENTA,3,1800,LASTYEAR },
+    { "Threshing Crew",GOLD,3,1850,LASTYEAR },
+    { "Union",RED,3,1869,LASTYEAR },
+    { "Barn Raising",GREEN,3,1800,LASTYEAR },
+    { "Chicken Thief",ORANGE,2,1800,LASTYEAR },
+    { "Singing Hand",YELLOW,2,1800,LASTYEAR },
+    { "Rival Farmer",ORANGE,3,1800,LASTYEAR },
+    { "Heat Wave",RED,3,1800,LASTYEAR },
+    { "Fishing Day",BLUE,2,1800,LASTYEAR }
 };
 
 /* ─── helpers ───────────────────────────────────────────────────── */
