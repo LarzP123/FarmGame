@@ -161,6 +161,8 @@ void railroad_arrives(struct game* game,int* ans) {
     text_money(text,"It'll pay you $",pay);text_add(text," ");
     text_add(text,tr("Trains take a harvest to the city faster and cheaper than anything, and new people and farmers will pour in."));
     if (ship_ask(&info,text,"Sell them the strip","Make them go around",ans)==1) { game->money+=pay; }
+    /* a save from before shipping may have had the old Railroad Comes to Town already, and that brought people in */
+    if (event_slot("Railroad Comes to Town")>=0&&game->event_counts[event_slot("Railroad Comes to Town")]>0) { return; }
     game->market->population+=game->market->population/5;
     game->market->rival_total+=5;
 }

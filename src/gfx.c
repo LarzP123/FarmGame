@@ -349,15 +349,16 @@ void(*ui_draw_view)(int tab,int click)=NULL; /* draws the other tabs. They need 
 
 /* one tab. The one you're looking at is open at the bottom, so it joins the screen under it */
 void add_tab(int left_x,int width,const char* label,int tab,unsigned int color) {
+    int text_x=left_x+(width-8*(int)my_strlen(label))/2; /* in the middle, so tight tabs in long languages don't spill over */
     add_hitbox(left_x,TABY,width,TABH,TABCODE-tab);
     if (tab!=ui_tab) {
         gfx_rect_fill(left_x,TABY+4,width,TABH-4,NAVY);
         gfx_rect(left_x,TABY+4,width,TABH-4,GRAY);
-        gfx_draw_raw(left_x+10,TABY+13,label,color);
+        gfx_draw_raw(text_x,TABY+13,label,color);
         return;
     }
     gfx_rect(left_x,TABY,width,TABH,WHITE);
-    gfx_draw_raw(left_x+10,TABY+11,label,color);
+    gfx_draw_raw(text_x,TABY+11,label,color);
 }
 
 void ui_tab_bar() {
@@ -367,7 +368,7 @@ void ui_tab_bar() {
     for (tab=0;tab<TABCOUNT;tab++) { total+=8*(int)my_strlen((tab==TABHOME)?ui_home_title:tr(tab_labels[tab]))+pad+4; }
     if (total>SCREENW-2*UILEFT) { pad=8; } /* long titles in some languages */
     /* a really long title gets cut so the last tab still fits on the screen */
-    room=SCREENW-UILEFT-6-pad;
+    room=SCREENW-UILEFT-pad;
     for (tab=1;tab<TABCOUNT;tab++) { room-=8*(int)my_strlen(tr(tab_labels[tab]))+pad+4; }
     for (n=0;n<TABTITLELEN&&ui_home_title[n]!='\0'&&n<room/8;n++) { home[n]=ui_home_title[n]; }
     home[n]='\0';

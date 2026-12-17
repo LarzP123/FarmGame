@@ -134,7 +134,7 @@ const char* crop_way(struct crop* crop,int year,int* net) {
     return (route==NOROUTE)?"In town":route_table[route].name;
 }
 
-const char* crops_about="Shipped is what a harvest brings in the city after freight and what spoils on the way. Every more one of a crop you ship in a year gets 4% less. Tomatoes and squash spoil fast.";
+const char* crops_about="Shipped is what a harvest brings in the city after freight and what spoils on the way. Each extra harvest of one crop you ship in a year gets 4% less. Tomatoes and squash spoil fast.";
 
 /* ─── terminal ──────────────────────────────────────────────────── */
 

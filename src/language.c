@@ -243,7 +243,7 @@ const struct phrase phrases[]={
     { "Bank Loan","Prestamo del Banco","Pret de la Banque","Bankkredit" },
     { "Year Report","Informe Anual","Bilan de l'Annee","Jahresbericht" },
     { "Headlines","Titulares","Gros Titres","Schlagzeilen" },
-    { "This Year","Esta Temporada","Cette Annee","Dieses Jahr" },
+    { "This Year","Este Ano","Annee","Dieses Jahr" },
     { "The buttons on the left show graphs of how things have been going","Los botones de la izquierda muestran graficas de como van las cosas","Les boutons a gauche montrent des graphiques de comment ca se passe","Die Knoepfe links zeigen Grafiken, wie es so laeuft" },
     { "What to Plant","Que Plantar","Quoi Planter","Was Pflanzen" },
     { "Pick a crop","Elige un cultivo","Choisissez une culture","Waehle eine Pflanze" },
@@ -1151,7 +1151,7 @@ const struct phrase phrases[]={
     { "Hands working","Peones trabajando","Ouvriers au travail","Arbeitende Knechte" },
     { "Wages go by the cents a year on the left, at 1800 prices. Hands go by the numbers on the right","Los sueldos van con los centavos al ano de la izquierda, a precios de 1800. Los peones, con los numeros de la derecha","Les salaires suivent les cents par an a gauche, aux prix de 1800. Les ouvriers suivent les nombres a droite","Loehne gehen nach den Cent pro Jahr links, zu Preisen von 1800. Knechte nach den Zahlen rechts" },
     { "of going","del corriente","du courant","vom Ueblichen" },
-    { "Workers","Trabajadores","Ouvriers","Arbeiter" },
+    { "Workers","Peones","Ouvriers","Arbeiter" },
     { "Pay more and the hands work harder and stay. Pay less and they get fed up","Paga mas y los peones trabajan mas y se quedan. Paga menos y se hartan","Payez plus et les ouvriers travaillent mieux et restent. Payez moins et ils en ont assez","Zahl mehr, und die Knechte arbeiten haerter und bleiben. Zahl weniger, und sie haben genug" },
     { "You'll pay","Pagaras el","Vous paierez","Du zahlst" },
     { "of the going wage","del sueldo corriente","du salaire courant","des ueblichen Lohns" },
@@ -1358,13 +1358,13 @@ const struct phrase phrases[]={
     { "Corn shipped","Maiz enviado","Mais expedie","Mais verschickt" },
     { "Ship in past","Traen pasado el","Import au-dela de","Einfuhr ab" },
     { "Buy up under","Compran bajo el","Achat sous","Aufkauf unter" },
-    { "Shipping","Transporte","Expedition","Versand" },
+    { "Shipping","Envios","Fret","Versand" },
     { "Cheap freight means better prices for what you grow, and cheaper goods from the city","Un flete barato da mejores precios a lo que cultivas y mercancias mas baratas de la ciudad","Un fret bon marche donne de meilleurs prix pour vos recoltes et des marchandises moins cheres","Billige Fracht heisst bessere Preise fuer deine Ernte und billigere Waren aus der Stadt" },
     { "You bought","Compraste","Vous avez achete","Du hast gekauft" },
     { "You can't buy that one now","Ahora no puedes comprar ese","Vous ne pouvez pas l'acheter maintenant","Das kannst du jetzt nicht kaufen" },
     { "Rivers, canals, railroads and your team","Rios, canales, ferrocarriles y tus animales","Fleuves, canaux, chemins de fer et votre attelage","Fluesse, Kanaele, Eisenbahnen und dein Gespann" },
     { "You ran them off and kept everything","Los echaste y conservaste todo","Vous les avez chasses et avez tout garde","Du hast sie verjagt und alles behalten" },
-    { "Shipped is what a harvest brings in the city after freight and what spoils on the way. Every more one of a crop you ship in a year gets 4% less. Tomatoes and squash spoil fast","Enviado es lo que una cosecha saca en la ciudad tras el flete y lo que se estropea en el camino. Cada cosecha mas del mismo cultivo que envias en un ano saca un 4% menos. Los tomates y la calabaza se estropean rapido","Expedie, c'est ce que rapporte une recolte en ville apres le fret et ce qui s'abime en route. Chaque recolte de plus d'une meme culture expediee dans l'annee rapporte 4% de moins. Tomates et courges s'abiment vite","Verschickt ist, was eine Ernte in der Stadt nach Fracht und Verderb bringt. Jede weitere Ernte derselben Frucht im Jahr bringt 4% weniger. Tomaten und Kuerbis verderben schnell" },
+    { "Shipped is what a harvest brings in the city after freight and what spoils on the way. Each extra harvest of one crop you ship in a year gets 4% less. Tomatoes and squash spoil fast","Enviado es lo que una cosecha saca en la ciudad tras el flete y lo que se estropea en el camino. Cada cosecha extra de un mismo cultivo que envias en un ano saca un 4% menos. Los tomates y la calabaza se estropean rapido","Expedie, c'est ce que rapporte une recolte en ville apres le fret et ce qui s'abime en route. Chaque recolte en plus d'une meme culture expediee dans l'annee rapporte 4% de moins. Tomates et courges s'abiment vite","Verschickt ist, was eine Ernte in der Stadt nach Fracht und Verderb bringt. Jede weitere Ernte derselben Frucht im Jahr bringt 4% weniger. Tomaten und Kuerbis verderben schnell" },
     { NULL,NULL,NULL,NULL }
 };
 

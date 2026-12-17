@@ -259,7 +259,7 @@ Every harvest has to get somewhere. The routes and teams are in `src/freight.c`,
     moves around a lot from 1860 on. A machine starts out worse than horses, and the efficiency on the Team screen shows when it
     gets better.
 - What a harvest brings when you ship it is the city's price, minus the freight, minus what spoils on the way. Tomatoes and
-  squash spoil fast. Every more harvest of the same crop you ship in a year gets 4% less in the city, the same way planting
+  squash spoil fast. Each extra harvest of the same crop you ship in a year gets 4% less in the city, the same way planting
   more of a crop makes it sell for less in town. Every crop goes the best way, or you can make everything go one way, or sell
   it all in town. Your harvests still count in the town's supply either way.
 - The merchants ship things in once they cost 180% of the price back east, and buy things up once they cost under 60% of it,
