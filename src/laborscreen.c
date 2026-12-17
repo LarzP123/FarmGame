@@ -210,7 +210,7 @@ void print_workers_wages(struct game* game) {
     say("Year  Going   You pay  Crew  Morale\n");
     for (year=bigger(1800,game->year-9);year<=game->year;year++) {
         index=year-1800;
-        if (index<0||index>=LABORYEARS) { continue; }
+        if (index<0||index>=LABORYEARS||labor.past_going[index]==0) { continue; }
         text[0]='\0';
         text_add_int(text,year);text_add(text,"  ");text_add_wage(text,labor.past_going[index]);text_add(text,"   ");
         text_add_wage(text,labor.past_paid[index]);text_add(text,"    ");text_add_tenths(text,labor.past_crew[index]);
@@ -272,19 +272,32 @@ void gui_workers_family(struct game* game) {
     gui_bank_note(y+6,family_about,GRAY);
 }
 
+/* a line on the wages graph. Old saves have no workers before they were loaded, so it starts at the first year there's a record */
+void workers_series(const int* values,int count,int first,int top,unsigned int color) {
+    int i,x,y,last_x=0,last_y=0;
+    for (i=first;i<count;i++) {
+        x=graph_x(i,count);
+        y=graph_y(keep_between(values[i],0,top),0,bigger(top,1));
+        if (i>first) { gfx_line(last_x,last_y,x,y,color); }
+        if (count-first<=40||i==count-1) { gfx_rect_fill(x-1,y-1,3,3,color); }
+        last_x=x;last_y=y;
+    }
+}
+
 void gui_workers_wages(struct game* game) {
-    int count=nation_points(game->year),i,highest=300,low,high,tick,top=10,x,y;
-    for (i=0;i<count;i++) {
+    int count=nation_points(game->year),i,highest=300,low,high,tick,top=10,x,y,first=0;
+    while (first<count&&labor.past_going[first]==0) { first++; }
+    for (i=first;i<count;i++) {
         highest=bigger(highest,bigger(labor.past_going[i],labor.past_paid[i]));
         top=bigger(top,labor.past_crew[i]);
     }
     nice_range(0,highest,&low,&high,&tick);
     gui_graph_frame(low,high,tick,"Wages and your crew","",1800,count);
     top=right_axis(bigger((high-low)/bigger(tick,1),1),top,WHITE,1);
-    nation_series(labor.past_going,count,1,high,YELLOW);
-    nation_series(labor.past_paid,count,1,high,GREEN);
-    nation_series(labor.past_crew,count,1,top,WHITE);
-    nation_series(labor.past_family,count,1,top,MAGENTA);
+    workers_series(labor.past_going,count,first,high,YELLOW);
+    workers_series(labor.past_paid,count,first,high,GREEN);
+    workers_series(labor.past_crew,count,first,top,WHITE);
+    workers_series(labor.past_family,count,first,top,MAGENTA);
     y=GRAPHTOP+GRAPHH+20;
     x=GRAPHLEFT;
     legend_wrap(&x,&y,YELLOW,"Going wage");

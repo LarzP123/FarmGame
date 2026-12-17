@@ -356,7 +356,8 @@ Every game, played or watched, writes `farmgame_data.csv` next to the game with 
 that usually uses cheap stuff), Maker 2 (regular) and Maker 3 (the best).
 
 Money is in dollars, prices are $ a load like the Goods table, amounts are bushels and rates are percents. Like the log, every
-save gets a copy of it (`farmgame_save1_data.csv` and so on), and loading a game brings that copy back. The code is in
+save gets a copy of it (`farmgame_save1_data.csv` and so on), and loading a game brings that copy back. A save from an older
+Farm Game gets its rows moved under today's columns, with blanks for the ones it didn't have. The code is in
 `src/datafile.c`.
 
 # Contributing

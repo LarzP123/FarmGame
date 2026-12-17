@@ -84,6 +84,70 @@ char* read_whole_file(const char* path) {
     return text;
 }
 
+#define DATACOLS 600
+
+/* cuts one line of the data file at its commas, in place. Returns where the next line starts */
+char* data_split(char* text,char** cells,int* count) {
+    int n=0;
+    cells[n++]=text;
+    while (*text!='\0'&&*text!='\n') {
+        if (*text==','&&n<DATACOLS) { *text='\0';cells[n++]=text+1; }
+        if (*text=='\r') { *text='\0'; }
+        text++;
+    }
+    if (*text=='\n') { *text='\0';text++; }
+    *count=n;
+    return text;
+}
+
+/* the column in the old header with this name. When a name is in the header more than once, like Wheat Price for the crop
+   and the good, the second one here goes with the second one there */
+int data_old_column(char** names,int count,char** now,int column) {
+    int n,seen=0,before=0;
+    for (n=0;n<column;n++) { if (same_text(now[n],now[column])) { before++; } }
+    for (n=0;n<count;n++) {
+        if (!same_text(names[n],now[column])) { continue; }
+        if (seen==before) { return n; }
+        seen++;
+    }
+    return -1;
+}
+
+/* brings back a save's data file. A save from an older Farm Game has other columns, so its rows get moved under
+   today's header by name, and the new columns are left blank */
+int restore_data(struct game* game,const char* from_path) {
+    char header[DATALINE],line[DATALINE];
+    char *old=read_whole_file(from_path),*next,*names[DATACOLS],*cells[DATACOLS],*now[DATACOLS];
+    int where[DATACOLS],old_count,now_count,count,n,size;
+    void *file;
+    if (old==NULL) { return 0; }
+    header[0]='\0';
+    data_columns(header,game,1);
+    size=(int)my_strlen(header);
+    for (n=0;n<size&&old[n]==header[n];n++) { }
+    if (n==size) { mem_free(old);return copy_file(from_path,data_path); }
+    file=file_open(data_path,FILEWRITE);
+    if (file==0) { mem_free(old);return 0; }
+    file_write(file,header,size);
+    data_split(header,now,&now_count);
+    next=data_split(old,names,&old_count);
+    for (n=0;n<now_count;n++) { where[n]=data_old_column(names,old_count,now,n); }
+    while (*next!='\0') {
+        next=data_split(next,cells,&count);
+        if (count==1&&cells[0][0]=='\0') { continue; }
+        line[0]='\0';
+        for (n=0;n<now_count;n++) {
+            if (n>0) { text_add(line,","); }
+            if (where[n]>=0&&where[n]<count) { text_add(line,cells[where[n]]); }
+        }
+        text_add(line,"\n");
+        file_write(file,line,(int)my_strlen(line));
+    }
+    file_close(file);
+    mem_free(old);
+    return 1;
+}
+
 /* prints a whole file in the terminal, a chunk at a time */
 void print_file(const char* path) {
     char buf[4096];
@@ -958,7 +1022,7 @@ int load_menu(struct game* game,int* ans) {
     stop_log();
     copy_file(log_paths[slot],current_log_path);
     /* saves from before the data file start a new one */
-    if (!copy_file(data_paths[slot],data_path)) { data_start(game); }
+    if (!restore_data(game,data_paths[slot])) { data_start(game); }
     clear_screen();
     print_file(current_log_path);
     start_log(0);
