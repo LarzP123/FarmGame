@@ -6,5 +6,6 @@ obj/
 *.layout
 *.depend
 
-# Ignore saved games and logs
+# Ignore saved games, logs and data files
 farmgame_*.txt
+farmgame_*.csv

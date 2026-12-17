@@ -316,12 +316,16 @@ that makes it happen.
 
 # Saving
 
-The game saves itself at the start of every year to `farmgame_autosave.txt`. Pick 5-Save Game on the buy/sell farms menu to copy
+The game saves itself at the start of every year to `farmgame_autosave.csv`. Pick 5-Save Game on the buy/sell farms menu to copy
 that into one of 3 slots, or 6-Quit to Menu to stop playing. Load Game on the main menu lists every save with its year, money and
 farms. Saves are from the start of a year, so you play that year over again after loading.
 
-Saves are plain ASCII with one thing per line (the year, every farm, crop, market year, item, effect and History line, everybody in the county, the bank, the machine makers, the country, and your workers and kids), so you can open them
-and look. Everything the game prints in the terminal also goes into `farmgame_log.txt`, and every save gets a copy of the log.
+A save is one `.csv` (`farmgame_save1.csv` and so on). On top it has every year so far, one row a year, the same as
+`farmgame_data.csv`, so you can open it in a spreadsheet and graph it. Under the rows is the game itself, one thing per line,
+and each of those lines starts with `#` (the year, every farm, crop, market year, item, effect and History line, everybody in
+the county, the bank, the machine makers, the country, your workers and kids, and shipping). Graph the rows above the first `#`
+line; tools like pandas skip them with `comment='#'`. Loading reads the `#` lines and puts the rows back in
+`farmgame_data.csv`. Saves from an older Farm Game (a `.txt` with a `_data.csv` next to it) still load. Everything the game prints in the terminal also goes into `farmgame_log.txt`, and every save gets a copy of the log.
 Loading a game prints the whole log back out so you can scroll up and see everything that happened.
 
 # Languages
@@ -406,8 +410,8 @@ Every game, played or watched, writes `farmgame_data.csv` next to the game with 
 - every machine maker's reputation, materials and profit. The makers are different every game, so they're Maker 1 (the one
 that usually uses cheap stuff), Maker 2 (regular) and Maker 3 (the best).
 
-Money is in dollars, prices are $ a load like the Goods table, amounts are bushels and rates are percents. Like the log, every
-save gets a copy of it (`farmgame_save1_data.csv` and so on), and loading a game brings that copy back. A save from an older
+Money is in dollars, prices are $ a load like the Goods table, amounts are bushels and rates are percents. Every save is this
+same file with the game added at the bottom (see Saving), and loading a game brings its rows back. A save from an older
 Farm Game gets its rows moved under today's columns, with blanks for the ones it didn't have. The code is in
 `src/datafile.c`.
 
