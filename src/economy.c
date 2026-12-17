@@ -220,8 +220,10 @@ void market_harvest(struct market* market,struct farm* farms,struct crop* crops,
         grown[good]=rival_supply+player_farms_growing(farms,crop_n,effects)*100;
         demand_pct[good]=effect_percent(effects,EFFECTDEMAND,crop_n,100);
     }
+    county->bessemer=(year>=BESSEMERYEAR);
     bank_before(county,year);
     county_year(county,crops,grown,rival_grown,demand_pct,market->population,year);
+    if (year==BESSEMERYEAR) { county_news(county,"The first Bessemer converter in the country fired up. Steel takes a lot less iron and coal to make now.","","",""); }
     bank_after(county,year);
 
     crop_n=0;
@@ -487,10 +489,11 @@ void price_change_text(char* out,int now,int before) {
 
 void print_goods_table(struct county* county) {
     char text[20];
-    int good;
+    int good,n;
     say("\nEverything bought and sold in town this year. Loads, and $ a load\n");
     print_column("Good",16);print_column("Price",8);print_column("Normal",8);print_column("Made",9);print_column("Wanted",9);print_column("Shipped",9);say("+/-\n");
-    for (good=0;good<GOODCOUNT;good++) {
+    for (n=0;n<GOODCOUNT;n++) {
+        good=good_order[n];
         if (!county->have[good]) { continue; }
         print_column(good_table[good].name,16);
         text[0]='\0';text_add_char(text,'$');text_add_int(text,county->price[good]);print_raw_column(text,8);
@@ -506,10 +509,11 @@ void print_goods_table(struct county* county) {
 
 void print_townsfolk_table(struct county* county) {
     char text[20];
-    int n;
+    int n,row;
     say("\nEvery job in town and how it's doing\n");
     print_column("Job",16);print_column("People",8);print_column("Pay",7);print_column("Fed",7);print_column("Fun",7);print_column("Moved",8);say("Busy\n");
-    for (n=0;n<JOBCOUNT;n++) {
+    for (row=0;row<JOBCOUNT;row++) {
+        n=job_order[row];
         if (county->people[n]<10&&!(is_workshop(n)&&county->open[n])) { continue; }
         print_column(job_table[n].name,16);
         text[0]='\0';text_add_int(text,county->people[n]/10);print_raw_column(text,8);
@@ -848,7 +852,8 @@ int gui_goods_table(struct county* county) {
     gfx_draw_string(TABLEX,GRAPHTOP-15,"Everything bought and sold in town this year",WHITE);
     for (n=0;n<7;n++) { draw_cut(TABLEX+column[n],y,headers[n],(n==0)?14:7,GRAY); }
     y+=TABLEROW+2;
-    for (good=0;good<GOODCOUNT;good++) {
+    for (n=0;n<GOODCOUNT;n++) {
+        good=good_order[n];
         if (!county->have[good]) { continue; }
         draw_cut(TABLEX,y,good_table[good].name,14,good_table[good].color);
         text[0]='\0';text_add_char(text,'$');text_add_int(text,county->price[good]);
@@ -883,13 +888,14 @@ int gui_townsfolk_table(struct county* county) {
     const int column[7]={ 0,120,176,232,288,344,408 };
     const char* headers[7]={ "Job","People","Pay","Fed","Fun","Moved","Busy" };
     char text[20];
-    int n,y=GRAPHTOP;
+    int n,row,y=GRAPHTOP;
 
     text[0]='\0';text_add_int(text,county_total(county)/10);
     gfx_draw_raw(gfx_draw_string(TABLEX,GRAPHTOP-15,"Every job in town. Population:",WHITE)+8,GRAPHTOP-15,text,YELLOW);
     for (n=0;n<7;n++) { draw_cut(TABLEX+column[n],y,headers[n],(n==0)?14:6,GRAY); }
     y+=TABLEROW+2;
-    for (n=0;n<JOBCOUNT;n++) {
+    for (row=0;row<JOBCOUNT;row++) {
+        n=job_order[row];
         if (county->people[n]<10&&!(is_workshop(n)&&county->open[n])) { continue; }
         draw_cut(TABLEX,y,job_table[n].name,14,job_color(n));
         text[0]='\0';text_add_int(text,county->people[n]/10);

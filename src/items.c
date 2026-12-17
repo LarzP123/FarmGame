@@ -109,15 +109,34 @@ const struct item_info items_table[ITEMCOUNT]={
     /* End comma spacing override */
 };
 
+/* the machines get made in town by MAKERCOUNT makers. makers.c has who they are */
+#define MAKERCOUNT 3
+#define MAKERYEARS 30   /* years of reputations the makers screen shows */
+#define NOMAKER -1      /* a salesman brought it */
+#define GRADES 3
+#define GRADECHEAP 0
+#define GRADEREGULAR 1
+#define GRADEBEST 2
+
 struct items {
     int arrive_year[ITEMCOUNT]; /* when a salesman brings it to the General Store. 0 if one never does this game */
     int price[ITEMCOUNT];       /* prices are a little different every game */
     int in_stock[ITEMCOUNT];
     int owned[ITEMCOUNT];       /* things bought one farm at a time are in the farms' upgrades instead */
+    int made_by[ITEMCOUNT];     /* the maker of the one you own, or NOMAKER */
+    int made_grade[ITEMCOUNT];  /* and what grade of materials it's made of */
+    int rep[MAKERCOUNT];        /* every maker's reputation, 0 to 100 */
+    int grade[MAKERCOUNT];      /* the grade of materials it's using right now */
+    int in_use[MAKERCOUNT];     /* tenths of the machines it made that the rival farms are using */
+    int sold[MAKERCOUNT];       /* tenths of machines it sold this year */
+    int broke[MAKERCOUNT];      /* and that broke this year */
+    int past_count;
+    int past_year[MAKERYEARS];             /* newest first */
+    int past_rep[MAKERCOUNT*MAKERYEARS];   /* MAKERYEARS of reputations for each maker */
 };
 
-/* what something in the store costs this year. It all comes from back east, so it costs what it does there */
-int item_price(struct items* items,int item) {
+/* what something in the store costs when it comes from back east. Machines made in town go by makers.c instead */
+int item_east_price(struct items* items,int item) {
     return bigger(east_dollars(items->price[item]),1);
 }
 
@@ -129,7 +148,16 @@ void create_items(struct items* items) {
         items->price[n]=items_table[n].price*rand_range(80,120)/100;
         items->in_stock[n]=0;
         items->owned[n]=0;
+        items->made_by[n]=NOMAKER;
+        items->made_grade[n]=GRADEREGULAR;
     }
+    for (n=0;n<MAKERCOUNT;n++) {
+        items->rep[n]=35+n*20;
+        items->grade[n]=n; /* maker n starts out with grade n. They're in that order */
+        items->in_use[n]=200;
+        items->sold[n]=0;items->broke[n]=0;
+    }
+    items->past_count=0;
 }
 
 /* makes sure an item shows up within a few years, even if it wasn't going to this game */

@@ -12,7 +12,7 @@ extern void log_bytes(const char* buf,int size);
 #include "gfx.c"
 #include "initfarmsetup.c"
 #include "economy.c"
-#include "items.c"
+#include "makers.c"
 
 /* prints spaces until a column that started str_len chars ago is width wide. Always at least one, so words never run together */
 void pad_column(int str_len,int width) {

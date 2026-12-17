@@ -925,6 +925,7 @@ void event_traveling_salesman(struct game* game,const struct event_info* event,i
         } else {
             game->money-=price;
             game->effects=give_item(&game->items,farm,item,game->effects);
+            game->items.made_by[item]=NOMAKER;game->items.made_grade[item]=GRADEREGULAR; /* who knows who made it */
             text_add(text,"You bought the ");text_add(text,items_table[item].name);text_add(text,". He was gone before you could ask for a receipt.");
         }
         tell_event(event,text,ans);

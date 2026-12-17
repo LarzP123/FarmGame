@@ -30,6 +30,8 @@ int play_game(struct game* game,int* ans) {
         stock_arrivals(game,ans);
         year_events_done();
         market_harvest(game->market,game->farms,game->crops,game->effects,game->year);
+        makers_year(&game->items,game->market,game->year);
+        tools_wear(game);
         game->money+=farm_growth_effects(game->farms,game->crops,game->effects,&game->items);
         game->money-=expenses_effects(game->farms,game->effects,game->crops,&game->items);
         game->money+=bank_interest(game->market,game->money);

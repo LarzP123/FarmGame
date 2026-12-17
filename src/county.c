@@ -34,8 +34,8 @@ Before you show up, county_settle works out how much each job makes and how many
 out about even. Then you show up with your farms and mess it all up.
 */
 
-#define GOODCOUNT 26
-#define JOBCOUNT 20
+#define GOODCOUNT 27
+#define JOBCOUNT 21
 #define NEEDCOUNT 10
 #define FOLKCLASSES 3
 #define NOGOOD -1
@@ -103,12 +103,18 @@ out about even. Then you show up with your farms and mess it all up.
 #define GOODCIGARS 23
 #define GOODCANNED 24
 #define GOODBRITTLE 25
+#define GOODSTEEL 26 /* new goods go on the end so older saves still line up */
 
 #define JOBFARMHANDS 0
+#define JOBLUMBERJACKS 3
 #define JOBCOALMINERS 4
+#define JOBIRONMINERS 5
+#define JOBBLACKSMITHS 13
 #define JOBSHOPKEEPERS 17
 #define JOBRICHFOLKS 18
 #define JOBDRIFTERS 19
+#define JOBSTEELWORKERS 20 /* new jobs go on the end too */
+#define BESSEMERYEAR 1864 /* the first Bessemer converter in the country. Steel takes a lot less iron and coal after that */
 
 struct good_info {
     const char* name;
@@ -146,8 +152,12 @@ const struct good_info good_table[GOODCOUNT]={
     { "Tools",120,TIEREVERY,0,0,GIVELITTLE,GRAY },
     { "Cigars",130,TIERFUN,0,0,GIVEALL,OLIVE },
     { "Canned Goods",80,TIERFUN,0,0,GIVELOTS,RED },
-    { "Peanut Brittle",75,TIERFUN,0,0,GIVEALL,BROWN }
+    { "Peanut Brittle",75,TIERFUN,0,0,GIVEALL,BROWN },
+    { "Steel",150,TIERINPUT,0,0,GIVESOME,CYAN }
 };
+
+/* the order the Goods table goes in, so Steel is next to Iron */
+const int good_order[GOODCOUNT]={ 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,26,15,16,17,18,19,20,21,22,23,24,25 };
 
 struct job_info {
     const char* name;
@@ -175,21 +185,26 @@ const struct job_info job_table[JOBCOUNT]={
     { "Moonshiners",GOODWHISKEY,GOODCORN,100,NOGOOD,0,NOGOOD,0,CLASSMIDDLE },
     { "Seamstresses",GOODCLOTHES,GOODWOOL,80,GOODCOTTON,50,NOGOOD,0,CLASSMIDDLE },
     { "Carpenters",GOODFURNITURE,GOODTIMBER,120,NOGOOD,0,NOGOOD,0,CLASSMIDDLE },
-    { "Blacksmiths",GOODTOOLS,GOODIRON,80,NOGOOD,0,GOODCOAL,40,CLASSMIDDLE },
+    { "Blacksmiths",GOODTOOLS,GOODIRON,80,GOODSTEEL,30,GOODCOAL,40,CLASSMIDDLE },
     { "Cigar Rollers",GOODCIGARS,GOODTOBACCO,80,NOGOOD,0,NOGOOD,0,CLASSMIDDLE },
     { "Canners",GOODCANNED,GOODTOMATOES,50,NOGOOD,0,GOODBEANS,50,CLASSMIDDLE },
     { "Candy Makers",GOODBRITTLE,GOODPEANUTS,80,NOGOOD,0,NOGOOD,0,CLASSMIDDLE },
     { "Shopkeepers",NOGOOD,NOGOOD,0,NOGOOD,0,NOGOOD,0,CLASSMIDDLE },
     { "Rich People",NOGOOD,NOGOOD,0,NOGOOD,0,NOGOOD,0,CLASSRICH },
-    { "Drifters",NOGOOD,NOGOOD,0,NOGOOD,0,NOGOOD,0,CLASSPOOR }
+    { "Drifters",NOGOOD,NOGOOD,0,NOGOOD,0,NOGOOD,0,CLASSPOOR },
+    { "Steelworkers",GOODSTEEL,GOODIRON,120,NOGOOD,0,GOODCOAL,80,CLASSMIDDLE }
 };
+
+/* the order jobs go in: the Jobs table, and the order workshops make things in. The Steelworkers go right after the
+Iron Miners, so there's Steel by the time the Blacksmiths need it */
+const int job_order[JOBCOUNT]={ 0,1,2,3,4,5,20,6,7,8,9,10,11,12,13,14,15,16,17,18,19 };
 
 /* the big company that buys out everybody else doing a job, when one does */
 const char* trust_table[JOBCOUNT]={
     NULL,"Big Bessie Dairy Co.","The Codfish Combine","Timber Tom's Lumber Trust","The Coal Company","Consolidated Iron & Rust",
     "The Wool Ring","The Great Flour Trust","Loaf Brothers Bread Co.","Granny Mae's Pie Empire","The Whiskey Ring",
     "The Button Syndicate","Chair & Sons Furniture","Anvil Jack's Tool Concern","The Cigar Syndicate","The Tin Can Trust",
-    "Sugar Baron Pete",NULL,NULL,NULL
+    "Sugar Baron Pete",NULL,NULL,NULL,"Big Bertha's Steel Trust"
 };
 
 const char* give_text[5]={
@@ -314,6 +329,7 @@ struct county {
     int monopoly[JOBCOUNT];   /* years one company has done all of it, or 0 */
     int hold[JOBCOUNT];       /* percent of what they could make that they do make. A monopoly holds back */
     int farmhands_per_farm;   /* tenths */
+    int bessemer;             /* 1 once the Bessemer process gets here */
     int base_food_cost;       /* cents for 100 bushels of the usual food at normal prices */
     int curves_ready;         /* 0 until there's been a harvest to work the curves out from */
     int curve_buy[GOODCOUNT][CURVEPOINTS];  /* bushels the town and the city would buy at each of curve_pct */
@@ -538,6 +554,7 @@ int job_inputs(struct county* county,int job,const int* price,int* goods,int* pe
     if (share<100) { goods[count]=info->input;per[count]=info->input_per*(100-share)/100;count++; }
     if (share>0) { goods[count]=info->other;per[count]=info->other_per*share/100;count++; }
     if (info->input_2!=NOGOOD) { goods[count]=info->input_2;per[count]=info->input_2_per;count++; }
+    if (job==JOBSTEELWORKERS&&county->bessemer) { per[0]=per[0]*105/120;per[count-1]=per[count-1]*30/80; }
     return count;
 }
 
@@ -638,7 +655,7 @@ void folk_wants(struct county* county,int job,int budget,const int* price,const 
 grown[] is what farms grew and miners dug up. supply[] comes back with what workshops made added */
 void county_try(struct county* county,const int* price,const int* budget,const int* grown,const int* demand_pct,int* supply,int* demand,int* out,int* shipped) {
     int weights[GOODCOUNT],want[GOODCOUNT],input_want[GOODCOUNT],plan[JOBCOUNT],goods[3],per[3];
-    int good,n,k,count,food_cost,fed,fun,fill,pct;
+    int good,n,row,k,count,food_cost,fed,fun,fill,pct;
 
     food_weights(county,price,weights);
     food_cost=food_price(price,weights);
@@ -661,7 +678,8 @@ void county_try(struct county* county,const int* price,const int* budget,const i
         if (county->have[good]) { shipped[good]=ship_in(good,price[good],demand[good]); }
     }
     /* workshops make what their stuff lets them. The mill goes before the bakery so there's flour */
-    for (n=0;n<JOBCOUNT;n++) {
+    for (row=0;row<JOBCOUNT;row++) {
+        n=job_order[row];
         if (plan[n]==0) { continue; }
         fill=100;
         count=job_inputs(county,n,price,goods,per);
@@ -1036,7 +1054,8 @@ void county_monopolies(struct county* county) {
         }
     }
     if (count>=MAXMONOPOLIES||county->wealth[JOBRICHFOLKS]<150||rand_range(1,100)>14) { return; }
-    n=rand_range(1,JOBSHOPKEEPERS-1);
+    n=rand_range(1,JOBSHOPKEEPERS);
+    if (n==JOBSHOPKEEPERS) { n=JOBSTEELWORKERS; }
     if (trust_table[n]==NULL||!county->open[n]||county->people[n]<30||county->monopoly[n]) { return; }
     county->monopoly[n]=1;
     county_news(county,trust_table[n]," bought out all the other ",job_table[n].name,". Now they set the price.");
@@ -1171,7 +1190,7 @@ void county_plan(struct county* county,int growth,int* population,int* rival_tot
 prices, and how many folks do each job so there's about enough of everything. Sets the rival farms to grow what the town eats */
 void county_settle(struct county* county,struct crop* crops,int* population,int* rival_total) {
     int weights[GOODCOUNT],demand[GOODCOUNT],want[GOODCOUNT],goods[3],per[3],base_need[FOLKCLASSES];
-    int n,k,good,loop,count,folk_class,pop=smaller(*population,MAXFOLKS)*10,total=1,wage,value,made,fed,fun,crop_count=0,crop_sum=0,scale;
+    int n,row,k,good,loop,count,folk_class,pop=smaller(*population,MAXFOLKS)*10,total=1,wage,value,made,fed,fun,crop_count=0,crop_sum=0,scale;
     struct crop *crop_iter;
 
     mem_set(county,0,sizeof(struct county));
@@ -1211,7 +1230,8 @@ void county_settle(struct county* county,struct crop* crops,int* population,int*
             for (good=0;good<GOODCOUNT;good++) { demand[good]+=part_of(want[good],county->people[n],1000); }
         }
         /* the last workshops first, so what they need counts for the ones before them */
-        for (n=JOBCOUNT-1;n>=0;n--) {
+        for (row=JOBCOUNT-1;row>=0;row--) {
+            n=job_order[row];
             good=job_table[n].makes;
             if (good==NOGOOD||!county->open[n]) { continue; }
             made=demand[good];

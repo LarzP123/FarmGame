@@ -18,7 +18,8 @@ and loading a game prints the whole thing back out so you can scroll up and see 
 Saves are plain text with one thing per line, so you can open them up and look (or cheat).
 */
 
-#define SAVEVERSION 4 /* 2 added the History, 3 the County, 4 the Bank */
+#define SAVEVERSION 5 /* 2 added the History, 3 the County, 4 the Bank, 5 Steel and the machine makers */
+#define OLDGOODS 26   /* goods before version 5 */
 #define BANKNUMBERS 35
 #define SAVESLOTS 3
 #define SAVELINELEN 1024
@@ -209,6 +210,21 @@ void write_bank(void* file,char* line,struct bank* bank) {
     write_ints(file,line,"BANKM2",bank->past_m2,MONEYYEARS);
 }
 
+/* who makes the machines, and who made yours */
+void write_makers(void* file,char* line,struct items* items) {
+    text_add(line,"MAKERS");line_int(line,items->past_count);
+    write_line(file,line);
+    write_ints(file,line,"MADEBY",items->made_by,ITEMCOUNT);
+    write_ints(file,line,"MADEGRADE",items->made_grade,ITEMCOUNT);
+    write_ints(file,line,"MAKERREP",items->rep,MAKERCOUNT);
+    write_ints(file,line,"MAKERGRADE",items->grade,MAKERCOUNT);
+    write_ints(file,line,"MAKERUSE",items->in_use,MAKERCOUNT);
+    write_ints(file,line,"MAKERSOLD",items->sold,MAKERCOUNT);
+    write_ints(file,line,"MAKERBROKE",items->broke,MAKERCOUNT);
+    write_ints(file,line,"MAKERYEAR",items->past_year,MAKERYEARS);
+    write_ints(file,line,"MAKERPAST",items->past_rep,MAKERCOUNT*MAKERYEARS);
+}
+
 int write_save(struct game* game,const char* path) {
     char line[SAVELINELEN];
     struct market_year *market_year;
@@ -293,6 +309,7 @@ int write_save(struct game* game,const char* path) {
 
     write_county(file,line,&game->market->county);
     write_bank(file,line,&game->market->county.bank);
+    write_makers(file,line,&game->items);
     text_add(line,"END");
     write_line(file,line);
     file_close(file);
@@ -373,8 +390,29 @@ void read_ints(struct reader* reader,const char* tag,int* nums,int max) {
     }
 }
 
-void read_county(struct reader* reader,struct county* county) {
+/* after the MAKERS tag */
+void read_makers(struct reader* reader,struct items* items) {
     int n;
+    items->past_count=keep_between(read_int(reader),0,MAKERYEARS);
+    read_ints(reader,"MADEBY",items->made_by,ITEMCOUNT);
+    read_ints(reader,"MADEGRADE",items->made_grade,ITEMCOUNT);
+    read_ints(reader,"MAKERREP",items->rep,MAKERCOUNT);
+    read_ints(reader,"MAKERGRADE",items->grade,MAKERCOUNT);
+    read_ints(reader,"MAKERUSE",items->in_use,MAKERCOUNT);
+    read_ints(reader,"MAKERSOLD",items->sold,MAKERCOUNT);
+    read_ints(reader,"MAKERBROKE",items->broke,MAKERCOUNT);
+    read_ints(reader,"MAKERYEAR",items->past_year,MAKERYEARS);
+    read_ints(reader,"MAKERPAST",items->past_rep,MAKERCOUNT*MAKERYEARS);
+    for (n=0;n<ITEMCOUNT;n++) {
+        items->made_grade[n]=keep_between(items->made_grade[n],0,GRADES-1);
+        if (items->made_by[n]<NOMAKER||items->made_by[n]>=MAKERCOUNT) { items->made_by[n]=NOMAKER; }
+    }
+    for (n=0;n<MAKERCOUNT;n++) { items->grade[n]=keep_between(items->grade[n],0,GRADES-1); }
+}
+
+/* version is the save's. Before version 5 there were fewer goods */
+void read_county(struct reader* reader,struct county* county,int version) {
+    int n,goods=(version>=5)?GOODCOUNT:OLDGOODS;
     county->settled=read_int(reader);
     county->farmhands_per_farm=read_int(reader);
     county->base_food_cost=read_int(reader);
@@ -397,7 +435,7 @@ void read_county(struct reader* reader,struct county* county) {
     read_ints(reader,"MONOPOLY",county->monopoly,JOBCOUNT);
     read_ints(reader,"HOLD",county->hold,JOBCOUNT);
     read_ints(reader,"PASTYEAR",county->past_year,PASTYEARS);
-    for (n=0;n<GOODCOUNT;n++) {
+    for (n=0;n<goods;n++) {
         read_ints(reader,"CURVEBUY",county->curve_buy[n],CURVEPOINTS);
         read_ints(reader,"CURVESELL",county->curve_sell[n],CURVEPOINTS);
         read_ints(reader,"TRIED",county->round_price[n],CLEARROUNDS);
@@ -470,7 +508,7 @@ int read_save(struct game* game,const char* path) {
     struct farm *farm,*last_farm=NULL;
     struct effect *effect,*last_effect=NULL;
     char *text,word[20],history_text[HISTORYLEN];
-    int count,n,years,crop_n;
+    int count,n,years,crop_n,version;
 
     /* make a new game first, even if there's no save, so there's always something for end_game to clean up */
     new_game(game);
@@ -479,7 +517,8 @@ int read_save(struct game* game,const char* path) {
     reader.at=text;reader.broken=0;
 
     expect(&reader,"FARMGAME");
-    if (read_int(&reader)>SAVEVERSION) { reader.broken=1; }
+    version=read_int(&reader);
+    if (version>SAVEVERSION) { reader.broken=1; }
     read_int(&reader);read_int(&reader);read_int(&reader);
     expect(&reader,"GAME");
     game->year=read_int(&reader);
@@ -609,7 +648,7 @@ int read_save(struct game* game,const char* path) {
     /* saves from before version 3 don't have a County, so the town gets worked out from scratch. The rival farms
     change to fit it, since the old ones were picked for a much simpler market */
     if (same_text(word,"COUNTY")) {
-        read_county(&reader,&game->market->county);
+        read_county(&reader,&game->market->county,version);
         read_word(&reader,word,sizeof(word));
         county_refresh(&game->market->county,game->crops);
         /* saves from before version 4 don't have a Bank, so everybody starts out with about what they spend in a few
@@ -619,10 +658,21 @@ int read_save(struct game* game,const char* path) {
             read_bank(&reader,&game->market->county.bank);
             read_word(&reader,word,sizeof(word));
         }
+        /* saves from before version 5 don't have Steel. It starts out at its normal price */
+        if (version<5) {
+            bank_levels(&game->market->county);
+            game->market->county.price[GOODSTEEL]=normal_price(GOODSTEEL);
+            game->market->county.last_price[GOODSTEEL]=normal_price(GOODSTEEL);
+        }
     } else {
         market_settle(game->market,game->crops);
     }
     bank_levels(&game->market->county);
+    /* or who makes the machines, so the makers start out new */
+    if (same_text(word,"MAKERS")) {
+        read_makers(&reader,&game->items);
+        read_word(&reader,word,sizeof(word));
+    }
     if (!same_text(word,"END")) { reader.broken=1; }
 
     mem_free(text);
