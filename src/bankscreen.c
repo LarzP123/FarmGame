@@ -582,11 +582,13 @@ void bank_line(char* text,struct county* county) {
     text_add(text,". ");text_add(text,tr(bank_way_of(county)->about));
 }
 
-void bank_hint(struct county* county) {
-    char text[300];
-    bank_line(text,county);
-    text_add(text," ");text_add(text,tr("Every number here comes from everybody in town buying, selling, borrowing and paying back."));
-    ui_hint(text);
+/* which bank it is, under the buttons */
+void gui_bank_name(struct county* county,int y) {
+    char text[200];
+    y=gfx_draw_wrapped(UILEFT,y,UIBUTTONW/8,bank_name(county),GOLD);
+    text[0]='\0';
+    text_add(text,tr(bank_way_of(county)->name));text_add(text,". ");text_add(text,tr(bank_way_of(county)->about));
+    gfx_draw_wrapped(UILEFT,y+4,UIBUTTONW/8,text,GRAY);
 }
 
 void gui_bank(struct county* county,int view) {
@@ -595,7 +597,8 @@ void gui_bank(struct county* county,int view) {
     ui_screen("Bank",GOLD);
     for (n=0;n<BANKOPTIONS;n++) { ui_button(UITOP,n,bank_labels[n],NULL,view==n); }
     gui_bank_view(county,view);
-    bank_hint(county);
+    gui_bank_name(county,UITOP+BANKOPTIONS*UIROW+8);
+    ui_hint("Every number here comes from everybody in town buying, selling, borrowing and paying back.");
 }
 
 /* the Bank, from the Town menu. You stay until you pick Back */

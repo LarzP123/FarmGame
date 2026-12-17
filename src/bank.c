@@ -418,7 +418,7 @@ void bank_fail(struct county* county) {
     bank->panic=0;
     county_news(county,bank_name(county)," failed! People got back 65 cents for every dollar they had in it.","","");
     bank_draw(county);
-    county_news(county,bank_name(county)," opened up and took over its loans. ",bank_way_of(county)->about,"");
+    county_news(county,bank_name(county)," opened up and took over its loans. It's ",bank_way_of(county)->name,".");
 }
 
 /* everything that happens after the harvest: everybody gets paid and pays, money comes and goes from back east, loans get

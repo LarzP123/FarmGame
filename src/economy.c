@@ -223,7 +223,7 @@ void market_harvest(struct market* market,struct farm* farms,struct crop* crops,
     county->bessemer=(year>=BESSEMERYEAR);
     bank_before(county,year);
     county_year(county,crops,grown,rival_grown,demand_pct,market->population,year);
-    if (year==BESSEMERYEAR) { county_news(county,"The first Bessemer converter in the country fired up. Steel takes a lot less iron and coal to make now.","","",""); }
+    if (year==BESSEMERYEAR) { county_news(county,"The first Bessemer converter fired up. Steel takes a lot less iron and coal to make now.","","",""); }
     bank_after(county,year);
 
     crop_n=0;

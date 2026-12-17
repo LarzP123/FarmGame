@@ -462,7 +462,7 @@ const struct phrase phrases[]={
     { "of what you owed. Your last farm isn't worth more.","de lo que debias. Tu ultima granja no vale mas.","de ce que tu devais. Ta derniere ferme ne vaut pas plus.","von deinen Schulden. Deine letzte Farm ist nicht mehr wert." },
     { "Steel","Acero","Acier","Stahl" },
     { "Steelworkers","Obreros del acero","Ouvriers de l'acier","Stahlarbeiter" },
-    { "The first Bessemer converter in the country fired up. Steel takes a lot less iron and coal to make now.","El primer convertidor Bessemer del pais se encendio. Ahora el acero necesita mucho menos hierro y carbon.","Le premier convertisseur Bessemer du pays s'est allume. L'acier demande beaucoup moins de fer et de charbon maintenant.","Der erste Bessemer-Konverter im Land wurde angefeuert. Stahl braucht jetzt viel weniger Eisen und Kohle." },
+    { "The first Bessemer converter fired up. Steel takes a lot less iron and coal to make now.","Se encendio el primer convertidor Bessemer. El acero necesita mucho menos hierro y carbon.","Le premier convertisseur Bessemer s'allume. L'acier demande bien moins de fer et de charbon.","Der erste Bessemer-Konverter laeuft. Stahl braucht jetzt viel weniger Eisen und Kohle." },
     { "cheap","barato","bon marche","billig" },
     { "regular","normal","ordinaire","normal" },
     { "the best","el mejor","le meilleur","das beste" },
@@ -531,8 +531,8 @@ const struct phrase phrases[]={
     { "holds back all it can and makes everybody mad","guarda todo lo que puede y enoja a todos","en garde autant qu'il peut et enerve tout le monde","haelt so viel zurueck wie es kann und macht alle wuetend" },
     { "bought out all the other","compro a todos los demas","a rachete tous les autres","kaufte alle anderen auf:" },
     { "Now they set the price","Ahora ellos ponen el precio","Maintenant ils fixent le prix","Jetzt bestimmen sie den Preis" },
-    { "People got fed up with","La gente se harto de","Les gens en ont eu assez de","Die Leute hatten genug von" },
-    { "'s prices. The governor busted it up","y sus precios. El gobernador lo disolvio","et de ses prix. Le gouverneur l'a demantele","und seinen Preisen. Der Gouverneur hat es zerschlagen" },
+    { "People got fed up with","La gente se harto de","Les gens en ont eu assez de","Alle hatten genug von" },
+    { "'s prices. The governor busted it up"," y sus precios. El gobernador lo disolvio"," et de ses prix. Le gouverneur l'a demantele"," und seinen Preisen. Der Gouverneur zerschlug es" },
     { "The governor busted up","El gobernador disolvio","Le gouverneur a demantele","Der Gouverneur zerschlug" },
     { "Prices should come back down","Los precios deberian bajar","Les prix devraient redescendre","Die Preise sollten wieder sinken" },
     { "Steady","Firme","Stable","Bestaendig" },
@@ -542,7 +542,7 @@ const struct phrase phrases[]={
     { "Bold","Audaz","Audacieuse","Wagemutig" },
     { "Lends out almost everything it has.","Presta casi todo lo que tiene.","Prete presque tout ce qu'elle a.","Verleiht fast alles, was sie hat." },
     { "failed! People got back 65 cents for every dollar they had in it","quebro! La gente recupero 65 centavos por cada dolar que tenia","a fait faillite! Les gens ont recupere 65 cents par dollar","ist pleite! Die Leute bekamen 65 Cent fuer jeden Dollar zurueck" },
-    { "opened up and took over its loans","abrio y se quedo con sus prestamos","a ouvert et a repris ses prets","hat eroeffnet und die Kredite uebernommen" },
+    { "opened up and took over its loans. It's","abrio y se quedo con sus prestamos. Es","a ouvert et a repris ses prets. Elle est","hat eroeffnet und die Kredite uebernommen. Sie ist" },
     { NULL,NULL,NULL,NULL }
 };
 

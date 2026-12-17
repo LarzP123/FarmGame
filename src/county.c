@@ -238,9 +238,9 @@ struct trust_way {
 
 const struct trust_way trust_ways[TRUSTWAYS]={
     { "holds some back to keep the price up",40,100 },
-    { "holds back a little and stays out of trouble",70,50 },
-    { "has the governor in its pocket",55,30 },
-    { "holds back all it can and makes everybody mad",40,180 }
+    { "holds back a little and stays out of trouble",70,70 },
+    { "has the governor in its pocket",55,50 },
+    { "holds back all it can and makes everybody mad",40,200 }
 };
 
 const char* give_text[5]={
