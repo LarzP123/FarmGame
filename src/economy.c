@@ -567,8 +567,10 @@ void print_curve_table(struct county* county) {
     for (n=0;n<CLEARROUNDS;n+=3) { print_text(" $");print_int(county->round_price[good][n]); }
     print_text(" $");print_int(county->price[good]);print_text("\n");
     say(give_about(good));say("\n");
-    for (n=1;n<JOBSHOPKEEPERS;n++) {
-        if (job_table[n].makes==good&&county->monopoly[n]) { print_text(trust_table[n]);say(" makes all of it and holds some back to keep the price up.\n"); }
+    for (n=0;n<JOBCOUNT;n++) {
+        if (job_table[n].makes==good&&county->monopoly[n]&&trust_name(county,n)!=NULL) {
+            print_text(trust_name(county,n));say(" ");say("makes all of it and");say(" ");say(trust_of(county,n)->about);say(".\n");
+        }
     }
 }
 
@@ -955,7 +957,7 @@ Returns the y under it */
 int gui_curve_graph(struct county* county) {
     int bushels[CLEARROUNDS+PASTYEARS+1],prices[CLEARROUNDS+PASTYEARS+1],curve_prices[CURVEPOINTS];
     int good,n,count,most=1,top,tick,value,x,y;
-    char num_buf[16];
+    char num_buf[16],text[NEWSLEN*2];
 
     if (!county->have[curve_good]) { step_curve_good(county,1); }
     good=curve_good;
@@ -1019,9 +1021,11 @@ int gui_curve_graph(struct county* county) {
     x=legend_item(GRAPHLEFT,y,GRAY,"Prices the town tried");
     legend_item(x,y,WHITE,"This year");
     y=gfx_draw_wrapped(GRAPHLEFT,y+16,52,give_about(good),GRAY);
-    for (n=1;n<JOBSHOPKEEPERS;n++) {
-        if (job_table[n].makes==good&&county->monopoly[n]) {
-            y=gfx_draw_wrapped(gfx_draw_raw(GRAPHLEFT,y,trust_table[n],ORANGE)+8,y,30,"makes all of it and holds some back.",ORANGE);
+    for (n=0;n<JOBCOUNT;n++) {
+        if (job_table[n].makes==good&&county->monopoly[n]&&trust_name(county,n)!=NULL) {
+            text[0]='\0';text_add(text,trust_name(county,n));text_add(text," ");text_add(text,tr("makes all of it and"));
+            text_add(text," ");text_add(text,tr(trust_of(county,n)->about));text_add(text,".");
+            y=gfx_draw_wrapped(GRAPHLEFT,y,52,text,ORANGE);
         }
     }
     return y;

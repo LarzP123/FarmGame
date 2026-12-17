@@ -58,6 +58,7 @@ void data_columns(char* line,struct game* game,int names) {
     struct crop *crop;
     struct farm *farm;
     int n,good,job,crop_n,mine,newest=(bank->past_count>0);
+    char maker_label[8]="Maker 1";
 
     line[0]='\0';
     data_column(line,names,"Year","",DATAINT,game->year);
@@ -117,9 +118,12 @@ void data_columns(char* line,struct game* game,int names) {
         data_column(line,names,job_table[job].name,"Pay",DATAINT,county->pay[job]);
         data_column(line,names,job_table[job].name,"Wealth",DATAINT,county->wealth[job]);
     }
+    /* the makers are different every game, so they go by number: 1 usually uses cheap stuff, 2 regular and 3 the best */
     for (n=0;n<MAKERCOUNT;n++) {
-        data_column(line,names,maker_table[n].name,"Reputation",DATAINT,game->items.rep[n]);
-        data_column(line,names,maker_table[n].name,"Materials",DATAINT,game->items.grade[n]);
+        maker_label[6]=(char)('1'+n);
+        data_column(line,names,maker_label,"Reputation",DATAINT,game->items.rep[n]);
+        data_column(line,names,maker_label,"Materials",DATAINT,game->items.grade[n]);
+        data_column(line,names,maker_label,"Profit",DATAINT,maker_profit(&game->items,n));
     }
     text_add(line,"\n");
 }

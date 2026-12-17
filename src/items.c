@@ -132,7 +132,9 @@ struct items {
     int broke[MAKERCOUNT];      /* and that broke this year */
     int past_count;
     int past_year[MAKERYEARS];             /* newest first */
-    int past_rep[MAKERCOUNT*MAKERYEARS];   /* MAKERYEARS of reputations for each maker */
+    int past_rep[MAKERCOUNT*MAKERYEARS];
+    int maker_pick[MAKERCOUNT];  /* which of the names for its grade each maker got this game */
+    int maker_way[MAKERCOUNT];   /* and how it does business */   /* MAKERYEARS of reputations for each maker */
 };
 
 /* what something in the store costs when it comes from back east. Machines made in town go by makers.c instead */

@@ -575,13 +575,27 @@ void gui_bank_view(struct county* county,int view) {
 
 /* ─── the Bank screen ───────────────────────────────────────────── */
 
+/* "Golden Sheaf Savings is Careful. Keeps a lot in the vault and lends out less." */
+void bank_line(char* text,struct county* county) {
+    text[0]='\0';
+    text_add(text,bank_name(county));text_add(text," ");text_add(text,tr("is"));text_add(text," ");text_add(text,tr(bank_way_of(county)->name));
+    text_add(text,". ");text_add(text,tr(bank_way_of(county)->about));
+}
+
+void bank_hint(struct county* county) {
+    char text[300];
+    bank_line(text,county);
+    text_add(text," ");text_add(text,tr("Every number here comes from everybody in town buying, selling, borrowing and paying back."));
+    ui_hint(text);
+}
+
 void gui_bank(struct county* county,int view) {
     int n;
     if (!gfx_present()) { return; }
     ui_screen("Bank",GOLD);
     for (n=0;n<BANKOPTIONS;n++) { ui_button(UITOP,n,bank_labels[n],NULL,view==n); }
     gui_bank_view(county,view);
-    ui_hint("Every number here comes from everybody in town buying, selling, borrowing and paying back.");
+    bank_hint(county);
 }
 
 /* the Bank, from the Town menu. You stay until you pick Back */
@@ -591,6 +605,7 @@ void bank_menu(struct game* game,int* ans) {
     int view=BANKMONEY;
 
     say("\n=== ");say("Bank");say(" ===\n");
+    bank_line(prompt,county);print_text(prompt);say("\n");
     print_bank_view(&county->bank,view);
     options_prompt(prompt,bank_labels,BANKOPTIONS);
     gui_bank(county,view);

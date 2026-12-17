@@ -57,6 +57,7 @@ void new_game(struct game* game) {
     market_settle(game->market,game->crops);
     game->effects=NULL;
     create_items(&game->items);
+    makers_draw(&game->items);
     mem_set(game->event_counts,0,sizeof(game->event_counts));
     history_clear();
     year_clear();

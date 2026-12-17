@@ -56,7 +56,10 @@ Brittle, Pumpkins). Demand for food all together is very inelastic since people 
 - Merchants from back east ship things in when they get way too pricey next to prices back east, and buy up gluts, so prices don't get stuck.
 Prices never go under 1/5 or over 3x the base price, and crops normally sell for about 1/4 more than their base price.
 - Now and then one company buys out everybody making something, like The Coal Company or The Whiskey Ring. A monopoly makes
-less on purpose so it sells for more, until merchants ship enough in or the governor busts it up.
+less on purpose so it sells for more, until merchants ship enough in or the governor busts it up. Every game picks which
+jobs have a company that could take them over (about 3 in 4 of them), which of 3 names it has, and how it runs things:
+some hold back as much as they can and make everybody mad, some only hold back a little and stay out of trouble, and some
+have the governor in their pocket so they last a lot longer.
 - Everything made gets sold, and every job's pay goes up or down with it. People slowly switch from jobs that pay worse than
 average to ones that pay better. More farmhands means more rival farms, so cheap crops thin out the rivals over time.
 - After every harvest about half of the rival farmers switch to whatever paid best. They always chase last year's price, so if everybody piles into Squash, Squash crashes the next year.
@@ -76,6 +79,8 @@ there is to buy and prices go up: inflation. Less, and they fall.
 the Civil War, and mostly down the rest of the time. When prices in town are higher than back east, people buy from back
 east and money leaves town. When they're lower, money comes in. Your crops sell at the town's prices, and so does your
 farm upkeep.
+- Every game has a different bank, like the Golden Sheaf Savings or the Mutual Haystack Bank. A Steady one lends out 80% of
+its deposits, a Careful one 68% and a Bold one 88%. When one fails, a new one with a new name opens and takes over its loans.
 - The bank takes deposits and lends them out. The interest rate is wherever what everybody wants to borrow meets what
 the bank will lend. People borrow more when their job pays well and when the rate is low next to how fast prices are going
 up. A new loan is brand new money, and paying one back makes it go away. Rich people put what they don't need into
@@ -130,16 +135,24 @@ cost here. Everything for it is in `src/makers.c`.
 - Every machine has a list of what's in it. A Steel Plow is 16 bushels of Steel and 19 of Timber, a Steam Tractor is
 39 Steel, 54 Iron and 23 Coal, and so on. Its price is the materials, plus the work, plus the maker's profit. The work is
 mostly pay, so it goes with prices in town.
-- There are three makers. Cut-Rate Clem's builds with cheap stuff like Bog iron and Green pine, Honest Abner's with regular
-stuff like Pig iron and Seasoned ash, and Phineas & Daughters with the best: Swedish iron, Crucible steel and Seasoned oak.
-Cheap materials cost 70% of regular ones and the best cost 145%.
+- There are three makers. One builds with cheap stuff like Bog iron and Green pine, one with regular stuff like Pig iron
+and Seasoned ash, and one with the best: Swedish iron, Crucible steel and Seasoned oak. Cheap materials cost 70% of regular
+ones and the best cost 145%.
+- Every game picks who the makers are, out of 4 names for each grade (like Cut-Rate Clem's, Two-Bit Tobias & Co., Honest
+Abner's, Mabel Tidwell & Sons, Phineas & Daughters or Silverbrook Forge), and how each one does business:
+  - Plain: does things the way everybody does.
+  - Greedy: takes 12% more on top.
+  - Stubborn: hardly ever changes its materials.
+  - Shifty: switches to cheap iron as soon as it gets a little pricey, and its cheap machines break in batches more often.
+  - Proud: switches less, wins a lot more ribbons, and loses more reputation when your machine from it breaks.
+  - Easygoing: takes 4% less and doesn't lose as much reputation.
 - When you buy a machine you pick the maker, and every maker shows what each material costs at its grade and what's in the price.
 - Machines break. One made of cheap stuff breaks about 15% of years, regular about 6% and the best about 2%. When yours
 breaks you lose what it did and have to buy another one.
 - The rival farms buy machines every year too, more from makers with a good reputation and a low price. Every maker's
 reputation goes toward how often its machines break, and a good reputation lets it take a bigger profit.
-- Makers switch materials. When Iron and Steel get pricey Honest Abner's might start using cheap iron, and when Clem's
-reputation hits rock bottom he swears off it for a while. Batches of cheap machines break all at once, and the best ones
+- Makers switch materials. When Iron and Steel get pricey the regular maker might start using cheap iron, and when the cheap
+one's reputation hits rock bottom it swears off it for a while. Batches of cheap machines break all at once, and the best ones
 win ribbons at the county fair.
 - What you pay goes to the Iron Miners, Steelworkers, Lumberjacks and Coal Miners for the materials, and to the
 Blacksmiths for the rest. Who Makes the Machines in the Tools aisle has every maker's reputation over the years.
@@ -260,7 +273,8 @@ Every game, played or watched, writes `farmgame_data.csv` next to the game with 
 - every crop's price, supply, demand and farms;
 - every good's price and how much was made, wanted and shipped in;
 - every job's people, pay and wealth;
-- every machine maker's reputation and materials.
+- every machine maker's reputation, materials and profit. The makers are different every game, so they're Maker 1 (the one
+that usually uses cheap stuff), Maker 2 (regular) and Maker 3 (the best).
 
 Money is in dollars, prices are $ a load like the Goods table, amounts are bushels and rates are percents. Like the log, every
 save gets a copy of it (`farmgame_save1_data.csv` and so on), and loading a game brings that copy back. The code is in

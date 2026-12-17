@@ -49,7 +49,7 @@ The town's money and its bank.
 
 #define LOANYEARS 5
 #define DEBTYEARS 3       /* the bank writes off what anybody owes over this many years of what they make */
-#define LENDSHARE 80      /* percent of its deposits the bank will lend out */
+#define LENDSHARE 80      /* percent of its deposits a steady bank will lend out. A careful one lends less and a bold one more */
 #define CAPITALTIMES 10   /* and it lends at most this many times its own money */
 #define BANKCAPITAL 10    /* percent of its deposits the bank keeps of its own money. It pays the rest to its owners */
 #define USURY 120         /* the law won't let the bank charge you more than 12% */
@@ -152,6 +152,43 @@ void bank_levels(struct county* county) {
     world_level=county->bank.world;
 }
 
+/* Every game has a different bank, and when it fails a new one opens with a new name. New names go on the end */
+#define BANKPOOL 10
+#define BANKWAYS 3
+const char* bank_pool[BANKPOOL]={
+    "Farmers & Drovers Bank","Second National Bank","Golden Sheaf Savings","Thrifty Thaddeus Savings","Merchants & Millers Bank",
+    "The Copper Kettle Bank","Plowshare Savings & Loan","Old Stone Bank","Honest Dollar Savings","Mutual Haystack Bank"
+};
+
+struct bank_way {
+    const char* name;
+    const char* about;
+    int lend_share; /* percent of its deposits it lends out */
+};
+
+const struct bank_way bank_ways[BANKWAYS]={
+    { "Steady","Lends out most of what's in it, like banks do.",LENDSHARE },
+    { "Careful","Keeps a lot in the vault and lends out less.",68 },
+    { "Bold","Lends out almost everything it has.",88 }
+};
+
+const char* bank_name(struct county* county) { return bank_pool[keep_between(county->bank_pick,0,BANKPOOL-1)]; }
+const struct bank_way* bank_way_of(struct county* county) { return &bank_ways[keep_between(county->bank_way,0,BANKWAYS-1)]; }
+int lend_share(struct county* county) { return bank_way_of(county)->lend_share; }
+
+/* a new bank opens, never with the same name as the one before */
+void bank_draw(struct county* county) {
+    int old=county->bank_pick;
+    county->bank_pick=rand_range(0,BANKPOOL-1);
+    if (county->bank_pick==old) { county->bank_pick=(old+1)%BANKPOOL; }
+    county->bank_way=rand_range(0,BANKWAYS-1);
+}
+
+/* the bank every game had before they got picked at random */
+void bank_classic(struct county* county) {
+    county->bank_pick=0;county->bank_way=0;
+}
+
 /* Before you show up, everybody has about as much money as they spend in a few months, and workshops and farmers owe the
 bank a little for what they built. Prices are 1800 prices */
 void bank_settle(struct county* county,int year) {
@@ -160,6 +197,8 @@ void bank_settle(struct county* county,int year) {
     int n,good,folk_class,income,owed=0,lent;
 
     mem_set(bank,0,sizeof(struct bank));
+    county->bank_pick=-1;
+    bank_draw(county);
     bank->level=LEVELONE;
     bank->world=world_level_for(year);
     bank->confidence=100;
@@ -177,7 +216,7 @@ void bank_settle(struct county* county,int year) {
         if (n!=JOBRICHFOLKS&&n!=JOBDRIFTERS) { owed+=income; }
     }
     /* the bank has lent out half of what it can, split up by how much every job makes */
-    lent=part_of(deposits(county),LENDSHARE/2,100);
+    lent=part_of(deposits(county),lend_share(county)/2,100);
     for (n=0;n<JOBCOUNT;n++) {
         if (n!=JOBRICHFOLKS&&n!=JOBDRIFTERS) { bank->debt[n]=part_of(lent,per_mille(bank->last_earned[n],bigger(owed,1)),1000); }
     }
@@ -212,7 +251,7 @@ int loans_wanted(struct county* county,int rate) {
 It's pickier after loans go bad, and a scared bank hardly lends at all */
 int loan_offer(struct county* county,int rate) {
     struct bank *bank=&county->bank;
-    int room=smaller(part_of(deposits(county),LENDSHARE,100),bigger(bank->capital,0)*CAPITALTIMES)-bank->loans;
+    int room=smaller(part_of(deposits(county),lend_share(county),100),bigger(bank->capital,0)*CAPITALTIMES)-bank->loans;
     int cost=20+bank->defaults;
     room=part_of(bigger(room,0),bank->confidence,100);
     return part_of(room,keep_between((rate-cost)*1000/60,0,1000),1000);
@@ -325,7 +364,7 @@ void bank_before(struct county* county,int year) {
     borrowed=smaller(bigger(bank->player_debt-bank->player_debt_last-bank->player_charged*100,0),paid);
     bank->player_lent=smaller(bank->player_lent,bank->player_debt);
     if (borrowed>0) {
-        room=bigger(part_of(deposits(county),LENDSHARE,100)-loans_total(county),0);
+        room=bigger(part_of(deposits(county),lend_share(county),100)-loans_total(county),0);
         scale=per_mille(paid-(borrowed-smaller(borrowed,room)),paid);
         bank->player_lent+=smaller(borrowed,room);
     }
@@ -377,7 +416,9 @@ void bank_fail(struct county* county) {
     bank->ledger[LEDGERNEWBANK]-=capital;
     bank->capital=capital;
     bank->panic=0;
-    county_news(county,"The bank failed! People got back 65 cents for every dollar they had in it.","","","");
+    county_news(county,bank_name(county)," failed! People got back 65 cents for every dollar they had in it.","","");
+    bank_draw(county);
+    county_news(county,bank_name(county)," opened up and took over its loans. ",bank_way_of(county)->about,"");
 }
 
 /* everything that happens after the harvest: everybody gets paid and pays, money comes and goes from back east, loans get
