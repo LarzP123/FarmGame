@@ -42,9 +42,11 @@ Everything for it is in `src/county.c`.
 Coal Miners, Iron Miners, Shepherds, a bunch of workshops, Shopkeepers, Rich People and Drifters. Poor, middle and rich people
 want different things. Everybody eats first, buys everyday things like Clothes and Coal next, and fun things like Whiskey,
 Pie and Cigars with whatever's left. Rich people doing well buy a lot more of the fun things.
-- There are 26 goods. The crops, Milk, Fish, Timber, Coal, Iron and Wool get grown or dug up, and workshops make the rest
+- There are 27 goods. The crops, Milk, Fish, Timber, Coal, Iron and Wool get grown or dug up, and workshops make the rest
 out of them: Millers grind Wheat into Flour, Bakers make Bread out of Flour, Moonshiners turn Corn into Whiskey, Pie Ladies
-need Pumpkins and Flour, Seamstresses use Wool or Cotton (whichever is cheaper), Cigar Rollers need Tobacco and so on.
+need Pumpkins and Flour, Seamstresses use Wool or Cotton (whichever is cheaper), Steelworkers make Steel out of Iron and Coal,
+Blacksmiths use Iron or Steel, Cigar Rollers need Tobacco and so on. From 1864 the Bessemer process makes Steel take a lot
+less Iron and Coal.
 A workshop only opens once the town grows what it needs, so planting a new crop can start a whole new business.
 - Every year the town tries prices until demand about matches supply. Your farms count in the supply,
 so if you plant everything as Corn you'll crash the Corn price yourself. Workshops buy crops too, so crops are worth more
@@ -120,6 +122,28 @@ way to the real one, and where the price ended up the last 12 years.
 - When planting, every crop shows about what it would make on that farm next year, read off the town's demand curve, counting what the rivals plan to plant
 and how many of your own farms are already growing it. Plant for Me plants the best crop on that farm and every farm after it.
 
+## How Machines Get Made
+
+The machines in the Tools and Machines aisle get made in town, so what they cost goes with what Iron, Steel, Timber and Coal
+cost here. Everything for it is in `src/makers.c`.
+
+- Every machine has a list of what's in it. A Steel Plow is 16 bushels of Steel and 19 of Timber, a Steam Tractor is
+39 Steel, 54 Iron and 23 Coal, and so on. Its price is the materials, plus the work, plus the maker's profit. The work is
+mostly pay, so it goes with prices in town.
+- There are three makers. Cut-Rate Clem's builds with cheap stuff like Bog iron and Green pine, Honest Abner's with regular
+stuff like Pig iron and Seasoned ash, and Phineas & Daughters with the best: Swedish iron, Crucible steel and Seasoned oak.
+Cheap materials cost 70% of regular ones and the best cost 145%.
+- When you buy a machine you pick the maker, and every maker shows what each material costs at its grade and what's in the price.
+- Machines break. One made of cheap stuff breaks about 15% of years, regular about 6% and the best about 2%. When yours
+breaks you lose what it did and have to buy another one.
+- The rival farms buy machines every year too, more from makers with a good reputation and a low price. Every maker's
+reputation goes toward how often its machines break, and a good reputation lets it take a bigger profit.
+- Makers switch materials. When Iron and Steel get pricey Honest Abner's might start using cheap iron, and when Clem's
+reputation hits rock bottom he swears off it for a while. Batches of cheap machines break all at once, and the best ones
+win ribbons at the county fair.
+- What you pay goes to the Iron Miners, Steelworkers, Lumberjacks and Coal Miners for the materials, and to the
+Blacksmiths for the rest. Who Makes the Machines in the Tools aisle has every maker's reputation over the years.
+
 # Random Events
 
 Every year something might happen. There are 83 events in `src/events.c` and some of them ask you to make a choice.
@@ -141,7 +165,8 @@ and a farm with a Dry Creek won't grow anything until you buy it an Aqueduct.
 Pick 4-General Store on the buy/sell farms menu. There are 28 things in `src/items.c`, and every game is different.
 Each thing only has a chance of showing up, it shows up in a random year after it was invented, and prices change a little.
 
-- Tools and Machines: Seed Drill, Mule, Steel Plow, Mechanical Reaper, Steam Tractor, Telegraph. They make every harvest bigger
+- Tools and Machines: Seed Drill, Mule, Steel Plow, Mechanical Reaper, Steam Tractor, Telegraph. They make every harvest bigger.
+The machines get made in town, see How Machines Get Made
 - Soil and Bugs: Nitrogen Fertilizer and Potash keep minerals up, a Compost Heap fixes your lowest mineral, Pesticide lets you
 plant through bugs, and the Farmers Almanac tells you next year's weather
 - Farm Buildings: Aqueducts stop droughts, Windmills, Greenhouses, Silos, and Oil Derricks for farms that struck oil
@@ -158,7 +183,7 @@ The game saves itself at the start of every year to `farmgame_autosave.txt`. Pic
 that into one of 3 slots, or 6-Quit to Menu to stop playing. Load Game on the main menu lists every save with its year, money and
 farms. Saves are from the start of a year, so you play that year over again after loading.
 
-Saves are plain ASCII with one thing per line (the year, every farm, crop, market year, item, effect and History line, everybody in the county and the bank), so you can open them
+Saves are plain ASCII with one thing per line (the year, every farm, crop, market year, item, effect and History line, everybody in the county, the bank and the machine makers), so you can open them
 and look. Everything the game prints in the terminal also goes into `farmgame_log.txt`, and every save gets a copy of the log.
 Loading a game prints the whole log back out so you can scroll up and see everything that happened.
 

@@ -131,12 +131,175 @@ struct farm* pick_farm(struct game* game,int item,char* note,int* ans) {
     return (count==1)?NULL:row_farms[count-1];
 }
 
+/* ─── the makers ──────────────────────────────────────────────── */
+
+#define MAKERROW 80   /* the maker rows go farther apart so there's room for what's in the machine */
+#define MAKERTEXT 300
+
+void store_footer(char* footer,struct game* game) {
+    char owned[EVENTTEXTLEN-30];
+    footer[0]='\0';
+    text_add(footer,tr("Money"));text_add(footer,": $");text_add_int(footer,game->money);
+    owned_list(owned,sizeof(owned),&game->items,game->farms);
+    text_add(footer,"\n");text_add(footer,tr("You own"));text_add(footer,": ");text_add(footer,owned);
+}
+
+void gui_maker_menu(const char* title,char labels[][STORELABELLEN],char abouts[][MAKERTEXT],char parts[][MAKERTEXT],const char* note,const char* footer) {
+    int n,y;
+    if (!gfx_present()) { return; }
+    ui_screen(title,YELLOW);
+    add_button(UILEFT,UITOP,UIBUTTONW,UIBUTTONH,labels[0],1,0,0);
+    for (n=0;n<MAKERCOUNT;n++) {
+        y=UITOP+UIROW+n*MAKERROW;
+        add_button(UILEFT,y,UIBUTTONW,UIBUTTONH,labels[n+1],n+2,0,0);
+        y=gfx_draw_wrapped(UINOTEX,y+4,UINOTECHARS,abouts[n+1],maker_table[n].color)+14;
+        gfx_draw_wrapped(UINOTEX,y,UINOTECHARS,parts[n+1],GRAY);
+    }
+    if (note[0]!='\0') { gfx_draw_wrapped(UILEFT,UITOP+10*UIROW+8,92,note,GREEN); }
+    gfx_draw_wrapped(UILEFT,UITOP+10*UIROW+36,92,footer,WHITE);
+}
+
+/* who you buy a machine from. Every maker shows its price, what it builds with and what's in the price.
+Returns the maker, or NOMAKER if they went back */
+int maker_menu(struct game* game,int item,char* note,int* ans) {
+    char labels[MAKERCOUNT+1][STORELABELLEN],abouts[MAKERCOUNT+1][MAKERTEXT],parts[MAKERCOUNT+1][MAKERTEXT];
+    char title[STORELABELLEN+40],footer[EVENTTEXTLEN+40];
+    int n;
+
+    copy_string(labels[0],"Back");abouts[0][0]='\0';parts[0][0]='\0';
+    for (n=0;n<MAKERCOUNT;n++) {
+        labels[n+1][0]='\0';
+        text_add(labels[n+1],maker_table[n].name);text_add(labels[n+1]," $");text_add_int(labels[n+1],maker_price(&game->items,item,n));
+        maker_summary(abouts[n+1],&game->items,n);
+        maker_breakdown(parts[n+1],&game->items,item,n);
+    }
+    title[0]='\0';text_add(title,tr("Who should make the"));text_add(title," ");text_add(title,tr(items_table[item].name));text_add(title,"?");
+    store_footer(footer,game);
+
+    say("\n=== ");say(title);say(" ===\n");
+    if (note[0]!='\0') { say(note);say("\n"); }
+    say("1-");say(labels[0]);say("\n");
+    for (n=1;n<=MAKERCOUNT;n++) {
+        print_int(n+1);say("-");say(labels[n]);say(": ");say(abouts[n]);say(". ");say(parts[n]);say("\n");
+    }
+    say(footer);say("\nWhat do: ");
+
+    gui_basic_utils(game->money,game->year);
+    gui_maker_menu(title,labels,abouts,parts,note,footer);
+    *ans=0;
+    while (*ans==0) {
+        ui_wait(ans);
+        if (*ans>MAKERCOUNT+1||*ans<0) {
+            feedback_update("Num too large.\n");
+            *ans=0;
+            say("What do: ");
+        }
+    }
+    free_buttons();
+    note[0]='\0';
+    return (*ans==1)?NOMAKER:*ans-2;
+}
+
+void print_makers(struct items* items) {
+    char text[MAKERTEXT];
+    int n,i;
+    say("\nWho makes the machines\n");
+    for (n=0;n<MAKERCOUNT;n++) {
+        say(maker_table[n].name);say(": ");maker_summary(text,items,n);say(text);say(". ");
+        say(tr("Sold"));say(" ");print_int(items->sold[n]/10);say(", ");say(tr("broke"));say(" ");print_int(items->broke[n]/10);say(" ");say(tr("this year"));say(".\n   ");
+        say(maker_table[n].about);say("\n");
+    }
+    print_column("Year",6);
+    for (n=0;n<MAKERCOUNT;n++) { print_column(maker_table[n].name,22); }
+    say("\n");
+    for (i=items->past_count-1;i>=0;i--) {
+        text[0]='\0';text_add_int(text,items->past_year[i]);print_raw_column(text,6);
+        for (n=0;n<MAKERCOUNT;n++) { text[0]='\0';text_add_int(text,items->past_rep[i*MAKERCOUNT+n]);print_raw_column(text,22); }
+        say("\n");
+    }
+    say(makers_about);say("\n");
+}
+
+void gui_makers(struct items* items) {
+    int values[MAKERCOUNT*MAKERYEARS];
+    unsigned int colors[MAKERCOUNT];
+    char text[MAKERTEXT];
+    int n,i,count=items->past_count,x,y;
+
+    ui_screen("Who Makes the Machines",YELLOW);
+    add_button(UILEFT,UITOP,UIBUTTONW,UIBUTTONH,"Back",1,0,0);
+    for (n=0;n<MAKERCOUNT;n++) {
+        colors[n]=maker_table[n].color;
+        for (i=0;i<count;i++) { values[n*count+i]=items->past_rep[(count-1-i)*MAKERCOUNT+n]; }
+    }
+    gui_line_graph(values,MAKERCOUNT,count,colors,"Every maker's reputation","",(count>0)?items->past_year[count-1]:0);
+    y=GRAPHTOP+GRAPHH+20;
+    x=GRAPHLEFT;
+    for (n=0;n<MAKERCOUNT;n++) {
+        /* a name that doesn't fit goes on the next line */
+        if (x+20+8*(int)my_strlen(maker_table[n].name)>SCREENW-8) { x=GRAPHLEFT;y+=16; }
+        x=legend_item(x,y,maker_table[n].color,maker_table[n].name);
+    }
+    y+=16;
+    for (n=0;n<MAKERCOUNT;n++) {
+        y=gfx_draw_wrapped(UILEFT,UITOP+UIROW+n*MAKERROW,34,maker_table[n].name,maker_table[n].color);
+        maker_summary(text,items,n);
+        y=gfx_draw_wrapped(UILEFT,y+12,34,text,WHITE);
+        text[0]='\0';text_add(text,tr("Sold"));text_add(text," ");text_add_int(text,items->sold[n]/10);text_add(text,", ");
+        text_add(text,tr("broke"));text_add(text," ");text_add_int(text,items->broke[n]/10);text_add(text," ");text_add(text,tr("this year"));
+        gfx_draw_wrapped(UILEFT,y+12,34,text,GRAY);
+    }
+    gfx_draw_wrapped(GRAPHLEFT,GRAPHTOP+GRAPHH+36,52,makers_about,GRAY);
+}
+
+/* every maker's reputation over the years */
+void makers_screen(struct game* game,int* ans) {
+    print_makers(&game->items);
+    say("1-Back\nWhat do: ");
+    gui_basic_utils(game->money,game->year);
+    if (gfx_present()) { gui_makers(&game->items); }
+    *ans=0;
+    while (*ans!=1) {
+        ui_wait(ans);
+        if (*ans!=1) { feedback_update("Num too large.\n");*ans=0;say("What do: "); }
+    }
+    free_buttons();
+}
+
+/* After the harvest every machine you own might break, more often when it's made of cheap stuff. Its maker hears
+about it */
+void tools_wear(struct game* game) {
+    char text[HISTORYLEN*3];
+    struct items *items=&game->items;
+    int item,maker;
+    for (item=0;item<ITEMCOUNT;item++) {
+        if (!items->owned[item]||recipe_of(item)<0||rand_range(1,100)>grade_breaks[items->made_grade[item]]) { continue; }
+        items->owned[item]=0;
+        maker=items->made_by[item];
+        text[0]='\0';text_add(text,tr("Your"));text_add(text," ");text_add(text,tr(items_table[item].name));text_add(text," ");
+        if (maker!=NOMAKER) {
+            text_add(text,tr("from"));text_add(text," ");text_add(text,maker_table[maker].name);text_add(text," ");
+            items->broke[maker]+=10;
+            items->rep[maker]=bigger(items->rep[maker]-3,0); /* you tell everybody */
+        }
+        text_add(text,tr("broke for good."));
+        history_add(RED,text);
+        add_news(game->market,text,"","");
+        items->made_by[item]=NOMAKER;
+    }
+}
+
 void buy_item(struct game* game,int item,char* note,int* ans) {
     char history_text[HISTORYLEN+40];
     struct farm *farm=NULL;
-    int price=item_price(&game->items,item),was_dry;
+    int price=item_price(&game->items,item),was_dry,maker=NOMAKER;
 
     note[0]='\0';
+    if (recipe_of(item)>=0) {
+        maker=maker_menu(game,item,note,ans);
+        if (maker==NOMAKER) { return; }
+        price=maker_price(&game->items,item,maker);
+    }
     if (game->money<price) {
         text_add(note,"You can't afford the ");text_add(note,items_table[item].name);text_add(note,". The shopkeeper is giving you a look.");
         return;
@@ -147,7 +310,11 @@ void buy_item(struct game* game,int item,char* note,int* ans) {
     }
     was_dry=(farm!=NULL)&&effect_active(game->effects,EFFECTNOWATER,farm->name);
     game->money-=price;
-    town_pay(JOBSHOPKEEPERS,price/4); /* the shopkeeper's cut. The rest goes back east to whoever made it */
+    if (maker==NOMAKER) {
+        town_pay(JOBSHOPKEEPERS,price/4); /* the shopkeeper's cut. The rest goes back east to whoever made it */
+    } else {
+        maker_sell(&game->items,item,maker);
+    }
     game->effects=give_item(&game->items,farm,item,game->effects);
     text_add(note,"You bought the ");text_add(note,items_table[item].name);text_add(note," for $");text_add_int(note,price);text_add(note,"!");
     if (farm!=NULL) { text_add(note," It's on ");say_farm(note,farm);text_add(note,"."); }
@@ -156,6 +323,7 @@ void buy_item(struct game* game,int item,char* note,int* ans) {
     text_add(history_text,tr("Bought"));text_add(history_text," ");text_add(history_text,tr(items_table[item].name));
     text_add(history_text," $");text_add_int(history_text,price);
     if (farm!=NULL) { text_add(history_text,", ");text_add(history_text,tr("Farm"));text_add(history_text," ");text_add_char(history_text,farm->name); }
+    if (maker!=NOMAKER) { text_add(history_text,", ");text_add(history_text,maker_table[maker].name); }
     history_add(GOLD,history_text);
     if (item==ITEMAQUEDUCT&&was_dry) { text_add(note," Water is flowing again."); }
 }
@@ -174,7 +342,7 @@ void store_aisle(struct game* game,int aisle,char* note,int* ans) {
         for (n=0;n<ITEMCOUNT;n++) {
             if (items_table[n].aisle!=aisle||!item_for_sale(&game->items,game->crops,game->farms,n)) { continue; }
             labels[count][0]='\0';
-            text_add(labels[count],items_table[n].name);text_add(labels[count]," $");text_add_int(labels[count],item_price(&game->items,n));
+            text_add(labels[count],items_table[n].name);text_add(labels[count],(recipe_of(n)>=0)?" from $":" $");text_add_int(labels[count],item_price(&game->items,n));
             abouts[count]=items_table[n].about;
             colors[count]=(game->money>=item_price(&game->items,n))?WHITE:GRAY;
             row_items[count++]=n;
@@ -183,8 +351,13 @@ void store_aisle(struct game* game,int aisle,char* note,int* ans) {
             if (note[0]=='\0') { text_add(note,"There's nothing left in this aisle. The shopkeeper says to check back next year."); }
             return;
         }
+        if (aisle==AISLETOOLS) {
+            copy_string(labels[count],"Who Makes the Machines");abouts[count]="Every maker's reputation and what they build with";colors[count]=GREEN;
+            row_items[count++]=NOMAKER;
+        }
         pick=store_menu(game,aisle_names[aisle],labels,abouts,colors,count,note,ans);
         if (pick==1) { return; }
+        if (row_items[pick-1]==NOMAKER) { makers_screen(game,ans);continue; }
         buy_item(game,row_items[pick-1],note,ans);
     }
 }
