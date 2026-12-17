@@ -154,6 +154,11 @@ void data_columns(char* line,struct game* game,int names) {
         data_column(line,names,maker_label,"Materials",DATAINT,game->items.grade[n]);
         data_column(line,names,maker_label,"Profit",DATAINT,maker_profit(&game->items,n));
     }
+    /* the weather around the country. El Nino is above 0, La Nina under. Rain is percent of a usual year */
+    data_column(line,names,"El Nino","",DATAINT,weather.enso);
+    for (n=0;n<AREAS;n++) { data_column(line,names,area_names[n],"Rain",DATAINT,weather.rain[n]); }
+    data_column(line,names,"Plains Plowed","",DATAINT,weather.plowed);
+    data_column(line,names,"Dust Storms","",DATAINT,weather.dust>0);
     text_add(line,"\n");
 }
 

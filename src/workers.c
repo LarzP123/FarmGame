@@ -30,7 +30,7 @@ at $2.50, so at the going wage with no kids it costs the same as before.
 #define KIDTRAITS 9
 #define FARMERTRAITS 6
 #define LABORYEARS GAMEYEARS
-#define LABORPULLS 8
+#define LABORPULLS 9
 #define KIDCOST 100       /* hundredths of a dollar a kid costs a year, at 1800 prices */
 #define TUITION 6         /* dollars a year of college, at 1800 prices */
 
@@ -64,6 +64,7 @@ at $2.50, so at the going wage with no kids it costs the same as before.
 #define PULLWEST 5
 #define PULLGOLD 6
 #define PULLRAILROAD 7
+#define PULLDUST 8
 
 const int pay_steps[PAYSTEPS]={ 70,85,100,115,130 };
 
@@ -111,7 +112,7 @@ const struct farmer_trait farmer_traits[FARMERTRAITS]={
 
 const char* pull_names[LABORPULLS]={
     "Newcomers from Europe","Families leaving the slave states","People escaping slavery","Freed people looking for work",
-    "Soldiers back from the war","Free land out west","Gold out west","Railroad jobs"
+    "Soldiers back from the war","Free land out west","Gold out west","Railroad jobs","Families blown off the Plains"
 };
 
 struct kid {

@@ -1440,6 +1440,16 @@ void nation_prices(int year) {
     if (war_going(CCIVIL)>=0) { east_extra[GOODCOTTON]+=100;east_extra[GOODTOBACCO]+=60; }
     else if (count_owned(OWNERSOUTH)>0) { east_extra[GOODCOTTON]+=30;east_extra[GOODTOBACCO]+=20; }
     homestead_ok=nation.happened[THINGHOMESTEAD];
+    weather_prices();
+}
+
+/* how many parts of the Plains are American states or territories, where farms can break the sod */
+int plains_settled() {
+    int n,count=0;
+    for (n=0;n<REGIONS;n++) {
+        if (region_table[n].section==SECPLAINS&&nation.owner[n]==OWNERUS&&nation.status[n]!=STATUSNATIVE) { count++; }
+    }
+    return count;
 }
 
 /* new laws in the 1900s */
@@ -1481,6 +1491,7 @@ void nation_step(struct effect** effects,int year,int cotton_pct) {
     nation_borders(effects,year);
     if (!nation.happened[THINGHOMESTEAD]&&year>=1868&&nation_roll(20,0)) { nation.happened[THINGHOMESTEAD]=year; }
     nation_money(year);
+    weather_plow(plains_settled(),europe_at_war());
     nation_prices(year);
 }
 

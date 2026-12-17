@@ -11,13 +11,17 @@ The Nation screens: the country your farm is in. The Town menu has a Nation butt
 - Tension: how angry the North and the South are, and how many free and slave states there are.
 - Wars: every war so far, newest first, and how it came out.
 - Taxes: the tariff, what wars did to prices back east, and the federal tax on every farm.
+- Weather: the same map, colored by this year's rain, with who has what around the edges.
+- Rain: the rain here and on the Plains every year, with the El Nino and La Nina years along the bottom.
 */
 
-#define NATIONVIEWS 4
+#define NATIONVIEWS 6
 #define NATIONMAP 1
 #define NATIONTENSION 2
 #define NATIONWARS 3
 #define NATIONTAXES 4
+#define NATIONWEATHER 5
+#define NATIONRAIN 6
 #define NATIONOPTIONS (NATIONVIEWS+1)
 #define TILEW 36
 #define TILEH 34
@@ -28,13 +32,15 @@ The Nation screens: the country your farm is in. The Town menu has a Nation butt
 #define WARNAMELEN 27   /* letters that fit between the years and how it came out */
 #define WAROUTLEN 25    /* and from there to the edge of the screen */
 
-const char* nation_labels[NATIONOPTIONS]={ "Back","Map","Tension","Wars","Taxes" };
+const char* nation_labels[NATIONOPTIONS]={ "Back","Map","Tension","Wars","Taxes","Weather","Rain" };
 const char* nation_abouts[NATIONOPTIONS]={
     "Back to town",
     "Every state and territory, and who has it",
     "The North, the South and slavery",
     "Every war so far",
-    "The tariff, war prices and federal taxes"
+    "The tariff, war prices and federal taxes",
+    "This year's rain all over the country",
+    "The rain every year, and El Nino"
 };
 const unsigned int owner_colors[OWNERS]={ BLUE,MAGENTA,ORANGE,OLIVE,CYAN,RED,GOLD,GRAY,YELLOW,GREEN,BROWN };
 
@@ -192,9 +198,77 @@ void print_nation_taxes(int year) {
     say(taxes_about);say("\n");
 }
 
+/* ─── weather ───────────────────────────────────────────────────── */
+
+/* what this year's rain is like in one part of the country */
+const char* rain_word(int area) {
+    int rain=weather.rain[area];
+    if (area==AREAPLAINS&&weather.dust>0) { return "Dust storms"; }
+    if (rain<DROUGHTRAIN) { return "Drought"; }
+    if (rain<92) { return "Dry"; }
+    if (rain<=108) { return "Normal"; }
+    if (rain<=FLOODRAIN) { return "Wet"; }
+    return "Flood";
+}
+
+const char* rain_words[]={ "Dust storms","Drought","Dry","Normal","Wet","Flood" };
+const unsigned int rain_colors[]={ BROWN,ORANGE,YELLOW,GREEN,CYAN,BLUE };
+
+unsigned int rain_color(int area) {
+    int n;
+    for (n=0;n<5&&!same_text(rain_words[n],rain_word(area));n++) { }
+    return rain_colors[n];
+}
+
+void weather_line(char* text,int year) {
+    text[0]='\0';
+    text_add_int(text,year);text_add(text,": ");
+    if (weather.enso>=ENSOON) { text_add(text,tr("El Nino. The Pacific is warm.")); }
+    else if (weather.enso<=-ENSOON) { text_add(text,tr("La Nina. The Pacific is cold.")); }
+    else { text_add(text,tr("The Pacific is about normal.")); }
+    text_add(text," ");text_add(text,tr("Rain here"));text_add(text,": ");text_add_int(text,weather.rain[AREAHOME]);text_add(text,"%. ");
+    text_add(text,tr("The Plains"));text_add(text,": ");text_add_int(text,weather.rain[AREAPLAINS]);text_add(text,"%, ");
+    text_add_int(text,weather.plowed);text_add(text,"% ");text_add(text,tr("plowed up"));text_add(text,".");
+    if (weather.dust>0) { text_add(text," ");text_add(text,tr("Dust storms!")); }
+}
+
+const char* weather_about="The rain is percent of a usual year. El Nino brings rain to the South, the West and the Plains. La Nina dries out the Plains, and a dry Plains year makes Wheat dear back east. Plowed-up Plains blow away in a long drought.";
+
+void print_nation_weather(int year) {
+    char text[300];
+    int area;
+    weather_line(text,year);print_text(text);say("\n");
+    for (area=0;area<AREAS;area++) {
+        text[0]='\0';
+        text_add(text,tr(area_names[area]));text_add(text,": ");text_add_int(text,weather.rain[area]);text_add(text,"% ");
+        text_add(text,tr(rain_word(area)));text_add(text,"\n");
+        print_text(text);
+    }
+}
+
+/* the last 12 years of rain */
+void print_nation_rain(int year) {
+    char text[120];
+    int index,first=bigger(year-1800-11,0);
+    say("Year  Here  Plains  Pacific\n");
+    for (index=first;index<=year-1800&&index<GAMEYEARS;index++) {
+        if (weather.past_home[index]==0) { continue; }
+        text[0]='\0';
+        text_add_int(text,1800+index);text_add(text,"  ");
+        text_add_int(text,weather.past_home[index]);text_add(text,"%  ");
+        text_add_int(text,weather.past_plains[index]);text_add(text,"%    ");
+        text_add(text,tr((weather.past_enso[index]>=ENSOON)?"El Nino":((weather.past_enso[index]<=-ENSOON)?"La Nina":"normal")));
+        if (weather.past_dust[index]>0) { text_add(text,", ");text_add(text,tr("Dust storms")); }
+        text_add(text,"\n");
+        print_text(text);
+    }
+}
+
 void print_nation_view(int view,int year) {
     switch (view) {
         case NATIONMAP: { print_nation_map();break; }
+        case NATIONWEATHER: { print_nation_weather(year);break; }
+        case NATIONRAIN: { print_nation_rain(year);break; }
         case NATIONTENSION: { print_nation_tension(year);break; }
         case NATIONWARS: { print_nation_wars();break; }
         default: { print_nation_taxes(year);break; }
@@ -290,6 +364,80 @@ int gui_nation_map(int year) {
     gfx_draw_string(x,y+1,"* Your farm",GOLD);
     y+=18;
     states_line(text);
+    return gfx_draw_wrapped(GRAPHLEFT,y,52,text,WHITE);
+}
+
+/* one square of the weather map: this year's rain, with who has it around the edge */
+void gui_weather_tile(int region) {
+    const struct region_info *info=&region_table[region];
+    int x=GRAPHLEFT+info->col*(TILEW+TILEGAP),y=GRAPHTOP+info->row*(TILEH+TILEGAP),look=region;
+    unsigned int color=rain_color(info->section),owner,text_color;
+    char text[8];
+    if (nation.part_of[region]!=NOREGION) { look=nation.part_of[region]; }
+    owner=owner_colors[nation.owner[look]];
+    text_color=light_color(color)?BLACK:WHITE;
+    gfx_rect_fill(x,y,TILEW,TILEH,color);
+    if (nation.status[look]==STATUSNATIVE) { dotted_rect(x,y,TILEW,TILEH,owner);dotted_rect(x+1,y+1,TILEW-2,TILEH-2,owner); }
+    else { gfx_rect(x,y,TILEW,TILEH,owner);gfx_rect(x+1,y+1,TILEW-2,TILEH-2,owner);gfx_rect(x+2,y+2,TILEW-4,TILEH-4,owner); }
+    gfx_draw_raw(x+5,y+5,info->abbr,text_color);
+    text[0]='\0';text_add_int(text,weather.rain[info->section]);
+    gfx_draw_raw(x+5,y+18,text,text_color);
+    if (region==REGOH) { gfx_draw_raw(x+TILEW-11,y+5,"*",text_color); }
+}
+
+int gui_nation_weather(int year) {
+    int n,x,y;
+    char text[300];
+    gfx_draw_string(GRAPHLEFT,GRAPHTOP-15,"The weather this year, and who has what",WHITE);
+    for (n=0;n<REGIONS;n++) { gui_weather_tile(n); }
+    x=GRAPHLEFT;y=GRAPHTOP+MAPROWS*(TILEH+TILEGAP)+6;
+    for (n=0;n<6;n++) { legend_wrap(&x,&y,rain_colors[n],rain_words[n]); }
+    y+=16;
+    gfx_draw_string(GRAPHLEFT,y,"The number is the rain, and the edge is who has it.",GRAY);
+    y+=16;
+    weather_line(text,year);
+    y=gfx_draw_wrapped(GRAPHLEFT,y,52,text,WHITE)+4;
+    return gfx_draw_wrapped(GRAPHLEFT,y,52,tr(weather_about),GRAY);
+}
+
+/* a rain line that skips the years from before the game kept track */
+void rain_series(const int* values,int count,unsigned int color) {
+    int i,x,y,drawn=0,last_x=0,last_y=0;
+    for (i=0;i<count;i++) {
+        if (values[i]<=0) { drawn=0;continue; }
+        x=graph_x(i,count);
+        y=graph_y(keep_between(values[i],0,200),0,200);
+        if (drawn) { gfx_line(last_x,last_y,x,y,color); }
+        if (count<=40||i==count-1) { gfx_rect_fill(x-1,y-1,3,3,color); }
+        last_x=x;last_y=y;drawn=1;
+    }
+}
+
+int gui_nation_rain(int year) {
+    int count=nation_points(year),i,x,y,w=bigger(GRAPHW/bigger(count,1),1),dust=0;
+    unsigned int color;
+    char text[300];
+    gui_graph_frame(0,200,50,"Rain every year, in percent of a usual year","",1800,count);
+    /* El Nino and La Nina years along the bottom, dust storm years along the top */
+    for (i=0;i<count&&i<GAMEYEARS;i++) {
+        x=keep_between(graph_x(i,count)-w/2,GRAPHLEFT+1,GRAPHLEFT+GRAPHW-1-w);
+        color=BLACK;
+        if (weather.past_enso[i]>=ENSOON) { color=ORANGE; }
+        if (weather.past_enso[i]<=-ENSOON) { color=CYAN; }
+        if (color!=BLACK&&weather.past_home[i]>0) { gfx_rect_fill(x,GRAPHTOP+GRAPHH-9,w,7,color); }
+        if (weather.past_dust[i]>0) { gfx_rect_fill(x,GRAPHTOP+2,w,7,BROWN);dust=1; }
+    }
+    rain_series(weather.past_plains,count,YELLOW);
+    rain_series(weather.past_home,count,GREEN);
+    y=GRAPHTOP+GRAPHH+20;
+    x=GRAPHLEFT;
+    legend_wrap(&x,&y,GREEN,"Rain here");
+    legend_wrap(&x,&y,YELLOW,"Rain on the Plains");
+    legend_wrap(&x,&y,ORANGE,"El Nino");
+    legend_wrap(&x,&y,CYAN,"La Nina");
+    if (dust) { legend_wrap(&x,&y,BROWN,"Dust storms"); }
+    y+=16;
+    weather_line(text,year);
     return gfx_draw_wrapped(GRAPHLEFT,y,52,text,WHITE);
 }
 
@@ -391,6 +539,8 @@ int gui_nation_wars() {
 void gui_nation_view(int view,int year) {
     switch (view) {
         case NATIONMAP: { gui_nation_map(year);break; }
+        case NATIONWEATHER: { gui_nation_weather(year);break; }
+        case NATIONRAIN: { gui_nation_rain(year);break; }
         case NATIONTENSION: { gui_nation_tension(year);break; }
         case NATIONWARS: { gui_nation_wars();break; }
         default: { gui_nation_taxes(year);break; }

@@ -12,7 +12,7 @@ Events with a weight of 0 are history. They only happen in their years and they'
 To add an event: write an event_ function, add a row to the table, and bump EVENTCOUNT.
 */
 
-#define EVENTCOUNT 96
+#define EVENTCOUNT 110
 #define EVENTTEXTLEN 300
 
 /* what an event needs to be able to happen */
@@ -25,6 +25,11 @@ To add an event: write an event_ function, add a row to the table, and bump EVEN
 #define NEEDHOMESTEAD 6 /* Congress can pass it once the South isn't there to vote it down */
 #define NEEDRAILROAD 7  /* the railroad is being built through the county */
 #define NEEDDRY 8       /* Prohibition */
+#define NEEDDRYYEAR 9   /* a dry year at home. weather.c has the rain */
+#define NEEDWETYEAR 10
+#define NEEDFAIRYEAR 11
+#define NEEDDUST 12     /* dust storms on the Plains */
+#define NEEDDRYPLAINS 13
 #define NEEDITEM 100 /* NEEDITEM+ITEMMULE means you need a Mule */
 
 int homestead_ok=0; /* politics.c sets it */
@@ -1140,6 +1145,179 @@ void event_corn_show(struct game* game,const struct event_info* event,int* ans,c
     tell_event(event,text,ans);
 }
 
+/* ─── the weather around the country ────────────────────────────── */
+
+#define MINERALN 0
+#define MINERALK 1
+#define MINERALC 4
+
+/* the year's weather comes in, and the newspaper has something to say about it */
+void weather_year(struct game* game) {
+    int was_enso=weather.enso,was_dust=weather.dust;
+    weather_turn(game->year);
+    if (weather.enso>=ENSOON&&was_enso<ENSOON) { add_early_news(tr("Fishermen in Peru say El Nino, the warm sea, is back. The South should get a wet year.")); }
+    if (weather.enso<=-ENSOON&&was_enso>-ENSOON) { add_early_news(tr("Fishermen in Peru say the sea went cold. That means a dry year on the Plains.")); }
+    if (weather.dust>0&&was_dust==0) { add_early_news(tr("Dust storms on the Plains! The plowed-up dirt is blowing away. Wheat is going up.")); }
+    else if (weather.dust==0&&was_dust>0) { add_early_news(tr("The dust storms on the Plains stopped. Farmers out there are planting grass again.")); }
+    else if (weather.rain[AREAPLAINS]<DROUGHTRAIN) { add_early_news(tr("A drought on the Plains. Wheat is going up back east.")); }
+    else if (weather.rain[AREAPLAINS]>FLOODRAIN) { add_early_news(tr("A soaking wet year on the Plains. Wheat is cheap back east.")); }
+}
+
+/* after the harvest: dirt without enough C to hold it blows off or washes away */
+void soil_weather(struct game* game) {
+    if (weather_soil(game->farms)==0) { return; }
+    if (home_flood()) { add_news(game->market,tr("The flood washed the N out of your farms that were low on C."),"",""); }
+    else { add_news(game->market,tr("A dry wind blew minerals off your farms that were low on C."),"",""); }
+}
+
+/* says what a farm got, like " Farm B's C went up 20%." */
+void mineral_up(char* text,struct farm* farm,int mineral,int amount) {
+    add_mineral(farm,mineral,amount);
+    text_add(text," ");say_farm(text,farm);text_add(text,": ");text_add(text,mineral_names[mineral]);text_add(text," +");
+    text_add_int(text,amount*10);text_add(text,"%.");
+}
+
+const char* option_rainmaker[]={ "Pay him","Run him off" };
+void event_rainmaker(struct game* game,const struct event_info* event,int* ans,char* text) {
+    int cost=bigger(town_dollars(4),1);
+    text_add(text,tr("A man in a tall hat says he can make it rain by firing cannons at the clouds. He wants"));
+    text_add(text," $");text_add_int(text,cost);text_add(text,".");
+    if (show_event(event,text,option_rainmaker,2,ans)==1) {
+        text[0]='\0';
+        if (rand_range(1,100)<=30) {
+            text_add(text,tr("Two days later it poured! He took the credit and left town before the next dry spell. Everybody's harvest is going to be better."));
+            game->effects=add_effect(game->effects,EFFECTWEATHER,1,110,ALLTARGETS,"Rainmaker");
+        } else {
+            text_add(text,tr("He fired every cannon he had. Not a drop. He left in the night."));
+        }
+        pay(game,text,cost);
+    } else {
+        text[0]='\0';
+        text_add(text,tr("He went to the next county. They say it rained there. Probably luck."));
+    }
+    tell_event(event,text,ans);
+}
+
+void event_black_blizzard(struct game* game,const struct event_info* event,int* ans,char* text) {
+    text_add(text,tr("A black wall of dirt from the Plains rolled over the county. It got in the milk, the beds and the crops. Everybody's harvest is going to come in short."));
+    game->effects=add_effect(game->effects,EFFECTWEATHER,1,88,ALLTARGETS,"Black Blizzard");
+    tell_event(event,text,ans);
+}
+
+const char* option_dust_family[]={ "Feed them and give them work","Point them to town" };
+void event_dust_family(struct game* game,const struct event_info* event,int* ans,char* text) {
+    struct farm *farm=random_farm(game);
+    text_add(text,tr("A family's wagon broke down by your fence. Their farm out on the Plains blew away in the dust storms."));
+    if (show_event(event,text,option_dust_family,2,ans)==1) {
+        text[0]='\0';
+        text_add(text,tr("The father knew all about keeping dirt from blowing away. He showed you on"));
+        text_add(text," ");say_farm(text,farm);text_add(text,".");
+        mineral_up(text,farm,MINERALC,2);
+        pay(game,text,bigger(town_dollars(2),1));
+    } else {
+        text[0]='\0';
+        text_add(text,tr("They said thanks and walked on toward town. Somebody will hire them cheap."));
+    }
+    tell_event(event,text,ans);
+}
+
+void event_grasshoppers(struct game* game,const struct event_info* event,int* ans,char* text) {
+    struct farm *farm=random_farm(game);
+    text_add(text,tr("Grasshoppers from the dry Plains came through. They ate the crop on"));
+    text_add(text," ");say_farm(text,farm);text_add(text," ");
+    text_add(text,tr("and the handles off the pitchforks."));
+    game->effects=add_effect(game->effects,EFFECTHARVEST,1,60,farm->name,"Grasshoppers");
+    tell_event(event,text,ans);
+}
+
+void event_dry_farming(struct game* game,const struct event_info* event,int* ans,char* text) {
+    struct farm *farm=random_farm(game);
+    text_add(text,tr("A professor at the Grange hall talked about dry farming: plow deep, pack the dirt down and let a field rest every other year. You tried it on"));
+    text_add(text," ");say_farm(text,farm);text_add(text,".");
+    mineral_up(text,farm,MINERALC,1);
+    pay(game,text,bigger(town_dollars(1),1));
+    tell_event(event,text,ans);
+}
+
+const char* option_clover[]={ "Plant clover","Too much work" };
+void event_clover(struct game* game,const struct event_info* event,int* ans,char* text) {
+    struct farm *farm=random_farm(game);
+    text_add(text,tr("A man from the college says to plant clover after the harvest. The roots hold the dirt down in a dry year."));
+    if (show_event(event,text,option_clover,2,ans)==1) {
+        text[0]='\0';
+        text_add(text,tr("The clover came up thick."));
+        mineral_up(text,farm,MINERALC,2);
+        mineral_up(text,farm,MINERALN,1);
+        pay(game,text,bigger(town_dollars(1),1));
+    } else {
+        text[0]='\0';
+        text_add(text,tr("He shook his head and wrote something in his little book."));
+    }
+    tell_event(event,text,ans);
+}
+
+void event_windbreak(struct game* game,const struct event_info* event,int* ans,char* text) {
+    struct farm *farm=random_farm(game);
+    text_add(text,tr("You planted a row of cottonwoods to break the wind. In a dry year it'll keep the dirt where it is."));
+    mineral_up(text,farm,MINERALC,1);
+    pay(game,text,bigger(town_dollars(1),1));
+    tell_event(event,text,ans);
+}
+
+void event_mud_season(struct game* game,const struct event_info* event,int* ans,char* text) {
+    text_add(text,tr("The road to town is a river of mud. The wagon sank to the axles, and a man with two oxen charged you to pull it out."));
+    pay(game,text,bigger(town_dollars(2),1));
+    tell_event(event,text,ans);
+}
+
+void event_late_planting(struct game* game,const struct event_info* event,int* ans,char* text) {
+    struct farm *farm=random_farm(game);
+    say_farm(text,farm);text_add(text," ");
+    text_add(text,tr("was too wet to plow until June. The crop got in late and it's going to come in short."));
+    game->effects=add_effect(game->effects,EFFECTHARVEST,1,80,farm->name,"Late Planting");
+    tell_event(event,text,ans);
+}
+
+void event_warm_fall(struct game* game,const struct event_info* event,int* ans,char* text) {
+    text_add(text,tr("A long warm fall let everybody get the whole harvest in before the frost."));
+    game->effects=add_effect(game->effects,EFFECTWEATHER,1,105,ALLTARGETS,"Long Warm Fall");
+    tell_event(event,text,ans);
+}
+
+void event_weather_bureau(struct game* game,const struct event_info* event,int* ans,char* text) {
+    text_add(text,tr("The new Weather Bureau put flags on the post office: white for fair, blue for rain and a black one for a cold wave. You plan your plowing around them now."));
+    game->effects=add_effect(game->effects,EFFECTWEATHER,1,103,ALLTARGETS,"Weather Bureau");
+    tell_event(event,text,ans);
+}
+
+void event_dust_snow(struct game* game,const struct event_info* event,int* ans,char* text) {
+    struct farm *farm=random_farm(game);
+    text_add(text,tr("The snow came down brown this winter. Old Hiram says it's the Plains blowing away. Some of it landed on"));
+    text_add(text," ");say_farm(text,farm);text_add(text,".");
+    mineral_up(text,farm,MINERALK,1);
+    tell_event(event,text,ans);
+}
+
+void event_heat_wave(struct game* game,const struct event_info* event,int* ans,char* text) {
+    struct farm *farm=random_farm(game);
+    text_add(text,tr("A heat wave! It was so hot the chickens laid hard-boiled eggs. The crop wilted on"));
+    text_add(text," ");say_farm(text,farm);text_add(text,".");
+    game->effects=add_effect(game->effects,EFFECTHARVEST,1,75,farm->name,"Heat Wave");
+    tell_event(event,text,ans);
+}
+
+void event_pray_rain(struct game* game,const struct event_info* event,int* ans,char* text) {
+    text_add(text,tr("The whole town met at the church to pray for rain."));
+    text_add(text," ");
+    if (rand_range(1,100)<=40) {
+        text_add(text,tr("It rained on the way home. Everybody got soaked and nobody minded."));
+        game->effects=add_effect(game->effects,EFFECTWEATHER,1,105,ALLTARGETS,"Praying for Rain");
+    } else {
+        text_add(text,tr("It didn't rain, but the pie was good."));
+    }
+    tell_event(event,text,ans);
+}
+
 /* ─── the table ─────────────────────────────────────────────────── */
 
 const struct event_info events[EVENTCOUNT]={
@@ -1170,13 +1348,13 @@ const struct event_info events[EVENTCOUNT]={
     { "Bank Panic",             '$',RED,     0,1873,1873,0,NEEDNOTHING, event_bank_panic },
     { "Bank Panic",             '$',RED,     0,1893,1893,0,NEEDNOTHING, event_bank_panic },
     /* weather and farms */
-    { "Drought",                '~',YELLOW, 18,1800,LASTYEAR,0,NEEDNOTHING, event_drought },
-    { "Flood",                  '~',BLUE,   14,1800,LASTYEAR,0,NEEDNOTHING, event_flood },
+    { "Drought",                '~',YELLOW, 40,1800,LASTYEAR,0,NEEDDRYYEAR, event_drought },
+    { "Flood",                  '~',BLUE,   30,1800,LASTYEAR,0,NEEDWETYEAR, event_flood },
     { "Hailstorm",              '*',WHITE,  10,1800,LASTYEAR,0,NEEDNOTHING, event_hailstorm },
-    { "Perfect Rain",           '~',CYAN,   14,1800,LASTYEAR,0,NEEDNOTHING, event_perfect_rain },
+    { "Perfect Rain",           '~',CYAN,   20,1800,LASTYEAR,0,NEEDFAIRYEAR,event_perfect_rain },
     { "Tornado",                '@',WHITE,   7,1800,LASTYEAR,0,NEEDNOTHING, event_tornado },
     { "Early Frost",            '*',CYAN,   10,1800,LASTYEAR,0,NEEDNOTHING, event_early_frost },
-    { "Locusts",                '!',GREEN,   6,1800,LASTYEAR,0,NEEDNOTHING, event_locusts },
+    { "Locusts",                '!',GREEN,  14,1800,LASTYEAR,0,NEEDDRYPLAINS,event_locusts },
     { "Locusts",                '!',GREEN,   0,1874,1875,0,NEEDNOTHING, event_locusts },
     { "Potato Blight",          '!',BROWN,   0,1845,1846,1,NEEDNOTHING, event_potato_blight },
     { "Bugs",                   '!',GREEN,  10,1800,LASTYEAR,0,NEEDNOTHING, event_bugs },
@@ -1247,7 +1425,22 @@ const struct event_info events[EVENTCOUNT]={
     { "Chautauqua",             '*',YELLOW,  8,1900,LASTYEAR,0,NEEDNOTHING, event_chautauqua },
     { "Tin Can Tourists",       '*',GRAY,    6,1915,LASTYEAR,0,NEEDNOTHING, event_tourists },
     { "Radio",                  '?',CYAN,    6,1920,LASTYEAR,0,NEEDNOTHING, event_radio },
-    { "Corn Show",              '*',GOLD,    6,1900,LASTYEAR,0,NEEDNOTHING, event_corn_show }
+    { "Corn Show",              '*',GOLD,    6,1900,LASTYEAR,0,NEEDNOTHING, event_corn_show },
+    /* the weather around the country */
+    { "Rainmaker",              '~',CYAN,    8,1870,LASTYEAR,0,NEEDDRYYEAR, event_rainmaker },
+    { "Black Blizzard",         '#',GRAY,   40,1800,LASTYEAR,0,NEEDDUST,    event_black_blizzard },
+    { "Dust Storm Family",      '@',ORANGE, 25,1800,LASTYEAR,0,NEEDDUST,    event_dust_family },
+    { "Grasshoppers",           '!',GREEN,  10,1800,LASTYEAR,0,NEEDDRYPLAINS,event_grasshoppers },
+    { "Dry Farming",            '*',YELLOW,  6,1880,LASTYEAR,0,NEEDDRYPLAINS,event_dry_farming },
+    { "Clover",                 '*',GREEN,   6,1890,LASTYEAR,0,NEEDNOTHING, event_clover },
+    { "Windbreak",              '^',GREEN,   5,1860,LASTYEAR,0,NEEDNOTHING, event_windbreak },
+    { "Mud Season",             '~',OLIVE,   8,1800,LASTYEAR,0,NEEDWETYEAR, event_mud_season },
+    { "Late Planting",          '~',BLUE,    8,1800,LASTYEAR,0,NEEDWETYEAR, event_late_planting },
+    { "Long Warm Fall",         '*',ORANGE,  6,1800,LASTYEAR,0,NEEDFAIRYEAR,event_warm_fall },
+    { "Weather Bureau",         '~',CYAN,    0,1890,1893,1,NEEDNOTHING,     event_weather_bureau },
+    { "Dust on the Snow",       '#',GRAY,   10,1800,LASTYEAR,0,NEEDDUST,    event_dust_snow },
+    { "Heat Wave",              '*',RED,     8,1800,LASTYEAR,0,NEEDDRYYEAR, event_heat_wave },
+    { "Praying for Rain",       '+',WHITE,   5,1800,LASTYEAR,0,NEEDDRYYEAR, event_pray_rain }
     /* End comma spacing override */
 };
 
@@ -1264,6 +1457,11 @@ int event_possible(struct game* game,int event_n) {
         case NEEDHOMESTEAD: { return homestead_ok; }
         case NEEDRAILROAD: { return railroad_building(game->year)&&game->farms->next_farm!=NULL; }
         case NEEDDRY: { return dry_pct<100; }
+        case NEEDDRYYEAR: { return weather.rain[AREAHOME]<92; }
+        case NEEDWETYEAR: { return weather.rain[AREAHOME]>108; }
+        case NEEDFAIRYEAR: { return weather.rain[AREAHOME]>=92&&weather.rain[AREAHOME]<=112; }
+        case NEEDDUST: { return weather.dust>0; }
+        case NEEDDRYPLAINS: { return weather.rain[AREAPLAINS]<85; }
         default: { break; }
     }
     if (event->needs>=NEEDITEM) { return owns(game,event->needs-NEEDITEM); }
