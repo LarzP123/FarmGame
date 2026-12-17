@@ -1077,6 +1077,13 @@ void gui_market_graph(struct market* market,struct crop* crops,struct effect* ef
     gui_headlines(market,crops,effects,TABLEX,news_y,61,UIHINTY-8);
 }
 
+/* in a Just Watch game, under the report buttons */
+void gui_watch_buttons() {
+    if (!watching) { return; }
+    add_plain_button(UILEFT,UITOP+REPORTVIEWS*UIROW,UIBUTTONW/2-4,UIBUTTONH,"Skip to End",ANSEND,0);
+    add_plain_button(UILEFT+UIBUTTONW/2+4,UITOP+REPORTVIEWS*UIROW,UIBUTTONW/2-4,UIBUTTONH,"Main Menu",ANSMENU,0);
+}
+
 void gui_market_report(struct market* market,struct crop* crops,struct effect* effects,int view,int money) {
     int n,y;
 
@@ -1088,19 +1095,37 @@ void gui_market_report(struct market* market,struct crop* crops,struct effect* e
         /* everything that happened this year, then what folks in town are talking about */
         y=gui_year_summary(&this_year,UINOTEX+15,UITOP,UIHINTY-8,57);
         gui_headlines(market,crops,effects,UINOTEX+15,y,57,UIHINTY-8);
-        ui_hint("The buttons on the left show graphs of how things have been going.");
+        if (watching) {
+            ui_hint("Just watching. Continue or Enter is the next year. Skip to End, or typing end, plays to the end.");
+        } else {
+            ui_hint("The buttons on the left show graphs of how things have been going.");
+        }
+        gui_watch_buttons();
         return;
     }
     gui_market_graph(market,crops,effects,view);
-    if (view==VIEWCURVES) { gui_curve_buttons(UITOP+REPORTVIEWS*UIROW,REPORTVIEWS+1,REPORTVIEWS+2); }
+    if (view==VIEWCURVES) { gui_curve_buttons(UITOP+REPORTVIEWS*UIROW,REPORTVIEWS+1,REPORTVIEWS+2);return; }
+    gui_watch_buttons();
 }
 
 void market_report_menu(struct market* market,struct crop* crops,struct effect* effects,int money,int year,int* ans) {
-    char prompt[300];
+    char prompt[500];
     int view=VIEWTHISYEAR;
 
     print_market_report(market,crops,effects,year,money);
+    /* skipping to the end, it only stops long enough to show the year */
+    if (watching&&watch_to_end) {
+        gui_market_report(market,crops,effects,view,money);
+        ui_keep_alive();
+        free_buttons();
+        return;
+    }
     options_prompt(prompt,report_labels,REPORTVIEWS);
+    if (watching) {
+        /* "1-Continue, ... 11-Curves. Enter for the next year, end to skip to the end, menu for the main menu: " */
+        prompt[my_strlen(prompt)-my_strlen(tr("What do"))-2]='\0';
+        text_add(prompt,tr("Enter for the next year, end to skip to the end, menu for the main menu"));text_add(prompt,": ");
+    }
     gui_market_report(market,crops,effects,view,money);
     say(prompt);
     *ans=0;
@@ -1108,6 +1133,8 @@ void market_report_menu(struct market* market,struct crop* crops,struct effect* 
     while (*ans!=1) {
         ui_wait(ans);
         if (*ans==1) { break; }
+        if (*ans==ANSEND) { watch_to_end=1;break; }
+        if (*ans==ANSMENU) { watch_quit=1;break; }
         /* on the Curves screen, the arrows and picking Curves again flip to another good */
         if (view==VIEWCURVES&&(*ans==VIEWCURVES||*ans==REPORTVIEWS+1||*ans==REPORTVIEWS+2)) {
             step_curve_good(&market->county,(*ans==REPORTVIEWS+1)?-1:1);

@@ -349,25 +349,21 @@ void how_to_play(int* ans) {
 const char* length_options[]={ "Short","Medium","The Whole Century" };
 const char* length_abouts[]={ "1800 to 1825","1800 to 1850","1800 to 1900" };
 const int length_last_years[]={ 1824,1849,1899 };
-const char* start_options[]={ "Rich Uncle","Regular Farmer","Dirt Poor" };
-const char* start_abouts[]={ "Start with $200","Start with $50","Start with $10 and tired soil" };
+const char* play_options[]={ "Play","Just Watch" };
+const char* play_abouts[]={ "You make every choice","The farm runs itself. Hit Enter for the next year, or type end to skip to the end" };
 
+/* everybody starts about the same: around $50 and a farm with a little of every mineral */
 void new_game_setup(struct game* game,int* ans) {
     int pick,n;
     new_game(game);
     pick=menu_screen("How long do you want to farm?","",length_options,length_abouts,3,ans);
     game->last_year=length_last_years[pick-1];
-    pick=menu_screen("How do you want to start?","",start_options,start_abouts,3,ans);
-    switch (pick) {
-        case 1: { game->money=200;break; }
-        case 3: {
-            game->money=10;
-            for (n=0;n<MINERALCOUNT;n++) { game->farms->minerals[n]=1; }
-            game->farms->minerals[3]=6; /* it's all P, so start with Beans */
-            break;
-        }
-        default: { game->money=50;break; }
-    }
+    pick=menu_screen("How do you want to play?",
+        "In Just Watch the farm plants its best crops, buys a farm when it has plenty of money and says no to everything else. Every year goes into farmgame_data.csv either way.",
+        play_options,play_abouts,2,ans);
+    watching=(pick==2);
+    game->money=rand_range(35,65);
+    for (n=0;n<MINERALCOUNT;n++) { game->farms->minerals[n]=rand_range(1,3); }
 }
 
 /* ─── the end of the game ───────────────────────────────────────── */

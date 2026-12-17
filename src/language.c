@@ -68,13 +68,7 @@ const struct phrase phrases[]={
     { "1800 to 1825","1800 a 1825","1800 a 1825","1800 bis 1825" },
     { "1800 to 1850","1800 a 1850","1800 a 1850","1800 bis 1850" },
     { "1800 to 1900","1800 a 1900","1800 a 1900","1800 bis 1900" },
-    { "How do you want to start","Como quieres empezar","Comment voulez-vous commencer","Wie willst du anfangen" },
     { "Rich Uncle","Tio Rico","Oncle Riche","Reicher Onkel" },
-    { "Regular Farmer","Granjero Normal","Fermier Normal","Normaler Bauer" },
-    { "Dirt Poor","Pobre como una Rata","Pauvre comme Job","Bettelarm" },
-    { "Start with $200","Empiezas con $200","Vous commencez avec $200","Start mit $200" },
-    { "Start with $50","Empiezas con $50","Vous commencez avec $50","Start mit $50" },
-    { "Start with $10 and tired soil","Empiezas con $10 y tierra cansada","Vous commencez avec $10 et une terre epuisee","Start mit $10 und muedem Boden" },
     /* every year */
     { "Year","Temporada","Annee","Jahr" },
     { "Money","Dinero","Argent","Geld" },
@@ -515,6 +509,15 @@ const struct phrase phrases[]={
     { "Your","Tu","Ton","Dein" },
     { "from","de","de","von" },
     { "broke for good.","se rompio para siempre.","a casse pour de bon.","ist endgueltig kaputt." },
+    { "How do you want to play?","Como quieres jugar?","Comment voulez-vous jouer?","Wie willst du spielen?" },
+    { "Play","Jugar","Jouer","Spielen" },
+    { "Just Watch","Solo Mirar","Juste Regarder","Nur Zuschauen" },
+    { "You make every choice","Tu tomas cada decision","Vous faites chaque choix","Du triffst jede Entscheidung" },
+    { "The farm runs itself. Hit Enter for the next year, or type end to skip to the end","La granja se maneja sola. Pulsa Enter para la siguiente temporada, o escribe end para saltar al final","La ferme tourne toute seule. Appuyez sur Entree pour l'annee suivante, ou tapez end pour aller a la fin","Die Farm laeuft von allein. Enter fuer das naechste Jahr, oder tippe end, um zum Ende zu springen" },
+    { "In Just Watch the farm plants its best crops, buys a farm when it has plenty of money and says no to everything else. Every year goes into farmgame_data.csv either way.","En Solo Mirar la granja siembra sus mejores cultivos, compra una granja cuando tiene bastante dinero y dice que no a todo lo demas. Cada temporada se guarda en farmgame_data.csv de todos modos.","En Juste Regarder la ferme plante ses meilleures cultures, achete une ferme quand elle a assez d'argent et dit non a tout le reste. Chaque annee va dans farmgame_data.csv dans tous les cas.","Bei Nur Zuschauen pflanzt die Farm ihre besten Pflanzen, kauft eine Farm, wenn sie genug Geld hat, und sagt zu allem anderen nein. Jedes Jahr landet so oder so in farmgame_data.csv." },
+    { "Skip to End","Al Final","Aller a Fin","Zum Ende" },
+    { "Just watching. Continue or Enter is the next year. Skip to End, or typing end, plays to the end.","Solo mirando. Continuar o Enter es la siguiente temporada. Al Final, o escribir end, juega hasta el final.","Juste regarder. Continuer ou Entree passe a l'annee suivante. Aller a Fin, ou taper end, joue jusqu'a la fin.","Nur zuschauen. Weiter oder Enter ist das naechste Jahr. Zum Ende, oder end tippen, spielt bis zum Schluss." },
+    { "Enter for the next year, end to skip to the end, menu for the main menu","Enter para la siguiente temporada, end para saltar al final, menu para el menu principal","Entree pour l'annee suivante, end pour aller a la fin, menu pour le menu principal","Enter fuer das naechste Jahr, end um zum Ende zu springen, menu fuer das Hauptmenu" },
     { NULL,NULL,NULL,NULL }
 };
 

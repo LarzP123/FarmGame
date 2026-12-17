@@ -1,0 +1,146 @@
+#ifndef DATAFILE
+#define DATAFILE
+
+#include "mainmenu.c"
+
+extern void* file_open(const char* path,int mode);
+extern int file_read(void* file,char* buf,int size);
+extern int file_write(void* file,const char* buf,int size);
+extern void file_close(void* file);
+
+/*
+The data file. Every year of a game goes into farmgame_data.csv as one row, with a column for just about everything:
+your money and farms, the town, every crop, every good and job, the bank and the machine makers. Open it in a
+spreadsheet or have a program read it. It works like the log: every save gets a copy of it, and loading a game
+brings that copy back, so the rows always go with the game you're playing.
+Money is in dollars, prices are $ a load like the Goods table, amounts are bushels and rates are percents.
+*/
+
+#define FILEREAD 0
+#define FILEWRITE 1
+#define FILEAPPEND 2
+#define DATALINE 16000
+
+#define DATAINT 0
+#define DATATENTHS 1     /* 25 is 2.5 */
+#define DATAHUNDREDTHS 2 /* 1234 cents is 12.34 dollars */
+
+const char* data_path="farmgame_data.csv";
+
+/* one cell, with a comma in front of it unless it's the first one */
+void data_cell(char* line,const char* text) {
+    if (line[0]!='\0') { text_add(line,","); }
+    text_add(line,text);
+}
+
+/* a number cut into its whole part and its tenths or hundredths */
+void data_number(char* line,int value,int kind) {
+    int one=(kind==DATAHUNDREDTHS)?100:10;
+    data_cell(line,"");
+    if (kind==DATAINT) { text_add_int(line,value);return; }
+    if (value<0) { text_add(line,"-");value=-value; }
+    text_add_int(line,value/one);text_add(line,".");
+    if (kind==DATAHUNDREDTHS&&value%100<10) { text_add(line,"0"); }
+    text_add_int(line,value%one);
+}
+
+/* one column. The header gets "Wheat Price", every row after it gets the number */
+void data_column(char* line,int names,const char* name,const char* what,int kind,int value) {
+    if (!names) { data_number(line,value,kind);return; }
+    data_cell(line,name);
+    if (what[0]!='\0') { text_add(line," ");text_add(line,what); }
+}
+
+/* the header when names is 1, otherwise this year's row. Both go through the same list so they always line up */
+void data_columns(char* line,struct game* game,int names) {
+    struct county *county=&game->market->county;
+    struct bank *bank=&county->bank;
+    struct crop *crop;
+    struct farm *farm;
+    int n,good,job,crop_n,mine,newest=(bank->past_count>0);
+
+    line[0]='\0';
+    data_column(line,names,"Year","",DATAINT,game->year);
+    data_column(line,names,"Money","",DATAINT,game->money);
+    data_column(line,names,"Net Worth","",DATAINT,net_worth(game));
+    data_column(line,names,"Farms","",DATAINT,count_farms(game->farms));
+    data_column(line,names,"You Owe the Bank","",DATAHUNDREDTHS,bank->player_debt);
+    data_column(line,names,"Made This Year","",DATAINT,this_year.income);
+    data_column(line,names,"Spent This Year","",DATAINT,this_year.expenses);
+    data_column(line,names,"Town Population","",DATAINT,game->market->population);
+    data_column(line,names,"Rival Farms","",DATAINT,game->market->rival_total);
+    data_column(line,names,"Weather","",DATAINT,game->market->weather);
+    data_column(line,names,"Food Prices","",DATAINT,game->market->food_index);
+    data_column(line,names,"Price Level","",DATATENTHS,bank->level);
+    data_column(line,names,"Prices Back East","",DATATENTHS,bank->world);
+    data_column(line,names,"Inflation","",DATATENTHS,bank->inflation);
+    data_column(line,names,"Bank Rate","",DATATENTHS,bank->rate);
+    data_column(line,names,"Deposit Rate","",DATATENTHS,bank->deposit_rate);
+    data_column(line,names,"M0","",DATAINT,newest?bank->past_m0[0]:0);
+    data_column(line,names,"M1","",DATAINT,newest?bank->past_m1[0]:0);
+    data_column(line,names,"M2","",DATAINT,newest?bank->past_m2[0]:0);
+    data_column(line,names,"M3","",DATAINT,newest?bank->past_money[0]:0);
+    data_column(line,names,"Velocity","",DATAHUNDREDTHS,bank->velocity);
+    data_column(line,names,"Spending","",DATAHUNDREDTHS,bank->spending);
+    data_column(line,names,"Output at 1800 Prices","",DATAINT,newest?bank->past_output[0]:0);
+    data_column(line,names,"New Loans","",DATAHUNDREDTHS,bank->new_loans);
+    data_column(line,names,"All Loans","",DATAHUNDREDTHS,bank->loans);
+    data_column(line,names,"Bank Capital","",DATAHUNDREDTHS,bank->capital);
+    data_column(line,names,"Loans Gone Bad","",DATATENTHS,bank->defaults);
+    data_column(line,names,"Bank Failures","",DATAINT,bank->failures);
+    data_column(line,names,"Confidence","",DATAINT,bank->confidence);
+
+    /* every crop there could be, so the columns stay put when a new one shows up. One nobody has found yet is all 0 */
+    for (good=0;good<GOODCOUNT;good++) {
+        if (!good_table[good].is_crop) { continue; }
+        for (crop=game->crops,crop_n=0;crop!=NULL&&!same_text(crop->name,good_table[good].name);crop=crop->next_crop) { crop_n++; }
+        mine=0;
+        for (farm=game->farms;farm!=NULL&&crop!=NULL;farm=farm->next_farm) {
+            if (farm->current_crop==crop_n) { mine++; }
+        }
+        data_column(line,names,good_table[good].name,"Price",DATAINT,(crop!=NULL)?crop->price:0);
+        data_column(line,names,good_table[good].name,"Supply",DATAINT,(crop!=NULL)?crop->supply:0);
+        data_column(line,names,good_table[good].name,"Demand",DATAINT,(crop!=NULL)?crop->demand:0);
+        data_column(line,names,good_table[good].name,"Rival Farms",DATAINT,(crop!=NULL)?crop->rival_farms:0);
+        data_column(line,names,good_table[good].name,"Your Farms",DATAINT,mine);
+    }
+    for (n=0;n<GOODCOUNT;n++) {
+        good=good_order[n];
+        data_column(line,names,good_table[good].name,"Price",DATAINT,county->price[good]);
+        data_column(line,names,good_table[good].name,"Made",DATAINT,county->made[good]);
+        data_column(line,names,good_table[good].name,"Wanted",DATAINT,county->wanted[good]);
+        data_column(line,names,good_table[good].name,"Shipped In",DATAINT,county->shipped[good]);
+    }
+    for (n=0;n<JOBCOUNT;n++) {
+        job=job_order[n];
+        data_column(line,names,job_table[job].name,"People",DATATENTHS,county->people[job]);
+        data_column(line,names,job_table[job].name,"Pay",DATAINT,county->pay[job]);
+        data_column(line,names,job_table[job].name,"Wealth",DATAINT,county->wealth[job]);
+    }
+    for (n=0;n<MAKERCOUNT;n++) {
+        data_column(line,names,maker_table[n].name,"Reputation",DATAINT,game->items.rep[n]);
+        data_column(line,names,maker_table[n].name,"Materials",DATAINT,game->items.grade[n]);
+    }
+    text_add(line,"\n");
+}
+
+void data_write(struct game* game,int names,int mode) {
+    char line[DATALINE];
+    void *file=file_open(data_path,mode);
+    if (file==0) { return; }
+    data_columns(line,game,names);
+    file_write(file,line,(int)my_strlen(line));
+    file_close(file);
+}
+
+/* a new data file with just the header, for a new game */
+void data_start(struct game* game) {
+    data_write(game,1,FILEWRITE);
+}
+
+/* this year's row, after the harvest */
+void data_add_year(struct game* game) {
+    data_write(game,0,FILEAPPEND);
+}
+
+#endif

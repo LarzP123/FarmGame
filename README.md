@@ -242,9 +242,29 @@ Invoke-WebRequest $asset.browser_download_url -OutFile $outPath
 Start-Process "cmd.exe" -ArgumentList "/c `"$outPath`""
 ```
 
-The game starts at the main menu. Pick New Game, then how long you want to farm (25, 50 or 100 years) and how you want to start
-(Rich Uncle, Regular Farmer, or Dirt Poor). How to Play explains everything. When the game is over you get a rank from Flat Broke
-all the way up to Emperor of Agriculture, based on your money and farms.
+The game starts at the main menu. Pick New Game, then how long you want to farm (25, 50 or 100 years) and how you want to play.
+Every game starts about the same, with around $50 and one farm with a little of every mineral. How to Play explains everything.
+When the game is over you get a rank from Flat Broke all the way up to Emperor of Agriculture, based on your money and farms.
+
+## Just Watch and the data file
+
+Pick Just Watch instead of Play and the farm runs itself. It plants the best crops, buys another farm when it has plenty of
+money and a good year behind it, and says no to every event. The Year Report still stops every year so you can look at the
+graphs. Hit Enter (or Continue) for the next year, type `end` (or click Skip to End) to play straight to the end, or type
+`menu` to go back to the main menu.
+
+Every game, played or watched, writes `farmgame_data.csv` next to the game with one row a year. It has about 250 columns:
+- your money, net worth, farms and debt;
+- the town's people and rival farms;
+- the bank: rates, inflation, the price level, M0 to M3, velocity and loans;
+- every crop's price, supply, demand and farms;
+- every good's price and how much was made, wanted and shipped in;
+- every job's people, pay and wealth;
+- every machine maker's reputation and materials.
+
+Money is in dollars, prices are $ a load like the Goods table, amounts are bushels and rates are percents. Like the log, every
+save gets a copy of it (`farmgame_save1_data.csv` and so on), and loading a game brings that copy back. The code is in
+`src/datafile.c`.
 
 # Contributing
 
