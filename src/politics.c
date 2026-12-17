@@ -1353,11 +1353,15 @@ void war_effects(struct game* game) {
     for (n=0;n<nation.conflict_count;n++) {
         info=&conflict_table[nation.conflict_kind[n]];
         if (nation.conflict_end[n]==0) {
-            if (info->demand>0&&effect_named(game->effects,EFFECTDEMAND,info->name)==NULL) {
-                game->effects=add_effect(game->effects,EFFECTDEMAND,99,info->demand,ALLTARGETS,info->name);
+            effect=effect_named(game->effects,EFFECTDEMAND,info->name);
+            if (effect!=NULL&&effect->duration>=EFFECTWAR-1) { effect->duration=EFFECTWAR; }
+            if (info->demand>0&&effect==NULL) {
+                game->effects=add_effect(game->effects,EFFECTDEMAND,EFFECTWAR,info->demand,ALLTARGETS,info->name);
             }
-            if (info->hands>0&&effect_named(game->effects,EFFECTEXPENSES,info->name)==NULL) {
-                game->effects=add_effect(game->effects,EFFECTEXPENSES,99,info->hands,ALLTARGETS,info->name);
+            effect=effect_named(game->effects,EFFECTEXPENSES,info->name);
+            if (effect!=NULL&&effect->duration>=EFFECTWAR-1) { effect->duration=EFFECTWAR; }
+            if (info->hands>0&&effect==NULL) {
+                game->effects=add_effect(game->effects,EFFECTEXPENSES,EFFECTWAR,info->hands,ALLTARGETS,info->name);
             }
         } else if (nation.conflict_end[n]==game->year) {
             effect=effect_named(game->effects,EFFECTDEMAND,info->name);

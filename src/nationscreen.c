@@ -97,6 +97,9 @@ void tax_line(char* text) {
     text[0]='\0';
     text_add(text,tr("Every farm pays $"));text_add_tenths(text,town_dollars(nation.tax));text_add(text," ");
     text_add(text,tr("in federal taxes this year."));text_add(text," ");
+    if (town_dollars(nation.tax)!=nation.tax) {
+        text_add(text,tr("At 1800 prices that's $"));text_add_tenths(text,nation.tax);text_add(text,". ");
+    }
     text_add(text,tr("The tariff is"));text_add(text," ");text_add_int(text,nation.tariff);text_add(text,"%.");
     if (nation.war_extra>0) {
         text_add(text," ");text_add(text,tr("Wars have prices back east up"));text_add(text," ");
@@ -305,9 +308,9 @@ void nation_series(const int* values,int count,int divide,int scale_top,unsigned
 /* numbers up the right side for a second line, a nice step for every line across */
 int right_axis(int steps,int top,unsigned int color,int dollars) {
     int n,y,tick=nice_step(bigger((top+steps-1)/steps,1));
+    char text[20];
     /* tenths only fit up to 9.9, so past that it goes by whole dollars */
     if (dollars&&tick*steps>=100) { tick=(tick+9)/10*10; }
-    char text[20];
     for (n=0;n<=steps;n++) {
         y=GRAPHTOP+GRAPHH-1-n*(GRAPHH-1)/steps;
         gfx_hline(GRAPHLEFT+GRAPHW-1,GRAPHLEFT+GRAPHW+4,y,color);

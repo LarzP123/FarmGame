@@ -820,6 +820,8 @@ const struct phrase phrases[]={
     { "Every war so far","Todas las guerras hasta ahora","Toutes les guerres jusqu'ici","Alle Kriege bisher" },
     { "The tariff, war prices and federal taxes","El arancel, los precios de guerra y los impuestos federales","Le tarif, les prix de guerre et les impots federaux","Zoll, Kriegspreise und Bundessteuern" },
     { "The map, the wars, slavery and taxes","El mapa, las guerras, la esclavitud y los impuestos","La carte, les guerres, l'esclavage et les impots","Karte, Kriege, Sklaverei und Steuern" },
+    { "At 1800 prices that's $","A precios de 1800 son $","Aux prix de 1800, cela fait $","Zu Preisen von 1800 sind das $" },
+    { "while the war goes on","mientras dure la guerra","tant que dure la guerre","solange der Krieg dauert" },
     { "The US got Oregon","EE. UU. gano Oregon","Oregon aux Etats-Unis","USA bekamen Oregon" },
     { "Still going","Sigue","En cours","Laeuft noch" },
     { "Nobody won","Nadie gano","Personne n'a gagne","Keiner gewann" },
