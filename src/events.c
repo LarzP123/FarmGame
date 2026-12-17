@@ -12,7 +12,7 @@ Events with a weight of 0 are history. They only happen in their years and they'
 To add an event: write an event_ function, add a row to the table, and bump EVENTCOUNT.
 */
 
-#define EVENTCOUNT 83
+#define EVENTCOUNT 96
 #define EVENTTEXTLEN 300
 
 /* what an event needs to be able to happen */
@@ -24,6 +24,7 @@ To add an event: write an event_ function, add a row to the table, and bump EVEN
 #define NEEDPOLITICS 5  /* never on its own. politics.c, labor.c or shipping.c does it now */
 #define NEEDHOMESTEAD 6 /* Congress can pass it once the South isn't there to vote it down */
 #define NEEDRAILROAD 7  /* the railroad is being built through the county */
+#define NEEDDRY 8       /* Prohibition */
 #define NEEDITEM 100 /* NEEDITEM+ITEMMULE means you need a Mule */
 
 int homestead_ok=0; /* politics.c sets it */
@@ -54,7 +55,7 @@ struct event_info {
 
 void new_game(struct game* game) {
     game->year=1800;
-    game->last_year=1899;
+    game->last_year=LASTYEAR;
     game->money=50;
     game->crops=create_initial_crops();
     game->farms=add_farm(NULL);
@@ -463,7 +464,14 @@ void event_mysterious_stranger(struct game* game,const struct event_info* event,
 
 /* a run on the bank. It fails at the harvest, and everybody who had money in it loses part of it, you too */
 void event_bank_panic(struct game* game,const struct event_info* event,int* ans,char* text) {
-    text_add(text,"The Panic of ");text_add_int(text,game->year);text_add(text,"! Everybody is lining up to get their money out of the bank. It won't last the year.");
+    text_add(text,"The Panic of ");text_add_int(text,game->year);
+    if (reserve_on) {
+        text_add(text,"! ");text_add(text,tr("Everybody lined up to get their money out of the bank, but the Federal Reserve lent it cash. Land is cheap for a couple of years."));
+        game->effects=add_effect(game->effects,EFFECTLANDPRICE,2,-15,ALLTARGETS,"Bank Panic");
+        tell_event(event,text,ans);
+        return;
+    }
+    text_add(text,"! Everybody is lining up to get their money out of the bank. It won't last the year.");
     if (game->money>0) {
         text_add(text," You'll lose about a third of your savings.");
     } else {
@@ -1014,100 +1022,232 @@ void event_patent_fire(struct game* game,const struct event_info* event,int* ans
     tell_event(event,text,ans);
 }
 
+/* the 1900s */
+
+void event_flu(struct game* game,const struct event_info* event,int* ans,char* text) {
+    game->market->population-=game->market->population*6/100;
+    text_add(text,tr("A terrible flu is going around the whole world. The town lost a lot of people, and so many hands are sick that farms cost $3 more to run this year."));
+    game->effects=add_effect(game->effects,EFFECTEXPENSES,1,3,ALLTARGETS,"The Flu");
+    tell_event(event,text,ans);
+}
+
+const char* option_catalog[]={ "Order the seeds","Just look at the pictures" };
+void event_catalog(struct game* game,const struct event_info* event,int* ans,char* text) {
+    struct farm *farm=random_farm(game);
+    int price=bigger(town_dollars(4),1);
+    text_add(text,tr("A mail-order catalog from Chicago came. It's as thick as a Bible and has everything. There's a page of fancy seed for $"));
+    text_add_int(text,price);text_add(text,".");
+    if (show_event(event,text,option_catalog,2,ans)==1) {
+        text[0]='\0';
+        if (game->money<price) {
+            text_add(text,tr("You can't afford them. You looked at the pictures of stoves all winter instead."));
+        } else {
+            text_add(text,tr("The seeds came on the mail wagon. You planted them on"));text_add(text," ");say_farm(text,farm);text_add(text,". ");
+            text_add(text,tr("It will make 20% more this year."));
+            pay(game,text,price);
+            game->effects=add_effect(game->effects,EFFECTHARVEST,1,120,farm->name,"Catalog Seeds");
+        }
+        tell_event(event,text,ans);
+    }
+}
+
+void event_party_line(struct game* game,const struct event_info* event,int* ans,char* text) {
+    int crop_n=random_crop(game);
+    text_add(text,tr("The telephone company strung a line out to the farm. Listening in on the party line, you heard that a big buyer wants"));
+    text_add(text," ");text_add(text,tr(crop_at(game->crops,crop_n)->name));text_add(text,". ");
+    text_add(text,tr("Demand for it is up this year."));
+    game->effects=add_effect(game->effects,EFFECTDEMAND,1,125,crop_n,"Party Line");
+    tell_event(event,text,ans);
+}
+
+void event_picture_show(struct game* game,const struct event_info* event,int* ans,char* text) {
+    text_add(text,tr("The town opened a picture show. Everybody went to see a train come right at them on the screen, and half of them ducked."));
+    pay(game,text,bigger(town_dollars(1),1));
+    tell_event(event,text,ans);
+}
+
+void event_county_agent(struct game* game,const struct event_info* event,int* ans,char* text) {
+    struct farm *farm=random_farm(game);
+    text_add(text,tr("The new county agent from the college showed you how to add lime and rotate your crops on"));text_add(text," ");
+    say_farm(text,farm);text_add(text,". ");text_add(text,tr("Every mineral went up 10%."));
+    change_minerals(farm,1);
+    tell_event(event,text,ans);
+}
+
+void event_tractor_show(struct game* game,const struct event_info* event,int* ans,char* text) {
+    text_add(text,tr("A man drove a tractor around the fairgrounds and plowed a whole field before lunch."));
+    if (!game->items.in_stock[ITEMTRACTOR]) {
+        text_add(text," ");text_add(text,tr("The General Store ordered one."));
+        rush_item(&game->items,ITEMTRACTOR,game->year);
+    } else {
+        text_add(text," ");text_add(text,tr("The horses looked worried."));
+    }
+    tell_event(event,text,ans);
+}
+
+void event_barnstormer(struct game* game,const struct event_info* event,int* ans,char* text) {
+    text_add(text,tr("A pilot in a rickety airplane landed in your hay field. He's giving rides all summer and paying you to use it."));
+    get_paid(game,text,bigger(town_dollars(3),1));
+    tell_event(event,text,ans);
+}
+
+const char* option_bootleggers[]={ "Sell them the Corn","Call the sheriff" };
+void event_bootleggers(struct game* game,const struct event_info* event,int* ans,char* text) {
+    text_add(text,tr("Two men in shiny shoes want your Corn for their still in the woods. They pay cash, and a lot of it."));
+    if (show_event(event,text,option_bootleggers,2,ans)==1) {
+        text[0]='\0';
+        if (rand_range(1,100)<=70) {
+            text_add(text,tr("They loaded up the Corn and drove off fast."));
+            get_paid(game,text,bigger(town_dollars(12),1));
+        } else {
+            text_add(text,tr("The sheriff was waiting at the end of the road. The fine was more than they paid you."));
+            pay(game,text,bigger(town_dollars(10),1));
+        }
+    } else {
+        text[0]='\0';
+        text_add(text,tr("The sheriff busted the still and gave you a reward."));
+        get_paid(game,text,bigger(town_dollars(2),1));
+    }
+    tell_event(event,text,ans);
+}
+
+void event_chautauqua(struct game* game,const struct event_info* event,int* ans,char* text) {
+    struct farm *farm=random_farm(game);
+    text_add(text,tr("The Chautauqua tent came to town with a brass band, a famous speaker and a man who talked about dirt for three hours. You took notes for"));
+    text_add(text," ");say_farm(text,farm);text_add(text,". ");text_add(text,tr("Every mineral went up 10%."));
+    change_minerals(farm,1);
+    pay(game,text,bigger(town_dollars(1),1));
+    tell_event(event,text,ans);
+}
+
+void event_tourists(struct game* game,const struct event_info* event,int* ans,char* text) {
+    text_add(text,tr("A family driving their motor car across the country camped in your field and left a pile of tin cans. They paid you for the trouble."));
+    get_paid(game,text,bigger(town_dollars(1),1));
+    tell_event(event,text,ans);
+}
+
+void event_radio(struct game* game,const struct event_info* event,int* ans,char* text) {
+    int crop_n=random_crop(game);
+    text_add(text,tr("Your neighbor built a radio out of wire and an oatmeal box. Every night a man far away reads what crops sell for. Tonight he said everybody wants"));
+    text_add(text," ");text_add(text,tr(crop_at(game->crops,crop_n)->name));text_add(text,".");
+    game->effects=add_effect(game->effects,EFFECTDEMAND,1,120,crop_n,"Radio");
+    tell_event(event,text,ans);
+}
+
+void event_corn_show(struct game* game,const struct event_info* event,int* ans,char* text) {
+    text_add(text,tr("You entered the county corn show and won a blue ribbon for the biggest ear. The judge measured it twice."));
+    get_paid(game,text,bigger(town_dollars(2),1));
+    tell_event(event,text,ans);
+}
+
 /* ─── the table ─────────────────────────────────────────────────── */
 
 const struct event_info events[EVENTCOUNT]={
     /* Begin comma spacing override so the columns of the table line up */
     /* name                     icon color   weight first last once needs */
     /* money */
-    { "Bandits",                '!',RED,    25,1800,1899,0,NEEDMONEY,   event_bandits },
-    { "Pickpocket",             '!',RED,    15,1800,1899,0,NEEDNOTHING, event_pickpocket },
-    { "Rich Uncle",             '$',GREEN,  10,1800,1899,0,NEEDNOTHING, event_rich_uncle },
-    { "Buried Treasure",        '$',GOLD,   10,1800,1899,0,NEEDNOTHING, event_buried_treasure },
-    { "County Fair",            '*',YELLOW, 15,1800,1899,0,NEEDNOTHING, event_county_fair },
-    { "Tax Collector",          '$',RED,    20,1800,1899,0,NEEDNOTHING, event_tax_collector },
-    { "Loan Offer",             '?',YELLOW, 12,1800,1899,0,NEEDNOTHING, event_loan_offer },
-    { "Snake Oil",              '?',MAGENTA,12,1800,1899,0,NEEDNOTHING, event_snake_oil },
-    { "Card Game",              '?',CYAN,   12,1800,1899,0,NEEDMONEY,   event_card_game },
-    { "Barn Fire",              '!',ORANGE, 12,1800,1899,0,NEEDNOTHING, event_barn_fire },
-    { "Fence Dispute",          '!',RED,    10,1800,1899,0,NEEDNOTHING, event_fence_dispute },
-    { "Bake Sale",              '?',GREEN,  10,1800,1899,0,NEEDNOTHING, event_bake_sale },
-    { "Meteorite",              '*',CYAN,    4,1800,1899,0,NEEDNOTHING, event_meteorite },
-    { "Lost Cow",               '?',WHITE,  10,1800,1899,0,NEEDNOTHING, event_lost_cow },
-    { "Broken Plow",            '!',RED,    10,1800,1899,0,NEEDNOTHING, event_broken_plow },
-    { "Scarecrow Contest",      '*',YELLOW,  8,1800,1899,0,NEEDNOTHING, event_scarecrow_contest },
-    { "Fortune Teller",         '?',MAGENTA, 8,1800,1899,0,NEEDNOTHING, event_fortune_teller },
-    { "Mysterious Stranger",    '?',MAGENTA, 6,1800,1899,0,NEEDNOTHING, event_mysterious_stranger },
+    { "Bandits",                '!',RED,    25,1800,LASTYEAR,0,NEEDMONEY,   event_bandits },
+    { "Pickpocket",             '!',RED,    15,1800,LASTYEAR,0,NEEDNOTHING, event_pickpocket },
+    { "Rich Uncle",             '$',GREEN,  10,1800,LASTYEAR,0,NEEDNOTHING, event_rich_uncle },
+    { "Buried Treasure",        '$',GOLD,   10,1800,LASTYEAR,0,NEEDNOTHING, event_buried_treasure },
+    { "County Fair",            '*',YELLOW, 15,1800,LASTYEAR,0,NEEDNOTHING, event_county_fair },
+    { "Tax Collector",          '$',RED,    20,1800,LASTYEAR,0,NEEDNOTHING, event_tax_collector },
+    { "Loan Offer",             '?',YELLOW, 12,1800,LASTYEAR,0,NEEDNOTHING, event_loan_offer },
+    { "Snake Oil",              '?',MAGENTA,12,1800,LASTYEAR,0,NEEDNOTHING, event_snake_oil },
+    { "Card Game",              '?',CYAN,   12,1800,LASTYEAR,0,NEEDMONEY,   event_card_game },
+    { "Barn Fire",              '!',ORANGE, 12,1800,LASTYEAR,0,NEEDNOTHING, event_barn_fire },
+    { "Fence Dispute",          '!',RED,    10,1800,LASTYEAR,0,NEEDNOTHING, event_fence_dispute },
+    { "Bake Sale",              '?',GREEN,  10,1800,LASTYEAR,0,NEEDNOTHING, event_bake_sale },
+    { "Meteorite",              '*',CYAN,    4,1800,LASTYEAR,0,NEEDNOTHING, event_meteorite },
+    { "Lost Cow",               '?',WHITE,  10,1800,LASTYEAR,0,NEEDNOTHING, event_lost_cow },
+    { "Broken Plow",            '!',RED,    10,1800,LASTYEAR,0,NEEDNOTHING, event_broken_plow },
+    { "Scarecrow Contest",      '*',YELLOW,  8,1800,LASTYEAR,0,NEEDNOTHING, event_scarecrow_contest },
+    { "Fortune Teller",         '?',MAGENTA, 8,1800,LASTYEAR,0,NEEDNOTHING, event_fortune_teller },
+    { "Mysterious Stranger",    '?',MAGENTA, 6,1800,LASTYEAR,0,NEEDNOTHING, event_mysterious_stranger },
     { "Bank Panic",             '$',RED,     0,1819,1819,0,NEEDNOTHING, event_bank_panic },
     { "Bank Panic",             '$',RED,     0,1837,1837,0,NEEDNOTHING, event_bank_panic },
     { "Bank Panic",             '$',RED,     0,1857,1857,0,NEEDNOTHING, event_bank_panic },
     { "Bank Panic",             '$',RED,     0,1873,1873,0,NEEDNOTHING, event_bank_panic },
     { "Bank Panic",             '$',RED,     0,1893,1893,0,NEEDNOTHING, event_bank_panic },
     /* weather and farms */
-    { "Drought",                '~',YELLOW, 18,1800,1899,0,NEEDNOTHING, event_drought },
-    { "Flood",                  '~',BLUE,   14,1800,1899,0,NEEDNOTHING, event_flood },
-    { "Hailstorm",              '*',WHITE,  10,1800,1899,0,NEEDNOTHING, event_hailstorm },
-    { "Perfect Rain",           '~',CYAN,   14,1800,1899,0,NEEDNOTHING, event_perfect_rain },
-    { "Tornado",                '@',WHITE,   7,1800,1899,0,NEEDNOTHING, event_tornado },
-    { "Early Frost",            '*',CYAN,   10,1800,1899,0,NEEDNOTHING, event_early_frost },
-    { "Locusts",                '!',GREEN,   6,1800,1899,0,NEEDNOTHING, event_locusts },
+    { "Drought",                '~',YELLOW, 18,1800,LASTYEAR,0,NEEDNOTHING, event_drought },
+    { "Flood",                  '~',BLUE,   14,1800,LASTYEAR,0,NEEDNOTHING, event_flood },
+    { "Hailstorm",              '*',WHITE,  10,1800,LASTYEAR,0,NEEDNOTHING, event_hailstorm },
+    { "Perfect Rain",           '~',CYAN,   14,1800,LASTYEAR,0,NEEDNOTHING, event_perfect_rain },
+    { "Tornado",                '@',WHITE,   7,1800,LASTYEAR,0,NEEDNOTHING, event_tornado },
+    { "Early Frost",            '*',CYAN,   10,1800,LASTYEAR,0,NEEDNOTHING, event_early_frost },
+    { "Locusts",                '!',GREEN,   6,1800,LASTYEAR,0,NEEDNOTHING, event_locusts },
     { "Locusts",                '!',GREEN,   0,1874,1875,0,NEEDNOTHING, event_locusts },
     { "Potato Blight",          '!',BROWN,   0,1845,1846,1,NEEDNOTHING, event_potato_blight },
-    { "Bugs",                   '!',GREEN,  10,1800,1899,0,NEEDNOTHING, event_bugs },
-    { "Worn Out Soil",          '!',BROWN,  10,1800,1899,0,NEEDNOTHING, event_worn_out_soil },
-    { "Beaver Dam",             '*',BLUE,    8,1800,1899,0,NEEDNOTHING, event_beaver_dam },
+    { "Bugs",                   '!',GREEN,  10,1800,LASTYEAR,0,NEEDNOTHING, event_bugs },
+    { "Worn Out Soil",          '!',BROWN,  10,1800,LASTYEAR,0,NEEDNOTHING, event_worn_out_soil },
+    { "Beaver Dam",             '*',BLUE,    8,1800,LASTYEAR,0,NEEDNOTHING, event_beaver_dam },
     { "Year Without Summer",    '*',WHITE,   0,1816,1816,1,NEEDNOTHING, event_no_summer },
     { "Earthquake",             '!',MAGENTA, 0,1811,1812,1,NEEDNOTHING, event_earthquake },
-    { "Pig Escape",             '!',MAGENTA,12,1800,1899,0,NEEDNOTHING, event_pig_escape },
-    { "Crows",                  '!',GRAY,   10,1800,1899,0,NEEDNOTHING, event_crows },
+    { "Pig Escape",             '!',MAGENTA,12,1800,LASTYEAR,0,NEEDNOTHING, event_pig_escape },
+    { "Crows",                  '!',GRAY,   10,1800,LASTYEAR,0,NEEDNOTHING, event_crows },
     /* land */
-    { "Land Boom",              '$',GREEN,   8,1800,1899,0,NEEDNOTHING, event_land_boom },
-    { "Land Bust",              '$',RED,     8,1800,1899,0,NEEDNOTHING, event_land_bust },
-    { "Oil!",                   '?',MAGENTA,10,1859,1899,0,NEEDTWOFARMS,event_oil },
-    { "The Oil Man Is Back",    '$',MAGENTA, 6,1860,1899,0,NEEDOILFARM, event_oil_again },
-    { "Railroad Survey",        '?',WHITE,   8,1830,1899,0,NEEDRAILROAD,event_railroad_right_of_way },
+    { "Land Boom",              '$',GREEN,   8,1800,LASTYEAR,0,NEEDNOTHING, event_land_boom },
+    { "Land Bust",              '$',RED,     8,1800,LASTYEAR,0,NEEDNOTHING, event_land_bust },
+    { "Oil!",                   '?',MAGENTA,10,1859,LASTYEAR,0,NEEDTWOFARMS,event_oil },
+    { "The Oil Man Is Back",    '$',MAGENTA, 6,1860,LASTYEAR,0,NEEDOILFARM, event_oil_again },
+    { "Railroad Survey",        '?',WHITE,   8,1830,LASTYEAR,0,NEEDRAILROAD,event_railroad_right_of_way },
     { "Homestead Act",          '*',GREEN,   0,1862,1885,1,NEEDHOMESTEAD,event_homestead_act },
-    { "Squatters",              '?',RED,    10,1800,1899,0,NEEDNOTHING, event_squatters },
-    { "Neighbors Moving West",  '?',GREEN,  10,1800,1899,0,NEEDNOTHING, event_neighbor_moving },
-    { "Haunted Barn",           '!',MAGENTA, 5,1800,1899,0,NEEDNOTHING, event_haunted_barn },
-    { "Surveyor",               '$',RED,     6,1800,1899,0,NEEDNOTHING, event_surveyor },
+    { "Squatters",              '?',RED,    10,1800,LASTYEAR,0,NEEDNOTHING, event_squatters },
+    { "Neighbors Moving West",  '?',GREEN,  10,1800,LASTYEAR,0,NEEDNOTHING, event_neighbor_moving },
+    { "Haunted Barn",           '!',MAGENTA, 5,1800,LASTYEAR,0,NEEDNOTHING, event_haunted_barn },
+    { "Surveyor",               '$',RED,     6,1800,LASTYEAR,0,NEEDNOTHING, event_surveyor },
     /* new crops */
-    { "New Crop: Wheat",        '*',GOLD,    6,1800,1899,1,NEEDCROPROOM,event_new_wheat },
-    { "New Crop: Tomatoes",     '*',MAGENTA, 8,1820,1899,1,NEEDCROPROOM,event_new_tomatoes },
-    { "New Crop: Cotton",       '*',WHITE,   5,1800,1899,1,NEEDCROPROOM,event_new_cotton },
-    { "New Crop: Peanuts",      '*',BROWN,   8,1880,1899,1,NEEDCROPROOM,event_new_peanuts },
-    { "New Crop: Pumpkins",     '*',ORANGE,  5,1800,1899,1,NEEDCROPROOM,event_new_pumpkins },
-    { "New Crop: Tobacco",      '*',OLIVE,   5,1800,1899,1,NEEDCROPROOM,event_new_tobacco },
+    { "New Crop: Wheat",        '*',GOLD,    6,1800,LASTYEAR,1,NEEDCROPROOM,event_new_wheat },
+    { "New Crop: Tomatoes",     '*',MAGENTA, 8,1820,LASTYEAR,1,NEEDCROPROOM,event_new_tomatoes },
+    { "New Crop: Cotton",       '*',WHITE,   5,1800,LASTYEAR,1,NEEDCROPROOM,event_new_cotton },
+    { "New Crop: Peanuts",      '*',BROWN,   8,1880,LASTYEAR,1,NEEDCROPROOM,event_new_peanuts },
+    { "New Crop: Pumpkins",     '*',ORANGE,  5,1800,LASTYEAR,1,NEEDCROPROOM,event_new_pumpkins },
+    { "New Crop: Tobacco",      '*',OLIVE,   5,1800,LASTYEAR,1,NEEDCROPROOM,event_new_tobacco },
     /* the market */
-    { "Cheap Imports",          '$',RED,    10,1800,1899,0,NEEDNOTHING, event_cheap_imports },
-    { "Army Contract",          '$',GREEN,  10,1800,1899,0,NEEDNOTHING, event_army_contract },
-    { "Fad",                    '*',MAGENTA,10,1800,1899,0,NEEDNOTHING, event_fad },
-    { "Health Scare",           '!',RED,    10,1800,1899,0,NEEDNOTHING, event_health_scare },
+    { "Cheap Imports",          '$',RED,    10,1800,LASTYEAR,0,NEEDNOTHING, event_cheap_imports },
+    { "Army Contract",          '$',GREEN,  10,1800,LASTYEAR,0,NEEDNOTHING, event_army_contract },
+    { "Fad",                    '*',MAGENTA,10,1800,LASTYEAR,0,NEEDNOTHING, event_fad },
+    { "Health Scare",           '!',RED,    10,1800,LASTYEAR,0,NEEDNOTHING, event_health_scare },
     { "Railroad Comes to Town", '@',WHITE,  15,1830,1860,1,NEEDPOLITICS, event_railroad_arrives },
     { "Gold Rush",              '$',GOLD,    0,1849,1849,1,NEEDNOTHING, event_gold_rush },
-    { "Wagon Train",            '*',GREEN,  10,1800,1899,0,NEEDNOTHING, event_immigrants },
+    { "Wagon Train",            '*',GREEN,  10,1800,LASTYEAR,0,NEEDNOTHING, event_immigrants },
     { "Cholera",                '!',GREEN,   0,1832,1832,0,NEEDNOTHING, event_cholera },
     { "Cholera",                '!',GREEN,   0,1849,1849,0,NEEDNOTHING, event_cholera },
     { "Cholera",                '!',GREEN,   0,1866,1866,0,NEEDNOTHING, event_cholera },
     { "Civil War",              '!',RED,     0,1861,1861,1,NEEDPOLITICS, event_civil_war },
     { "Erie Canal",             '~',BLUE,    0,1825,1825,1,NEEDPOLITICS, event_canal },
     { "The Grange",             '*',GREEN,   0,1867,1867,1,NEEDNOTHING, event_grange },
-    { "Farm Hands Strike",      '!',RED,     8,1800,1899,0,NEEDPOLITICS, event_strike },
-    { "Circus",                 '*',MAGENTA, 6,1800,1899,0,NEEDNOTHING, event_circus },
-    { "Big Wedding",            '*',YELLOW,  8,1800,1899,0,NEEDNOTHING, event_big_wedding },
+    { "Farm Hands Strike",      '!',RED,     8,1800,LASTYEAR,0,NEEDPOLITICS, event_strike },
+    { "Circus",                 '*',MAGENTA, 6,1800,LASTYEAR,0,NEEDNOTHING, event_circus },
+    { "Big Wedding",            '*',YELLOW,  8,1800,LASTYEAR,0,NEEDNOTHING, event_big_wedding },
     /* things from the General Store */
-    { "Boll Weevils",           '!',RED,     5,1800,1899,1,NEEDNOTHING, event_boll_weevils },
-    { "Dry Creek",              '~',YELLOW,  6,1800,1899,0,NEEDNOTHING, event_dry_creek },
-    { "Traveling Salesman",     '$',CYAN,   12,1800,1899,0,NEEDNOTHING, event_traveling_salesman },
-    { "Tractor Trouble",        '!',ORANGE,  8,1868,1899,0,NEEDITEM+ITEMTRACTOR,     event_tractor_trouble },
-    { "Puppies!",               '*',BROWN,   6,1800,1899,0,NEEDITEM+ITEMGUARDDOG,    event_puppies },
-    { "Grain Dust Explosion",   '!',ORANGE,  2,1873,1899,0,NEEDITEM+ITEMSILO,        event_dust_explosion },
-    { "The Scarecrow Walks",    '?',ORANGE,  3,1800,1899,0,NEEDITEM+ITEMSCARECROW,   event_scarecrow_walks },
-    { "Mule Kick",              '!',BROWN,   6,1800,1899,0,NEEDITEM+ITEMMULE,        event_mule_kick },
-    { "Fertilizer Shortage",    '$',RED,     6,1840,1899,0,NEEDITEM+ITEMNITROGEN,    event_fertilizer_shortage },
-    { "The Almanac Was Wrong",  '?',YELLOW,  4,1800,1899,0,NEEDITEM+ITEMALMANAC,     event_almanac_wrong },
+    { "Boll Weevils",           '!',RED,     5,1800,LASTYEAR,1,NEEDNOTHING, event_boll_weevils },
+    { "Dry Creek",              '~',YELLOW,  6,1800,LASTYEAR,0,NEEDNOTHING, event_dry_creek },
+    { "Traveling Salesman",     '$',CYAN,   12,1800,LASTYEAR,0,NEEDNOTHING, event_traveling_salesman },
+    { "Tractor Trouble",        '!',ORANGE,  8,1868,LASTYEAR,0,NEEDITEM+ITEMTRACTOR,     event_tractor_trouble },
+    { "Puppies!",               '*',BROWN,   6,1800,LASTYEAR,0,NEEDITEM+ITEMGUARDDOG,    event_puppies },
+    { "Grain Dust Explosion",   '!',ORANGE,  2,1873,LASTYEAR,0,NEEDITEM+ITEMSILO,        event_dust_explosion },
+    { "The Scarecrow Walks",    '?',ORANGE,  3,1800,LASTYEAR,0,NEEDITEM+ITEMSCARECROW,   event_scarecrow_walks },
+    { "Mule Kick",              '!',BROWN,   6,1800,LASTYEAR,0,NEEDITEM+ITEMMULE,        event_mule_kick },
+    { "Fertilizer Shortage",    '$',RED,     6,1840,LASTYEAR,0,NEEDITEM+ITEMNITROGEN,    event_fertilizer_shortage },
+    { "The Almanac Was Wrong",  '?',YELLOW,  4,1800,LASTYEAR,0,NEEDITEM+ITEMALMANAC,     event_almanac_wrong },
     { "Centennial Exposition",  '*',GOLD,    0,1876,1876,1,NEEDNOTHING, event_centennial },
-    { "Patent Office Fire",     '!',ORANGE,  0,1836,1836,1,NEEDNOTHING, event_patent_fire }
+    { "Patent Office Fire",     '!',ORANGE,  0,1836,1836,1,NEEDNOTHING, event_patent_fire },
+    /* the 1900s */
+    { "Bank Panic",             '$',RED,     0,1907,1907,0,NEEDNOTHING, event_bank_panic },
+    { "The Flu",                '!',GREEN,   0,1918,1918,1,NEEDNOTHING, event_flu },
+    { "Mail-Order Catalog",     '$',CYAN,   10,1897,LASTYEAR,0,NEEDNOTHING, event_catalog },
+    { "Party Line",             '?',YELLOW,  8,1900,LASTYEAR,0,NEEDNOTHING, event_party_line },
+    { "Picture Show",           '*',MAGENTA, 8,1905,LASTYEAR,0,NEEDNOTHING, event_picture_show },
+    { "County Agent",           '*',GREEN,   8,1914,LASTYEAR,0,NEEDNOTHING, event_county_agent },
+    { "Tractor Show",           '*',ORANGE,  6,1905,LASTYEAR,0,NEEDNOTHING, event_tractor_show },
+    { "Barnstormer",            '*',CYAN,    6,1910,LASTYEAR,0,NEEDNOTHING, event_barnstormer },
+    { "Bootleggers",            '$',MAGENTA,12,1910,LASTYEAR,0,NEEDDRY,     event_bootleggers },
+    { "Chautauqua",             '*',YELLOW,  8,1900,LASTYEAR,0,NEEDNOTHING, event_chautauqua },
+    { "Tin Can Tourists",       '*',GRAY,    6,1915,LASTYEAR,0,NEEDNOTHING, event_tourists },
+    { "Radio",                  '?',CYAN,    6,1920,LASTYEAR,0,NEEDNOTHING, event_radio },
+    { "Corn Show",              '*',GOLD,    6,1900,LASTYEAR,0,NEEDNOTHING, event_corn_show }
     /* End comma spacing override */
 };
 
@@ -1123,6 +1263,7 @@ int event_possible(struct game* game,int event_n) {
         case NEEDPOLITICS: { return 0; }
         case NEEDHOMESTEAD: { return homestead_ok; }
         case NEEDRAILROAD: { return railroad_building(game->year)&&game->farms->next_farm!=NULL; }
+        case NEEDDRY: { return dry_pct<100; }
         default: { break; }
     }
     if (event->needs>=NEEDITEM) { return owns(game,event->needs-NEEDITEM); }

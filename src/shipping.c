@@ -12,7 +12,7 @@ The shipping year. freight.c has the routes, the teams and what they cost. This 
 - Events before the harvest about your team and the roads, and after it about what you shipped.
 */
 
-#define SHIPEVENTS 16
+#define SHIPEVENTS 19
 #define SHIPHORSETHIEF 0
 #define SHIPWHEEL 1
 #define SHIPTOLLROAD 2
@@ -29,6 +29,9 @@ The shipping year. freight.c has the routes, the teams and what they cost. This 
 #define SHIPBREAKDOWN 13
 #define SHIPCOALSTRIKE 14
 #define SHIPSICKTEAM 15
+#define SHIPCARSALE 16
+#define SHIPFLATTIRE 17
+#define SHIPSPEEDTRAP 18
 #define CARGOEVENTS 9
 #define CARGOSNAG 0
 #define CARGOPIRATES 1
@@ -63,7 +66,10 @@ const struct ship_event_info ship_events[SHIPEVENTS]={
     { "Spooked Horses",'!',YELLOW,4 },
     { "Breakdown",'!',GRAY,6 },
     { "Coal Strike",'C',GRAY,3 },
-    { "Sick Team",'H',MAGENTA,4 }
+    { "Sick Team",'H',MAGENTA,4 },
+    { "Car Salesman",'@',CYAN,4 },
+    { "Flat Tire",'O',GRAY,4 },
+    { "Speed Trap",'!',YELLOW,3 }
 };
 
 const struct ship_event_info cargo_events[CARGOEVENTS]={
@@ -172,6 +178,9 @@ void milestone_news(struct game* game,int* ans) {
     char text[EVENTTEXTLEN],name[60];
     if (year==freight.road_year) {
         ship_news("National Road",BROWN,tr("The National Road reached the county. Hauling a harvest back east by wagon costs a quarter less."),ans);
+    }
+    if (year==freight.paved_year) {
+        ship_news("Good Roads",BROWN,tr("The state paved the road back east so motor wagons don't sink in the mud. Hauling a harvest by road costs a quarter less."),ans);
     }
     if (year==freight.erie_year) {
         ship_news("Erie Canal",CYAN,tr("The Erie Canal opened in New York. Boats can go from Lake Erie to New York City, and farms all along it are growing more."),ans);
@@ -298,6 +307,9 @@ int ship_event_ok(struct game* game,int n) {
         case SHIPBREAKDOWN: { return !animal_team(); }
         case SHIPCOALSTRIKE: { return year>=1870; }
         case SHIPSICKTEAM: { return animal_team(); }
+        case SHIPCARSALE: { return freight.team!=TEAMMOTOR&&year>=freight.motor_year+10; }
+        case SHIPFLATTIRE: { return !animal_team()&&year>=1905; }
+        case SHIPSPEEDTRAP: { return freight.team==TEAMMOTOR&&year>=1905; }
         default: { return 1; }
     }
 }
@@ -426,6 +438,32 @@ void run_ship_event(struct game* game,int n,int* ans) {
             text_add(text,tr("Your"));text_add(text," ");text_add(text,tr(team_table[freight.team].name));text_add(text," ");
             text_add(text,tr("came down with colic. The horse doctor wants $"));text_add_int(text,amount);text_add(text,".");
             if (ship_ask(info,text,"Pay the horse doctor","Let them rest",ans)!=1||!ship_spend(game,"Horse doctor",amount,JOBSHOPKEEPERS)) { freight.team_extra+=40; }
+            break;
+        }
+        case SHIPCARSALE: {
+            amount=bigger(town_dollars(team_table[TEAMMOTOR].price)*4/5,1);
+            text_add(text,tr("A salesman from"));text_add(text," ");text_add(text,motor_names[freight.motor_name]);text_add(text," ");
+            text_add(text,tr("drove a shiny motor wagon up to the barn and honked at the chickens. He'll take your old team as part of the price, so it's only $"));
+            text_add_int(text,amount);text_add(text,".");
+            if (ship_ask(info,text,"Buy the motor wagon","Keep the team",ans)==1&&ship_spend(game,"Motor Wagon",amount,JOBBLACKSMITHS)) {
+                freight.team=TEAMMOTOR;
+                ship_tell(info,tr("You honked at the chickens too. They still haven't forgiven you."),ans);
+            }
+            break;
+        }
+        case SHIPFLATTIRE: {
+            amount=bigger(town_dollars(1),1);
+            text_add(text,tr("A horseshoe nail on the road gave your"));text_add(text," ");text_add(text,tr(team_table[freight.team].name));text_add(text," ");
+            text_add(text,tr("a flat tire. You walked to town for a new one. $"));text_add_int(text,amount);text_add(text,".");
+            if (!ship_spend(game,"Flat tire",amount,JOBBLACKSMITHS)) { freight.team_extra+=20; }
+            ship_tell(info,text,ans);
+            break;
+        }
+        case SHIPSPEEDTRAP: {
+            amount=bigger(town_dollars(1),1);
+            text_add(text,tr("The constable in the next town hid behind a billboard and fined you for going 15 miles an hour. $"));text_add_int(text,amount);text_add(text,".");
+            if (!ship_spend(game,"Speeding fine",amount,JOBRICHFOLKS)) { freight.team_extra+=20; }
+            ship_tell(info,text,ans);
             break;
         }
     }

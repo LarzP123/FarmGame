@@ -280,9 +280,13 @@ const struct need_info need_table[NEEDCOUNT]={
 };
 
 /* bushels of a need 100 folks of a class want */
+int dry_pct=100; /* percent of the usual Whiskey people buy. Prohibition makes it a lot less */
 int need_for(int need,int folk_class) {
-    if (folk_class==CLASSPOOR) { return need_table[need].poor; }
-    return (folk_class==CLASSMIDDLE)?need_table[need].middle:need_table[need].rich;
+    int want=need_table[need].rich;
+    if (folk_class==CLASSPOOR) { want=need_table[need].poor; }
+    else if (folk_class==CLASSMIDDLE) { want=need_table[need].middle; }
+    if (need_table[need].good==GOODWHISKEY) { want=want*dry_pct/100; }
+    return want;
 }
 
 /* The town's money and its bank. Money is in cents, rates are in tenths of a percent, and price levels have LEVELONE

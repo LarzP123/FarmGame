@@ -167,17 +167,30 @@ so it usually stays close to history without being the same every time.
 Oregon Country, the Texas Republic, the Confederate States and a few more) and, if it's American, it's Native land, a
 Territory or a State. Territories organize and join a few years earlier or later than they really did, and a state can come
 in free or with slavery.
-- 31 kinds of wars can happen, each in its own years with its own odds: the Barbary pirates, the War of 1812, the Mexican War,
-the Civil War, wars along the frontier where American Indian nations fight for their land, and some that never happened, like
-a war with Britain over Oregon or a second war with Mexico. Each one can go either way. In about 3 out of 4 games there's a
+- 35 kinds of wars can happen, each in its own years with its own odds: the Barbary pirates, the War of 1812, the Mexican War,
+the Civil War, wars along the frontier where American Indian nations fight for their land, the Philippine War, a border war
+with Mexico, and some that never happened, like a war with Britain over Oregon, a second war with Mexico or an invasion of
+Canada while Britain is busy in Europe. Each one can go either way. In about 3 out of 4 games there's a
 War of 1812, and it can end with Britain keeping Michigan or giving up Oregon.
 - Tension between the North and the South goes from 0 to 100. Slave states and free states coming in unevenly, new land in
 the West, a high tariff and elections push it up, and compromises like the Missouri Compromise bring it down. When it gets
 too high the South may leave the Union. Most of the time that's a Civil War the Union wins in 2 to 6 years, but sometimes
 the Union lets the South go, a last-minute deal brings it back, fewer states leave, or once in a while New England leaves
-instead.
+instead. If the South wins the Presidency over and over, people up north start talking about a Slave Power, and the North
+might leave on its own, peacefully or with a war. Ohio always stays, since your farm is there.
 - Congress also votes on slavery itself. Bringing enslaved people in from abroad gets banned, and slavery can end by a law,
 by the Civil War, or later in a Confederacy that got away.
+- The 1900s: a big war in Europe starts in most games, usually around 1914. Europe buys American food while it fights, so
+crops sell for a quarter more back east and prices go up. The US might join it as the World War, with war bonds, the draft
+and army contracts, or once in a while go after Britain in Canada instead. When it's over, Europe grows its own food again and crops sell for a fifth less for 3 years: the farm
+crash. Congress can also pass an income tax (the farm tax gets cut in half, and you pay 2% of what you make over $100 at
+1800 prices), set up the Federal Reserve (a run can't sink a bank that's still good for its money), pass Prohibition
+(people buy a lot less Whiskey, so the moonshiners need less Corn) and let women vote. Each one comes around its real year
+but not always on it. The tariff gets voted on again in 1909, 1913 and 1921. Very rarely Quebec breaks away from Canada
+and puts a tiny tariff on American wheat.
+- How often things go which way, from 3000 runs of just the country from 1800 to 1921: a war in Europe 69%, the US in the
+World War 41%, an invasion of Canada 6%, Quebec breaking away 4%, a Civil War 70%, the South leaving in peace 11%, a
+last-minute deal 12%, the North leaving 4% (with a war about half the time), Prohibition 58% and the income tax 88%.
 - What it does to your farm:
   - Prices back east go up in a war and take years to come back down. The 1800 baseline in `src/bank.c` has no wars in it.
   - The armies buy food and farm hands leave to fight, so food sells for more and farms cost more to run.
@@ -239,7 +252,8 @@ Every harvest has to get somewhere. The routes and teams are in `src/freight.c`,
 
 - There are 5 ways to get a harvest to the city, and they show up on different years every game, close to when they really did:
   - Wagon road: all the way back east over the mountains. Slow and dear, but always there. The National Road gets to the
-    county around 1828-1838 and makes it a quarter cheaper.
+    county around 1828-1838 and makes it a quarter cheaper. Paved roads for motor wagons come around 1911-1921 and make it
+    another quarter cheaper.
   - Flatboat: down the Ohio and the Mississippi to New Orleans. Cheap, but it spoils on the way and a lot can go wrong.
     Nobody builds them a few years after the railroad comes.
   - Steamboat: from around 1815-1820. Faster and safer than a flatboat, and it gets cheaper every year.
@@ -268,9 +282,9 @@ Every harvest has to get somewhere. The routes and teams are in `src/freight.c`,
 - So for what people in town eat, shipping it yourself only pays a little (about 1% to 8% in a test of 600 years of play),
   and mostly in the flatboat days or a glut. Wheat pays about 11%. Hardly anybody in town wants cotton or tobacco, so here
   they sell for half the city's price or less and shipping them almost always pays, though less as the railroad comes.
-- 25 kinds of events: horse thieves, broken wheels, plank roads, bridges out, blizzards, low water, the river freezing,
+- 28 kinds of events: horse thieves, broken wheels, plank roads, bridges out, blizzards, low water, the river freezing,
   canal breaks, rate hikes, the Grange, trains hitting cows, sparks setting the fields on fire, spooked horses, breakdowns,
-  coal strikes and sick horses. On the way: snags, river pirates, a glut in New Orleans, boiler explosions, steamboat races,
+  coal strikes, sick horses, motor wagon salesmen, flat tires and speed traps. On the way: snags, river pirates, a glut in New Orleans, boiler explosions, steamboat races,
   muddy towpaths, train wrecks, tipped wagons and crooked commission merchants. Spain might close New Orleans before 1810,
   a war can shut the Mississippi, and the Great Epizootic can give every horse in the country the flu in the early 1870s.
 - When the railroad comes it wants to go across one of your farms, and new people and farmers pour into town. The Workers'
@@ -280,7 +294,7 @@ Every harvest has to get somewhere. The routes and teams are in `src/freight.c`,
 
 # Random Events
 
-Every year something might happen. There are 83 events in `src/events.c` and some of them ask you to make a choice. The
+Every year something might happen. There are 96 events in `src/events.c` and some of them ask you to make a choice. The
 Farm Hands Strike is off now, since the Workers have their own, and so are the Erie Canal and Railroad Comes to Town, since
 they're in Shipping now. The Railroad Survey only happens while the railroad is being built.
 
@@ -289,8 +303,10 @@ they're in Shipping now. The Railroad Survey only happens while the railroad is 
 - Land: land booms and busts change what farms cost. Strike oil and somebody might buy the farm
 - New crops: Wheat, Tomatoes, Cotton, Peanuts, Pumpkins and Tobacco can show up in the county (up to 8 crops)
 - Market: fads, health scares, army contracts, cheap imports that crash a crop to $0
-- History: some things happen on their real year, like the Year Without Summer (1816), the Gold Rush (1849) and the bank
-panics. The Homestead Act comes once Congress passes it, which usually means once the South
+- The 1900s: mail-order catalogs, the party line, picture shows, the county agent, tractor shows, barnstormers, bootleggers
+during Prohibition, the Chautauqua tent, tin can tourists, the radio and the county corn show
+- History: some things happen on their real year, like the Year Without Summer (1816), the Gold Rush (1849), the bank
+panics and the flu of 1918. The Homestead Act comes once Congress passes it, which usually means once the South
 has left. The wars are in The Nation
 
 Events that last more than a year show up as "Ongoing:" in the Year Report.
@@ -383,7 +399,7 @@ Invoke-WebRequest $asset.browser_download_url -OutFile $outPath
 Start-Process "cmd.exe" -ArgumentList "/c `"$outPath`""
 ```
 
-The game starts at the main menu. Pick New Game, then how long you want to farm (25, 50 or 100 years) and how you want to play.
+The game starts at the main menu. Pick New Game, then how long you want to farm (25 or 50 years, or 1800 to 1922) and how you want to play.
 Every game starts about the same, with around $50 and one farm with a little of every mineral. How to Play explains everything.
 When the game is over you get a rank from Flat Broke all the way up to Emperor of Agriculture, based on your money and farms.
 

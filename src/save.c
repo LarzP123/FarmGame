@@ -15,10 +15,10 @@ Saves are plain text with one thing per line, so you can open them up and look (
 The data file (datafile.c) goes along with every save the same way the log does.
 */
 
-#define SAVEVERSION 10 /* 2 added the History, 3 the County, 4 the Bank, 5 Steel and the machine makers, 6 the businesses, 7 the
-country, 8 the workers and your kids, 9 shipping, 10 it all went in one .csv with the data */
+#define SAVEVERSION 11 /* 2 added the History, 3 the County, 4 the Bank, 5 Steel and the machine makers, 6 the businesses, 7 the
+country, 8 the workers and your kids, 9 shipping, 10 it all went in one .csv with the data, 11 the game goes to 1922 */
 #define LABORNUMS 23
-#define FREIGHTNUMS 27
+#define FREIGHTNUMS 28
 #define OLDGOODS 26   /* goods before version 5 */
 #define BANKNUMBERS 35
 #define SAVESLOTS 3
@@ -405,7 +405,7 @@ void freight_nums(int* nums,int writing) {
     fields[12]=&freight.rail2_year;fields[13]=&freight.trust_year;fields[14]=&freight.granger_year;fields[15]=&freight.icc_year;
     fields[16]=&freight.reefer_year;fields[17]=&freight.steamwagon_year;fields[18]=&freight.motor_year;fields[19]=&freight.markup;
     fields[20]=&freight.rail_name;fields[21]=&freight.rail2_name;fields[22]=&freight.motor_name;fields[23]=&freight.river_closed;
-    fields[24]=&freight.canal_closed;fields[25]=&freight.gas;fields[26]=&freight.epizootic;
+    fields[24]=&freight.canal_closed;fields[25]=&freight.gas;fields[26]=&freight.epizootic;fields[27]=&freight.paved_year;
     for (n=0;n<FREIGHTNUMS;n++) {
         if (writing) { nums[n]=*fields[n]; } else { *fields[n]=nums[n]; }
     }
@@ -751,6 +751,8 @@ void read_freight(struct reader* reader) {
     freight.rail2_name=keep_between(freight.rail2_name,0,RAILNAMES*RAILNAMES-1);
     freight.motor_name=keep_between(freight.motor_name,0,MOTORNAMES-1);
     freight.gas=keep_between(freight.gas,50,160);
+    /* saves from before the game went to 1922 get the paved roads the year they really came */
+    if (freight.paved_year<=0) { freight.paved_year=1916; }
 }
 
 /* version is the save's. Before version 5 there were fewer goods */
@@ -864,7 +866,7 @@ int read_save(struct game* game,const char* path) {
 
     /* make a new game first, even if there's no save, so there's always something for end_game to clean up */
     nation_start();
-    nation_prices();
+    nation_prices(1799);
     labor_defaults(0);
     freight_history();
     new_game(game);
@@ -879,6 +881,8 @@ int read_save(struct game* game,const char* path) {
     expect(&reader,"GAME");
     game->year=read_int(&reader);
     game->last_year=read_int(&reader);
+    /* the longest game used to stop in 1900. Now it goes on to 1922 */
+    if (version<11&&game->last_year==1899) { game->last_year=LASTYEAR; }
     game->money=read_int(&reader);
     read_ints(&reader,"EVENTS",game->event_counts,EVENTCOUNT);
 
@@ -1042,7 +1046,7 @@ int read_save(struct game* game,const char* path) {
     if (same_text(word,"NATION")) {
         read_nation(&reader);
         read_word(&reader,word,sizeof(word));
-        nation_prices();
+        nation_prices(game->year-1);
     } else {
         nation_catch_up(game->year);
     }

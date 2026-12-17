@@ -182,7 +182,7 @@ const struct region_info region_table[REGIONS]={
 
 const char* owner_names[OWNERS]={
     "United States","France","Spain","Mexico","Oregon Country","Britain","Texas Republic","Confederate States",
-    "New England","Pacific Republic","California Republic"
+    "The North","Pacific Republic","California Republic"
 };
 
 /* ─── the wars ──────────────────────────────────────────────────── */
@@ -222,7 +222,11 @@ const char* owner_names[OWNERS]={
 #define CBARBARY2 28
 #define CNULLIFY 29
 #define CNORTHWAR 30
-#define CONFLICTKINDS 31
+#define CPHILIPPINE 31
+#define CBORDER 32
+#define CWORLDWAR 33    /* the US joining the war in Europe. nation_abroad starts it */
+#define CCANADA 34      /* the US going after Britain instead, while Britain's busy in Europe */
+#define CONFLICTKINDS 35
 #define MAXCONFLICTS 40
 
 /* how a war came out */
@@ -374,7 +378,23 @@ const struct conflict_info conflict_table[CONFLICTKINDS]={
     { "War for the Union",CONFLICTINSIDE,0,0,0,0,1,1,REGMA,REGNY,1,3,85,10,250,115,2,
       "The states that left the Union up north are fighting to stay gone.",
       "The states up north that left came back.",
-      "The states up north are their own country now." }
+      "The states up north are their own country now." },
+    { "Philippine War",CONFLICTFOREIGN,1899,1903,50,1899,3,1,NOREGION,NOREGION,1,4,85,1,40,0,0,
+      "People in the Philippines wanted to be free, not handed from Spain to the US. Now the Army is fighting them.",
+      "The fighting in the Philippines is over. The US keeps the islands for now.",
+      "The US gave up and let the Philippines go." },
+    { "Border War",CONFLICTFOREIGN,1910,1919,8,1916,1,0,REGNM,REGTX,1,2,60,1,40,0,0,
+      "Raiders from the civil war in Mexico burned a town in New Mexico. The Army chased them across the border.",
+      "The Army caught the raiders. The border is quiet again.",
+      "The Army never caught the raiders and came home. The border is quiet again." },
+    { "World War",CONFLICTFOREIGN,0,0,0,1917,1,1,NOREGION,NOREGION,1,3,90,14,600,120,3,
+      "Submarines keep sinking American ships, so the US joined the war in Europe. The army needs food and hands, and prices are going up.",
+      "The World War is over and the Army is coming home. Europe won't need as much of our food now.",
+      "The World War ended without a winner. The Army is coming home." },
+    { "Invasion of Canada",CONFLICTFOREIGN,1900,LASTYEAR,3,0,1,1,REGNY,REGMI,1,2,60,6,150,110,2,
+      "Britain keeps grabbing American ships on their way to Europe. With Britain busy over there, the Army marched into Canada.",
+      "Britain made peace to get the Army out of Canada. Canada stays British, but everybody up there is grumpy about it.",
+      "The Army got stuck in the snow outside Montreal and came home." }
 };
 
 /* things that happen once. nation.happened says the year, or 0 */
@@ -411,7 +431,16 @@ const struct conflict_info conflict_table[CONFLICTKINDS]={
 #define THINGWV 30
 #define THINGHOMESTEAD 31   /* Congress can pass the Homestead Act */
 #define THINGSMUGGLERS 32   /* the smugglers asked you during the embargo */
-#define THINGS 33
+#define THINGEUROPE 33      /* a big war started in Europe */
+#define THINGPEACE 34       /* and ended */
+#define THINGINCOME 35      /* the income tax */
+#define THINGRESERVE 36     /* the Federal Reserve, a bank for the banks */
+#define THINGDRY 37         /* Prohibition: no more whiskey, by law */
+#define THINGVOTE 38        /* women can vote everywhere */
+#define THINGQUEBEC 39      /* Quebec broke away from Canada */
+#define THINGSOUTHRUN 40    /* not a year: how many elections in a row the South has won */
+#define THINGS 41
+#define GLUTYEARS 3         /* years crops sell cheap back east after the war in Europe, while Europe farms again */
 
 /* how the South leaving went */
 #define SPLITNONE 0
@@ -543,6 +572,24 @@ int count_owned(int owner) {
 }
 
 /* the slot of a war that's going on, or -1 */
+/* Quebec leaves Canada. It hardly matters to the farm, but it's a new country */
+void quebec_free(int year) {
+    if (nation.happened[THINGQUEBEC]) { return; }
+    nation.happened[THINGQUEBEC]=year;
+    nation_say("Quebec",CYAN,1,"Quebec broke away from Canada and is its own country now. The first thing it did was put a tiny tariff on American wheat. Wheat sells for 1% less back east.",NULL,NULL,NULL);
+}
+
+/* 1 if the US won a kind of war */
+int war_won(int kind) {
+    int n;
+    for (n=0;n<nation.conflict_count;n++) {
+        if (nation.conflict_kind[n]==kind&&nation.conflict_out[n]==OUTWON) { return 1; }
+    }
+    return 0;
+}
+
+int europe_at_war() { return nation.happened[THINGEUROPE]>0&&nation.happened[THINGPEACE]==0; }
+
 int war_going(int kind) {
     int n;
     for (n=0;n<nation.conflict_count;n++) {
@@ -635,11 +682,14 @@ int conflict_possible(int kind,int year) {
         case CWOUNDED: { return nation.owner[REGSD]==OWNERUS; }
         case CMEXICO2: { return nation.owner[REGNM]==OWNERMEXICO&&nation.owner[REGTX]==OWNERUS; }
         case CTRENT: { return war_going(CCIVIL)>=0; }
+        case CPHILIPPINE: { return war_won(CSPAIN); }
+        case CBORDER: { return nation.owner[REGNM]==OWNERUS&&nation.owner[REGTX]==OWNERUS; }
+        case CCANADA: { return europe_at_war()&&war_going(CWORLDWAR)<0&&!nation.tried[CWORLDWAR]; }
         case CYAKIMA: { return nation.owner[REGWA]==OWNERUS&&nation.status[REGWA]==STATUSTERRITORY; }
         case CMODOC: { return is_state(REGOR)||is_state(REGCA); }
         case CSEMINOLE3: { return nation.owner[REGFL]==OWNERUS&&nation.tried[CSEMINOLE2]; }
         case CBARBARY2: { return war_going(CBRITAIN)<0; }
-        case CCIVIL: case CNULLIFY: case CNORTHWAR: { return 0; }
+        case CCIVIL: case CNULLIFY: case CNORTHWAR: case CWORLDWAR: { return 0; }
         default: { return 1; }
     }
 }
@@ -706,6 +756,13 @@ void conflict_finish(int slot,int year,int outcome) {
         }
         case CMEXICO2: { if (outcome==OUTWON) { take_southwest(); } break; }
         case CTRENT: { nation.britain=40;break; }
+        case CWORLDWAR: {
+            /* the US coming in ends it. Prices come down slowly for a couple of years, then fast */
+            nation.happened[THINGPEACE]=year;
+            nation.war_slow=2;
+            break;
+        }
+        case CCANADA: { if (outcome==OUTWON&&nation_roll(40,0)) { quebec_free(year); } break; }
         case CNULLIFY: {
             if (outcome==OUTWON) { nation.owner[REGSC]=OWNERUS; }
             break;
@@ -850,6 +907,39 @@ void secession(int year) {
     }
 }
 
+/* the South ran the country so long that the North left instead. It's rare. Ohio always stays, since your farm is there */
+void north_secession(int year) {
+    int n,odds,count=0;
+    char num_buf[12];
+    nation.happened[THINGSECESSION]=year;
+    nation.split=SPLITNORTH;
+    for (n=0;n<REGIONS;n++) {
+        if (!is_state(n)||nation.slave[n]||n==REGOH||nation.owner[n]!=OWNERUS) { continue; }
+        switch (region_table[n].section) {
+            case SECNEWENGLAND: { odds=100;break; }
+            case SECMIDDLE: { odds=70;break; }
+            case SECNORTHWEST: { odds=40;break; }
+            default: { odds=10;break; }
+        }
+        if (rand_range(1,100)<=odds) { nation.owner[n]=OWNERNORTH;count++; }
+    }
+    int_to_str(count,num_buf);
+    nation_say("Secession",BLUE,1,num_buf," ","Northern states are sick of the South running everything, so they left the Union and started their own country. Ohio stayed in, so your farm is still in the US.",NULL);
+    if (rand_range(1,100)<=50) { conflict_start(CNORTHWAR,year); }
+    else { nation_say("Peaceful Split",YELLOW,1,"The Union let the North go without a fight. There are two countries now.",NULL,NULL,NULL); }
+    nation.tension=30;
+}
+
+/* the South keeps winning the Presidency. Up north they call it the Slave Power, and once in a long while the North leaves */
+void slave_power(int year) {
+    int run=nation.happened[THINGSOUTHRUN];
+    if (run==3) {
+        nation.tension+=4;
+        nation_say("Slave Power",ORANGE,0,"The South won the Presidency three times in a row. Up north they say a Slave Power runs the country.",NULL,NULL,NULL);
+    }
+    if (run>=4&&!nation.happened[THINGSECESSION]&&count_states(0)>=4&&nation_roll(25,0)) { north_secession(year); }
+}
+
 /* ─── a year of it ──────────────────────────────────────────────── */
 
 /* buying land, treaties and countries breaking away */
@@ -988,18 +1078,21 @@ void nation_states(int year) {
 }
 
 /* the tariff, every few years when Congress fights about it */
-const int tariff_years[12]={ 1816,1824,1828,1833,1842,1846,1857,1861,1872,1890,1894,1897 };
-const int tariff_real[12]={ 25,33,45,25,30,23,18,35,40,49,41,47 };
+#define TARIFFS 15
+const int tariff_years[TARIFFS]={ 1816,1824,1828,1833,1842,1846,1857,1861,1872,1890,1894,1897,1909,1913,1921 };
+const int tariff_real[TARIFFS]={ 25,33,45,25,30,23,18,35,40,49,41,47,41,27,38 };
 
 void nation_tariff(int year) {
     int n,target,old=nation.tariff;
     char num_buf[12];
-    for (n=0;n<12;n++) {
+    for (n=0;n<TARIFFS;n++) {
         if (tariff_years[n]!=year||!nation_roll(75,1)) { continue; }
         if (nation_history) { nation.tariff=tariff_real[n]; }
         else {
             /* the North wants it high to protect its workshops, the South low so what it buys is cheap */
             target=10+count_states(0)*30/bigger(count_states(0)+count_states(1),1)+((nation.split==SPLITWAR||nation.split==SPLITPEACE)?10:0)+wars_going()*5;
+            /* with an income tax the country doesn't need the tariff money as much */
+            if (nation.happened[THINGINCOME]) { target-=10; }
             nation.tariff=keep_between((old+target)/2+rand_range(-6,6),5,50);
         }
         int_to_str(nation.tariff,num_buf);
@@ -1014,8 +1107,9 @@ void nation_tariff(int year) {
 
 /* a President every 4 years */
 void nation_election(int year) {
-    int north=count_states(0),south=count_states(1),odds,roll;
+    int north=count_states(0),south=count_states(1),odds,roll,run=nation.happened[THINGSOUTHRUN];
     if (year%4!=0||year==1800) { return; }
+    nation.happened[THINGSOUTHRUN]=0;
     if (year>=1848&&!nation.happened[THINGFREEDOM]&&(nation.split==SPLITNONE||nation.split==SPLITDEAL)) {
         odds=keep_between((north-south)*5+(year>=1856?20:5),5,80);
         if (nation_roll(odds,year==1860)) {
@@ -1030,6 +1124,8 @@ void nation_election(int year) {
     if (roll==0&&south>0&&!nation.happened[THINGFREEDOM]) {
         nation.lean=LEANSOUTH;nation.tension+=2;
         nation_say("Election",YELLOW,0,"The new President promised the South its slavery is safe. The North is grumbling.",NULL,NULL,NULL);
+        nation.happened[THINGSOUTHRUN]=run+1;
+        slave_power(year);
     } else if (roll==2) {
         nation.lean=LEANNORTH;
         nation_say("Election",YELLOW,0,"The new President wants higher tariffs and roads and canals for the North.",NULL,NULL,NULL);
@@ -1196,6 +1292,26 @@ void nation_borders(struct effect** effects,int year) {
 }
 
 /* how angry Britain and Mexico are, and the embargo */
+/* the big war in Europe. Their farmers go off to fight, so they buy American food. The US might get pulled in */
+void nation_europe(int year) {
+    int start=nation.happened[THINGEUROPE];
+    if (!start&&year>=1908&&year<=1918&&nation_roll(10,year==1914)) {
+        nation.happened[THINGEUROPE]=year;
+        nation_say("War in Europe",RED,1,"A huge war broke out in Europe. Their farmers went off to fight, so they're buying American food. Crops sell for more back east.",NULL,NULL,NULL);
+        return;
+    }
+    if (!europe_at_war()||war_going(CWORLDWAR)>=0) { return; }
+    /* without the US, they wear each other out sooner or later */
+    if (year-start>=7||(year-start>=3&&nation_roll(30,0))) {
+        nation.happened[THINGPEACE]=year;
+        nation.war_slow=2;
+        nation_say("Peace in Europe",GREEN,1,"The war in Europe is over without the US. Europe will grow its own food again, so crops are going to sell for less back east.",NULL,NULL,NULL);
+        return;
+    }
+    /* the US joins, unless it's busy fighting Britain in Canada */
+    if (!nation.tried[CWORLDWAR]&&!nation.tried[CCANADA]&&year-start>=1&&nation_roll(25,year==1917)) { conflict_start(CWORLDWAR,year); }
+}
+
 void nation_abroad(int year) {
     if (year>=1803&&year<=1812&&war_going(CBRITAIN)<0&&!nation.tried[CBRITAIN]) { nation.britain+=nation_history?6:rand_range(2,9); }
     if (year>1815&&war_going(CBRITAIN)<0) { nation.britain-=3; }
@@ -1211,6 +1327,7 @@ void nation_abroad(int year) {
     }
     if (nation.owner[REGTX]==OWNERUS&&nation.owner[REGCA]==OWNERMEXICO) { nation.mexico=bigger(nation.mexico,70); }
     else { nation.mexico=bigger(nation.mexico-5,20); }
+    nation_europe(year);
 }
 
 /* starting, fighting and ending wars */
@@ -1275,6 +1392,8 @@ void nation_money(int year) {
         cost+=conflict_table[nation.conflict_kind[n]].cost;
         if (nation.conflict_kind[n]==CCIVIL) { nation.war_slow=14; } /* paper money, until the country goes back to gold */
     }
+    /* Europe buying everything it can in its war pushes prices up here too */
+    if (europe_at_war()) { push+=6; }
     if (push>0) {
         nation.war_extra=part_of(1000+nation.war_extra,100+push,100)-1000;
     } else if (nation.war_slow>0) {
@@ -1290,6 +1409,7 @@ void nation_money(int year) {
     need=30+12*count_frontier()+cost-cost/2+nation.debt/10;
     nation.debt-=nation.debt/10;
     nation.tax=need/bigger(states_paying(),1);
+    if (nation.happened[THINGINCOME]) { nation.tax/=2; }
     if (nation.embargo>0) { nation.embargo--; }
     if (index>=0&&index<NATIONYEARS) {
         nation.past_tension[index]=nation.tension;
@@ -1301,18 +1421,47 @@ void nation_money(int year) {
     }
 }
 
-/* what the country does to prices in town. county.c and bank.c go by these */
-void nation_prices() {
-    int good;
+/* what the country does to prices in town, after the country's year. county.c and bank.c go by these */
+void nation_prices(int year) {
+    int good,peace=nation.happened[THINGPEACE];
     war_level=1000+nation.war_extra;
     tariff_pct=nation.tariff/2;
     for (good=0;good<GOODCOUNT;good++) {
         east_extra[good]=0;
-        if (nation.embargo>0&&good_table[good].is_crop) { east_extra[good]=-20; }
+        if (!good_table[good].is_crop) { continue; }
+        if (nation.embargo>0) { east_extra[good]=-20; }
+        /* Europe buys American food in its war, and needs a lot less for a few years after */
+        if (europe_at_war()) { east_extra[good]+=25; }
+        else if (peace>0&&year>peace&&year<=peace+GLUTYEARS) { east_extra[good]-=20; }
     }
+    if (nation.happened[THINGQUEBEC]) { east_extra[GOODWHEAT]-=1; }
+    dry_pct=nation.happened[THINGDRY]?15:100;
+    reserve_on=nation.happened[THINGRESERVE]>0;
     if (war_going(CCIVIL)>=0) { east_extra[GOODCOTTON]+=100;east_extra[GOODTOBACCO]+=60; }
     else if (count_owned(OWNERSOUTH)>0) { east_extra[GOODCOTTON]+=30;east_extra[GOODTOBACCO]+=20; }
     homestead_ok=nation.happened[THINGHOMESTEAD];
+}
+
+/* new laws in the 1900s */
+void nation_reforms(int year) {
+    if (!nation.happened[THINGINCOME]&&year>=1905&&nation_roll(12,year==1913)) {
+        nation.happened[THINGINCOME]=year;
+        nation_say("Income Tax",ORANGE,1,"Congress passed an income tax. People who make a lot pay most of what the country spends now, so the tax on every farm got cut in half. If you make a lot, you pay some too.",NULL,NULL,NULL);
+    }
+    if (!nation.happened[THINGRESERVE]&&year>=1908&&nation_roll(15,year==1913)) {
+        nation.happened[THINGRESERVE]=year;
+        nation_say("Federal Reserve",GOLD,1,"Congress set up the Federal Reserve, a bank for the banks. When people line up to get their money out, it lends the bank cash, so a panic can't sink it.",NULL,NULL,NULL);
+    }
+    if (!nation.happened[THINGDRY]&&year>=1910&&nation_roll((war_going(CWORLDWAR)>=0)?25:6,year==1920)) {
+        nation.happened[THINGDRY]=year;
+        nation_say("Prohibition",MAGENTA,1,"Prohibition! Making and selling whiskey is against the law now. The moonshiners in town need a lot less Corn, and the ones still at it are hiding in the woods.",NULL,NULL,NULL);
+    }
+    /* once in a long while, Quebec just goes */
+    if (!nation.happened[THINGQUEBEC]&&year>=1900&&nation_roll(1,0)&&rand_range(1,8)==1) { quebec_free(year); }
+    if (!nation.happened[THINGVOTE]&&year>=1910&&nation_roll(10,year==1920)) {
+        nation.happened[THINGVOTE]=year;
+        nation_say("Women Vote",CYAN,0,"Women can vote everywhere in the country now. Grandma has opinions about the tariff.",NULL,NULL,NULL);
+    }
 }
 
 /* a year of the country, with nothing happening to the farm yet */
@@ -1328,10 +1477,11 @@ void nation_step(struct effect** effects,int year,int cotton_pct) {
     nation_tariff(year);
     nation_election(year);
     nation_slavery(year);
+    nation_reforms(year);
     nation_borders(effects,year);
     if (!nation.happened[THINGHOMESTEAD]&&year>=1868&&nation_roll(20,0)) { nation.happened[THINGHOMESTEAD]=year; }
     nation_money(year);
-    nation_prices();
+    nation_prices(year);
 }
 
 /* ─── what it does to the farm ──────────────────────────────────── */
@@ -1532,11 +1682,18 @@ void nation_year(struct game* game,int* ans) {
     war_choices(game,ans);
 }
 
-/* what every farm pays the country this year */
+/* what every farm pays the country this year. With an income tax you also pay INCOMERATE percent of what you made over
+INCOMEFREE dollars at 1800 prices */
+#define INCOMERATE 2
+#define INCOMEFREE 100
 int nation_taxes(struct game* game) {
-    int tax=town_dollars(nation.tax*count_farms(game->farms))/10;
+    int tax=town_dollars(nation.tax*count_farms(game->farms))/10,income=0;
+    if (nation.happened[THINGINCOME]) {
+        income=bigger(part_of(this_year.income-this_year.expenses-tax-town_dollars(INCOMEFREE),INCOMERATE,100),0);
+    }
     if (tax>0) { year_cost_add("Taxes",tax); }
-    return tax;
+    if (income>0) { year_cost_add("Income Tax",income); }
+    return tax+income;
 }
 
 /* catches the country up to a year, quietly, the way history went. For saves from before there was any of this */
@@ -1546,7 +1703,7 @@ void nation_catch_up(int year) {
     nation_start();
     for (y=1800;y<year;y++) { nation_step(NULL,y,100); }
     nation_history=0;nation_quiet=0;
-    nation_prices();
+    nation_prices(year-1);
 }
 
 #endif
