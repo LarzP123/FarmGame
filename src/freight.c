@@ -52,6 +52,7 @@ shipping.c runs the year and the events, and shipscreen.c has the Shipping scree
 #define RAILNAMES 12
 #define MOTORNAMES 6
 #define SPOILCROPS 10
+#define CITYDEPTH 4         /* percent less the city pays for every harvest of the same crop you already shipped this year */
 
 struct route_info {
     const char* name;
@@ -277,8 +278,11 @@ int spoil_tenths(int good,int route,int year) {
 }
 
 /* dollars a harvest of the good brings shipped this way, after freight and spoiling. Shipping costs town prices */
+/* how many harvests of this crop already went to the city this year. Whoever asks what a harvest brings sets it */
+int ships_before=0;
+
 int route_net(int good,int route,int year) {
-    int city=world_price(good)*100,net;
+    int city=part_of(world_price(good)*100,100,100+CITYDEPTH*ships_before),net;
     net=city-part_of(city,spoil_tenths(good,route,year),1000)-town_dollars(route_cost(route,year));
     return bigger(net,0)/100;
 }

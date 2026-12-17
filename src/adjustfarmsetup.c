@@ -105,11 +105,12 @@ void print_crop_prices(struct crop* crops) {
 }
 
 int farm_growth_effects(struct farm* farms,struct crop* crops,struct effect* effects,struct items* items) {
-    int i,money_increase,profit,soil,ruined;
+    int i,money_increase,profit,soil,ruined,shipped_of[MAXCROPS];
     struct farm *farm_iter=farms;
     struct crop *crop_iter;
 
     money_increase=0;
+    for (i=0;i<MAXCROPS;i++) { shipped_of[i]=0; }
     while(farm_iter!=NULL) {
         if (farm_has(farm_iter,ITEMDERRICK)) {
             year_oil_add(east_dollars(DERRICKOIL));
@@ -127,10 +128,16 @@ int farm_growth_effects(struct farm* farms,struct crop* crops,struct effect* eff
             crop_iter=crop_iter->next_crop;
         }
         soil=soil_percent(farm_iter,crop_iter);
+        /* the more of one crop goes to the city, the less the city pays for each one */
+        ships_before=(farm_iter->current_crop<MAXCROPS)?shipped_of[farm_iter->current_crop]:0;
         profit=farm_profit(items,effects,farm_iter,crop_iter);
+        ships_before=0;
         ruined=effect_active(effects,EFFECTDROUGHT,farm_iter->name)||effect_active(effects,EFFECTNOWATER,farm_iter->name)||effect_active(effects,EFFECTBLIGHT,farm_iter->current_crop);
         if (ruined) { profit=0; }
-        if (sold_by!=NOROUTE&&profit>0) { freight.shipped[sold_by]+=profit; }
+        if (sold_by!=NOROUTE&&profit>0) {
+            freight.shipped[sold_by]+=profit;
+            if (farm_iter->current_crop<MAXCROPS) { shipped_of[farm_iter->current_crop]++; }
+        }
         year_harvest_add(farm_iter->name,crop_iter,profit,soil,ruined);
         money_increase+=profit;
         add_mineral(farm_iter,crop_iter->mineral_add,1);
@@ -230,7 +237,9 @@ int planted_before(struct farm* farms,struct farm* farm,int crop_n) {
 int crop_estimate(struct items* items,struct effect* effects,struct farm* farms,struct farm* farm,struct crop* crop,int crop_n) {
     int profit,price_now=crop->price;
     crop->price=next_price(crop,planted_before(farms,farm,crop_n)+1);
+    ships_before=planted_before(farms,farm,crop_n);
     profit=farm_profit(items,effects,farm,crop);
+    ships_before=0;
     crop->price=price_now;
     return profit;
 }

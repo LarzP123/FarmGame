@@ -259,11 +259,15 @@ Every harvest has to get somewhere. The routes and teams are in `src/freight.c`,
     moves around a lot from 1860 on. A machine starts out worse than horses, and the efficiency on the Team screen shows when it
     gets better.
 - What a harvest brings when you ship it is the city's price, minus the freight, minus what spoils on the way. Tomatoes and
-  squash spoil fast. Every crop goes the best way, or you can make everything go one way, or sell it all in town. Shipping only
-  pays when prices here are low, since the merchants already ship things in and out. Your harvests still count in the town's
-  supply either way.
-- The merchants ship things in once they cost 180% of the price back east, and buy things up to ship out under 60% of it. As
-  freight gets cheaper the gap closes: prices in town stay closer to the city's, both for what you grow and for what you buy.
+  squash spoil fast. Every more harvest of the same crop you ship in a year gets 4% less in the city, the same way planting
+  more of a crop makes it sell for less in town. Every crop goes the best way, or you can make everything go one way, or sell
+  it all in town. Your harvests still count in the town's supply either way.
+- The merchants ship things in once they cost 180% of the price back east, and buy things up once they cost under 60% of it,
+  more the cheaper they get. As freight gets cheaper the gap closes: prices in town stay closer to the city's, both for what
+  you grow and for what you buy.
+- So for what people in town eat, shipping it yourself only pays a little (about 1% to 8% in a test of 600 years of play),
+  and mostly in the flatboat days or a glut. Wheat pays about 11%. Hardly anybody in town wants cotton or tobacco, so here
+  they sell for half the city's price or less and shipping them almost always pays, though less as the railroad comes.
 - 25 kinds of events: horse thieves, broken wheels, plank roads, bridges out, blizzards, low water, the river freezing,
   canal breaks, rate hikes, the Grange, trains hitting cows, sparks setting the fields on fire, spooked horses, breakdowns,
   coal strikes and sick horses. On the way: snags, river pirates, a glut in New Orleans, boiler explosions, steamboat races,

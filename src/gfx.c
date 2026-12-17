@@ -361,12 +361,19 @@ void add_tab(int left_x,int width,const char* label,int tab,unsigned int color) 
 }
 
 void ui_tab_bar() {
-    int tab,x=UILEFT,width,pad=20,total=0,sel_x=0,sel_w=0;
+    int tab,x=UILEFT,width,pad=20,total=0,sel_x=0,sel_w=0,room,n;
+    char home[TABTITLELEN+1];
     const char* label;
     for (tab=0;tab<TABCOUNT;tab++) { total+=8*(int)my_strlen((tab==TABHOME)?ui_home_title:tr(tab_labels[tab]))+pad+4; }
     if (total>SCREENW-2*UILEFT) { pad=8; } /* long titles in some languages */
+    /* a really long title gets cut so the last tab still fits on the screen */
+    room=SCREENW-UILEFT-6-pad;
+    for (tab=1;tab<TABCOUNT;tab++) { room-=8*(int)my_strlen(tr(tab_labels[tab]))+pad+4; }
+    for (n=0;n<TABTITLELEN&&ui_home_title[n]!='\0'&&n<room/8;n++) { home[n]=ui_home_title[n]; }
+    home[n]='\0';
+    if (ui_home_title[n]!='\0'&&n>0) { home[n-1]='.'; }
     for (tab=0;tab<TABCOUNT;tab++) {
-        label=(tab==TABHOME)?ui_home_title:tr(tab_labels[tab]);
+        label=(tab==TABHOME)?home:tr(tab_labels[tab]);
         width=8*(int)my_strlen(label)+pad;
         add_tab(x,width,label,tab,(tab==TABHOME)?ui_home_color:((tab==ui_tab)?YELLOW:WHITE));
         if (tab==ui_tab) { sel_x=x;sel_w=width; }

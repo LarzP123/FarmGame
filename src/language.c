@@ -497,7 +497,7 @@ const struct phrase phrases[]={
     { "Who should make the","Quien deberia hacer el","Qui devrait fabriquer le","Wer soll das hier bauen:" },
     { "broke","se rompieron","casse","kaputt" },
     { "Who makes the machines","Quien hace las maquinas","Qui fabrique les machines","Wer die Maschinen baut" },
-    { "Who Makes the Machines","Quien Hace las Maquinas","Qui Fabrique les Machines","Wer Baut die Maschinen" },
+    { "Who Makes the Machines","Fabricantes","Les Fabricants","Wer Baut die Maschinen" },
     { "Every maker's reputation","La reputacion de cada fabricante","La reputation de chaque fabricant","Der Ruf jedes Herstellers" },
     { "Every maker's reputation and what they build with","La reputacion de cada fabricante y con que construye","La reputation de chaque fabricant et avec quoi il construit","Der Ruf jedes Herstellers und womit er baut" },
     { "Your","Tu","Ton","Dein" },
@@ -1343,7 +1343,6 @@ const struct phrase phrases[]={
     { "and lost","y perdiste","et perdu","und verloren" },
     { "on the way","en el camino","en route","unterwegs" },
     { "In town","En el pueblo","En ville","In der Stadt" },
-    { "Shipped is what a harvest brings in the city after freight and what spoils on the way. Tomatoes and squash spoil fast. A crop goes the best way unless you pick one","Enviado es lo que una cosecha saca en la ciudad tras el flete y lo que se estropea en el camino. Los tomates y la calabaza se estropean rapido. Cada cultivo va por la mejor forma salvo que elijas una","Expedie, c'est ce que rapporte une recolte en ville apres le fret et ce qui s'abime en route. Tomates et courges s'abiment vite. Chaque culture part par le meilleur moyen sauf si vous en choisissez un","Verschickt ist, was eine Ernte in der Stadt nach Fracht und Verderb bringt. Tomaten und Kuerbis verderben schnell. Jede Frucht geht den besten Weg, ausser du waehlst einen" },
     { "Crop        Town  Shipped  Best way","Cultivo     Pueblo Enviado Mejor forma","Culture     Ville Expedie  Meilleur moyen","Frucht      Stadt Verschickt Bester Weg" },
     { "Year  Wagon   Flatboat Steam   Canal   Railroad","Ano   Carreta Barcaza  Vapor   Canal   Tren","Annee Chariot Bateau   Vapeur  Canal   Train","Jahr  Wagen   Flachboot Dampf  Kanal   Bahn" },
     { "hauls for","lleva por","transporte pour","faehrt fuer" },
@@ -1365,6 +1364,7 @@ const struct phrase phrases[]={
     { "You can't buy that one now","Ahora no puedes comprar ese","Vous ne pouvez pas l'acheter maintenant","Das kannst du jetzt nicht kaufen" },
     { "Rivers, canals, railroads and your team","Rios, canales, ferrocarriles y tus animales","Fleuves, canaux, chemins de fer et votre attelage","Fluesse, Kanaele, Eisenbahnen und dein Gespann" },
     { "You ran them off and kept everything","Los echaste y conservaste todo","Vous les avez chasses et avez tout garde","Du hast sie verjagt und alles behalten" },
+    { "Shipped is what a harvest brings in the city after freight and what spoils on the way. Every more one of a crop you ship in a year gets 4% less. Tomatoes and squash spoil fast","Enviado es lo que una cosecha saca en la ciudad tras el flete y lo que se estropea en el camino. Cada cosecha mas del mismo cultivo que envias en un ano saca un 4% menos. Los tomates y la calabaza se estropean rapido","Expedie, c'est ce que rapporte une recolte en ville apres le fret et ce qui s'abime en route. Chaque recolte de plus d'une meme culture expediee dans l'annee rapporte 4% de moins. Tomates et courges s'abiment vite","Verschickt ist, was eine Ernte in der Stadt nach Fracht und Verderb bringt. Jede weitere Ernte derselben Frucht im Jahr bringt 4% weniger. Tomaten und Kuerbis verderben schnell" },
     { NULL,NULL,NULL,NULL }
 };
 
