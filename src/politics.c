@@ -935,7 +935,7 @@ void slave_power(int year) {
     int run=nation.happened[THINGSOUTHRUN];
     if (run==3) {
         nation.tension+=4;
-        nation_say("Slave Power",ORANGE,0,"The South won the Presidency three times in a row. Up north they say a Slave Power runs the country.",NULL,NULL,NULL);
+        nation_say("Slave Power",ORANGE,0,"The South won three elections in a row. Up north they call it the Slave Power.",NULL,NULL,NULL);
     }
     if (run>=4&&!nation.happened[THINGSECESSION]&&count_states(0)>=4&&nation_roll(25,0)) { north_secession(year); }
 }

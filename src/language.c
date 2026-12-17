@@ -1455,7 +1455,12 @@ const struct phrase phrases[]={
     { "Peaceful Split","Separacion Pacifica","Separation Pacifique","Friedliche Trennung" },
     { "The Union let the North go without a fight. There are two countries now","La Union dejo ir al Norte sin pelear. Ahora hay dos paises","L'Union a laisse partir le Nord sans se battre. Il y a deux pays maintenant","Die Union liess den Norden ohne Kampf gehen. Jetzt gibt es zwei Laender" },
     { "Slave Power","Poder Esclavista","Pouvoir Esclavagiste","Sklavenhaltermacht" },
-    { "The South won the Presidency three times in a row. Up north they say a Slave Power runs the country","El Sur gano la Presidencia tres veces seguidas. En el norte dicen que un Poder Esclavista manda en el pais","Le Sud a gagne la Presidence trois fois de suite. Dans le Nord on dit qu'un Pouvoir Esclavagiste dirige le pays","Der Sueden hat die Praesidentschaft dreimal hintereinander gewonnen. Im Norden sagt man, eine Sklavenhaltermacht regiert das Land" },
+    { "The South won three elections in a row. Up north they call it the Slave Power","El Sur gano tres elecciones seguidas. En el norte lo llaman el Poder Esclavista.","Le Sud a gagne trois elections de suite. Dans le Nord on parle du Pouvoir Esclavagiste.","Der Sueden hat dreimal hintereinander gewonnen. Im Norden spricht man von der Sklavenhaltermacht." },
+    { "Speeding fine","Multa por velocidad","Amende pour vitesse","Strafe wegen Rasen" },
+    { "Flat tire","Llanta ponchada","Pneu creve","Platter Reifen" },
+    { "Catalog Seeds","Semillas del catalogo","Graines du catalogue","Katalogsamen" },
+    { "The Federal Reserve lent","La Reserva Federal le presto efectivo a","La Reserve Federale a prete du liquide a","Die Federal Reserve lieh der" },
+    { "cash, so the run on it stopped","y la corrida paro","et la panique est finie","Bargeld. Der Ansturm ist vorbei" },
     { NULL,NULL,NULL,NULL }
 };
 
