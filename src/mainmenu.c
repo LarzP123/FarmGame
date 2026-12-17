@@ -355,6 +355,8 @@ const char* play_abouts[]={ "You make every choice","The farm runs itself. Hit E
 /* everybody starts about the same: around $50 and a farm with a little of every mineral */
 void new_game_setup(struct game* game,int* ans) {
     int pick,n;
+    nation_start();
+    nation_prices();
     new_game(game);
     pick=menu_screen("How long do you want to farm?","",length_options,length_abouts,3,ans);
     game->last_year=length_last_years[pick-1];

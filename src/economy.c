@@ -35,7 +35,7 @@ If you watch the graphs you can see where the rivals are going and plant the oth
 #define GRAPHW 420
 #define GRAPHH 300
 #define MAXCROPS 8
-#define MAXNEWS 8
+#define MAXNEWS 12
 
 #define FIELDPRICE 0
 #define FIELDSUPPLY 1
@@ -109,6 +109,18 @@ struct market* create_market() {
     mem_set(&market->county,0,sizeof(struct county));
     guess_county=&market->county;
     return market;
+}
+
+/* headlines from before the harvest, like what Congress did. market_harvest puts them first */
+int early_count=0;
+char early_news[MAXNEWS][NEWSLEN];
+
+void add_early_news(const char* text) {
+    int n;
+    if (early_count>=MAXNEWS) { return; }
+    for (n=0;text[n]!='\0'&&n<NEWSLEN-1;n++) { early_news[early_count][n]=text[n]; }
+    early_news[early_count][n]='\0';
+    early_count++;
 }
 
 void add_news(struct market* market,const char* part_1,const char* part_2,const char* part_3) {
@@ -203,6 +215,8 @@ void market_harvest(struct market* market,struct farm* farms,struct crop* crops,
     int crop_n=0,index_acc=0,old_price,rival_supply,good;
 
     market->news_count=0;
+    for (crop_n=0;crop_n<early_count;crop_n++) { add_news(market,early_news[crop_n],"",""); }
+    early_count=0;crop_n=0;
     market->weather=effect_percent(effects,EFFECTWEATHER,ALLTARGETS,market->next_weather);
     market->next_weather=rand_range(85,115);
     if (market->weather>=110) { add_news(market,"Great growing weather! Everybody harvested extra.","",""); }

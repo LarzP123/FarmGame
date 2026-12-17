@@ -27,7 +27,7 @@ The town's money and its bank.
 - Back east: merchants come from back east, so prices back east decide what's pricey or cheap to them. When prices in town
   are higher than back east, people buy from back east instead and money leaves town until prices come back down. When
   they're lower, back east buys from town and money comes in. Prices back east go about like prices around the country did
-  in the 1800s: way up in the War of 1812 and the Civil War, and mostly down the rest of the time.
+  in the 1800s: mostly down, except they go way up in wars (politics.c) and take years to come back down.
 - Every cent is counted. The ledger says where every cent that came into town or left it went, and the money supply at
   the end of the year is always what it was plus the ledger.
 - Jobs: county_jobs in county.c. Pay doesn't come down as fast as prices, so prices coming in lower than everybody
@@ -72,9 +72,10 @@ const char* ledger_names[LEDGERLINES]={
     "Loans paid back","Interest paid","Interest on deposits","Bank dividends","Lost in bank failures","Put into a new bank"
 };
 
-/* about what prices did around the country in the 1800s, with 1000 as 1800. It goes in a straight line between these */
+/* about what prices did around the country in the 1800s, with 1000 as 1800, without the wars. politics.c puts the wars
+on top with war_level. It goes in a straight line between these */
 const int world_years[WORLDPOINTS]={ 1800,1809,1814,1816,1819,1821,1830,1837,1839,1843,1847,1849,1854,1857,1861,1864,1865,1869,1873,1879,1882,1886,1890,1896,1899,1910 };
-const int world_levels[WORLDPOINTS]={ 1000,930,1410,1170,950,790,710,830,840,580,690,640,840,860,690,1500,1430,1180,1030,700,800,640,640,520,580,700 };
+const int world_levels[WORLDPOINTS]={ 1000,930,900,880,850,790,710,830,840,580,690,640,840,860,690,700,700,720,740,700,800,640,640,520,580,700 };
 
 /* prices back east in a year */
 int world_level_for(int year) {
@@ -200,7 +201,7 @@ void bank_settle(struct county* county,int year) {
     county->bank_pick=-1;
     bank_draw(county);
     bank->level=LEVELONE;
-    bank->world=world_level_for(year);
+    bank->world=part_of(world_level_for(year),war_level,EASTWAR);
     bank->confidence=100;
     bank->rate=60;
     bank->deposit_rate=bank->rate*DEPOSITPAY/100;
@@ -355,7 +356,7 @@ void bank_before(struct county* county,int year) {
     for (n=0;n<LEDGERLINES;n++) { bank->ledger[n]=0; }
     bank->failed=0;
     bank->start_money=money_total(county);
-    bank->world=world_level_for(year);
+    bank->world=part_of(world_level_for(year),war_level,EASTWAR);
     bank_levels(county);
     /* what you paid the town since the last harvest. When you paid with money you didn't have, the bank lent it to you,
     as far as it had room to. What it couldn't lend, the town never got */

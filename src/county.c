@@ -69,6 +69,7 @@ out about even. Then you show up with your farms and mess it all up.
 #define PRICEFLOOR 20   /* percent of the base price. Same as crops always had */
 #define PRICECAP 300
 #define SHIPIN 180      /* percent of the normal price where merchants start shipping more in */
+#define EASTWAR 1000    /* war_level with no war going */
 #define SHIPOUT 60      /* and where they start buying it up to ship out */
 #define CLEARROUNDS 40
 #define MAXFOLKS 100000 /* the town stops growing here. It's a city by then */
@@ -461,9 +462,14 @@ int base_normal(int good) {
 }
 
 /* what a good sells for when there's just enough of it, at the prices everybody expects this year */
+/* what the country is doing to prices. politics.c sets these every year */
+int war_level=EASTWAR;     /* per mille prices back east are up from wars */
+int tariff_pct=0;          /* percent more something has to cost before merchants ship it in, for everything but crops */
+int east_extra[GOODCOUNT]; /* percent more (or less) one good goes for back east, like Cotton in a blockade */
+
 int normal_price(int good) { return bigger(at_level(base_normal(good),town_level),1); }
 /* and what it goes for back east */
-int world_price(int good) { return bigger(at_level(base_normal(good),world_level),1); }
+int world_price(int good) { return bigger(part_of(at_level(base_normal(good),world_level),100+east_extra[good],100),1); }
 
 int lowest_price(int good) { return bigger(at_level(good_table[good].base_price*PRICEFLOOR/100,town_level),1); }
 int highest_price(int good) { return bigger(at_level(good_table[good].base_price*PRICECAP/100,town_level),2); }
@@ -484,7 +490,7 @@ int price_response(int normal,int price,int give) {
 /* what merchants from the city ship in when it's pricey, out of what people want. Pricey means pricey next to back east */
 int ship_in(int good,int price,int wanted) {
     int pct=price*100/world_price(good);
-    if (pct<=SHIPIN) { return 0; }
+    if (pct<=SHIPIN+(good_table[good].is_crop?0:tariff_pct)) { return 0; }
     return part_of(wanted,smaller(pct-SHIPIN,120),240);
 }
 

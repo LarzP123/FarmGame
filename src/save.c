@@ -536,6 +536,8 @@ int read_save(struct game* game,const char* path) {
     int count,n,years,crop_n,version;
 
     /* make a new game first, even if there's no save, so there's always something for end_game to clean up */
+    nation_start();
+    nation_prices();
     new_game(game);
     text=read_whole_file(path);
     if (text==NULL) { return 0; }
@@ -707,6 +709,7 @@ int read_save(struct game* game,const char* path) {
         trusts_classic(&game->market->county);
         bank_classic(&game->market->county);
     }
+    nation_catch_up(game->year);
     if (!same_text(word,"END")) { reader.broken=1; }
 
     mem_free(text);
