@@ -125,6 +125,11 @@ void rest_farm(struct farm* farm) {
     print_text(mineral_names[lowest]);say(" and ");print_text(mineral_names[second]);say(" went up 10%\n");
 }
 
+int same_text(const char* text_1,const char* text_2) {
+    while (*text_1!='\0'&&*text_1==*text_2) { text_1++;text_2++; }
+    return *text_1==*text_2;
+}
+
 void set_crop(struct crop* crop_iter,char* name,int mineral_add,int mineral_del,int base_price,unsigned int color) {
     copy_string(crop_iter->name,name);
     crop_iter->mineral_add=mineral_add;
