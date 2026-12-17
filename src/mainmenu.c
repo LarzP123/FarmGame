@@ -358,6 +358,7 @@ void new_game_setup(struct game* game,int* ans) {
     nation_start();
     nation_prices();
     labor_start();
+    freight_start();
     new_game(game);
     pick=menu_screen("How long do you want to farm?","",length_options,length_abouts,3,ans);
     game->last_year=length_last_years[pick-1];

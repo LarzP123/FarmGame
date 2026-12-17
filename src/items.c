@@ -7,6 +7,7 @@ extern unsigned long my_strlen(const char* s);
 #include "initfarmsetup.c"
 #include "effects.c"
 #include "economy.c"
+#include "freight.c"
 
 /*
 Things you can buy at the General Store.
@@ -253,6 +254,9 @@ the weather */
 int farm_profit(struct items* items,struct effect* effects,struct farm* farm,struct crop* crop) {
     int profit=crop->price,before_weather;
     if (items->owned[ITEMSILO]&&profit<crop->base_price/2) { profit=crop->base_price/2; }
+    /* a load sells in town or gets shipped, whichever brings more. Cheap Imports make it worth nothing anywhere */
+    sold_by=NOROUTE;
+    if (crop->price>0) { profit=ship_or_sell(good_for_crop(crop),profit,history_year); }
     profit=profit*crop_bonus(items,crop)/100;
     profit=profit*soil_percent(farm,crop)/100;
     profit=profit*harvest_bonus(items,farm)/100;

@@ -45,6 +45,7 @@ int play_game(struct game* game,int* ans) {
         gui_basic_utils(game->money,game->year);
         nation_year(game,ans);
         labor_year(game,ans);
+        freight_year(game,ans);
         yearly_events(game,ans);
         stock_arrivals(game,ans);
         year_events_done();
@@ -52,6 +53,7 @@ int play_game(struct game* game,int* ans) {
         makers_year(&game->items,game->market,game->year);
         tools_wear(game);
         game->money+=farm_growth_effects(game->farms,game->crops,game->effects,&game->items);
+        ship_season(game,ans);
         game->money-=expenses_effects(game->farms,game->effects,game->crops,&game->items);
         game->money-=nation_taxes(game);
         game->money+=bank_interest(game->market,game->money);
@@ -81,6 +83,7 @@ int play_game(struct game* game,int* ans) {
                 if (pick==7) { bank_menu(game,ans); }
                 if (pick==8) { nation_menu(game,ans); }
                 if (pick==9) { workers_menu(game,ans); }
+                if (pick==10) { shipping_menu(game,ans); }
                 gui_basic_utils(game->money,game->year);
             }
         }

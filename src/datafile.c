@@ -57,7 +57,7 @@ void data_columns(char* line,struct game* game,int names) {
     struct bank *bank=&county->bank;
     struct crop *crop;
     struct farm *farm;
-    int n,good,job,crop_n,mine,newest=(bank->past_count>0);
+    int n,good,job,crop_n,mine,newest=(bank->past_count>0),index,shipped;
     char maker_label[8]="Maker 1";
 
     line[0]='\0';
@@ -108,6 +108,17 @@ void data_columns(char* line,struct game* game,int names) {
     data_column(line,names,"Kids at Home","",DATAINT,kids_at_home());
     data_column(line,names,"Town Farmhands","",DATATENTHS,game->market->county.people[JOBFARMHANDS]);
     data_column(line,names,"Farmhand Wealth","",DATAINT,game->market->county.wealth[JOBFARMHANDS]);
+    /* what shipping a harvest cost every way, at 1800 prices. 0 when it wasn't running */
+    index=keep_between(game->year-1800,0,FREIGHTYEARS-1);
+    for (n=0;n<ROUTES;n++) { data_column(line,names,route_table[n].name,"Freight",DATAHUNDREDTHS,freight.past_cost[n][index]); }
+    data_column(line,names,"Ship How","",DATAINT,freight.how);
+    data_column(line,names,"Team","",DATAINT,freight.team);
+    data_column(line,names,"Ship In Percent","",DATAINT,ship_in_pct);
+    data_column(line,names,"Ship Out Percent","",DATAINT,ship_out_pct);
+    shipped=0;
+    for (n=0;n<ROUTES;n++) { shipped+=freight.shipped[n]; }
+    data_column(line,names,"Shipped","",DATAINT,shipped);
+    data_column(line,names,"Lost Shipping","",DATAINT,freight.lost);
 
     /* every crop there could be, so the columns stay put when a new one shows up. One nobody has found yet is all 0 */
     for (good=0;good<GOODCOUNT;good++) {

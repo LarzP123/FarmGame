@@ -130,6 +130,7 @@ int farm_growth_effects(struct farm* farms,struct crop* crops,struct effect* eff
         profit=farm_profit(items,effects,farm_iter,crop_iter);
         ruined=effect_active(effects,EFFECTDROUGHT,farm_iter->name)||effect_active(effects,EFFECTNOWATER,farm_iter->name)||effect_active(effects,EFFECTBLIGHT,farm_iter->current_crop);
         if (ruined) { profit=0; }
+        if (sold_by!=NOROUTE&&profit>0) { freight.shipped[sold_by]+=profit; }
         year_harvest_add(farm_iter->name,crop_iter,profit,soil,ruined);
         money_increase+=profit;
         add_mineral(farm_iter,crop_iter->mineral_add,1);
@@ -535,8 +536,8 @@ int farm_price(struct effect* effects,int farm_count) {
 
 /* ─── town ──────────────────────────────────────────────────────── */
 
-#define TOWNOPTIONS 9
-const char* town_labels[TOWNOPTIONS]={ "Continue","Buy Farm","Sell Farm","General Store","Save Game","Quit to Menu","Bank","Nation","Workers" };
+#define TOWNOPTIONS 10
+const char* town_labels[TOWNOPTIONS]={ "Continue","Buy Farm","Sell Farm","General Store","Save Game","Quit to Menu","Bank","Nation","Workers","Shipping" };
 char town_note[100]=""; /* what just happened, like "Bought Farm B". It shows once */
 
 /* "Farm price: $80 ($50 + Land Boom $30)". The part in () only shows when something is changing land prices */
@@ -588,6 +589,7 @@ void gui_town(struct farm* farms,struct effect* effects,int price,int sell_price
     ui_button(UITOP,6,town_labels[6],"Interest rates, inflation and where the town's money went",0);
     ui_button(UITOP,7,town_labels[7],"The map, the wars, slavery and taxes",0);
     ui_button(UITOP,8,town_labels[8],"Wages, your crew and your kids",0);
+    ui_button(UITOP,9,town_labels[9],"Rivers, canals, railroads and your team",0);
 
     y=UITOP+TOWNOPTIONS*UIROW+12;
     if (town_note[0]!='\0') { gfx_draw_string(UILEFT,y,town_note,GREEN);town_note[0]='\0'; }
@@ -629,7 +631,8 @@ int purchase_items(struct farm** farms,int* money,int* ans,struct effect** effec
     text_add(base_prompt,", 6-");text_add(base_prompt,tr(town_labels[5]));
     text_add(base_prompt,", 7-");text_add(base_prompt,tr(town_labels[6]));
     text_add(base_prompt,", 8-");text_add(base_prompt,tr(town_labels[7]));
-    text_add(base_prompt,", 9-");text_add(base_prompt,tr(town_labels[8]));text_add(base_prompt,". ");text_add(base_prompt,tr("What do"));text_add(base_prompt,": ");
+    text_add(base_prompt,", 9-");text_add(base_prompt,tr(town_labels[8]));
+    text_add(base_prompt,", 10-");text_add(base_prompt,tr(town_labels[9]));text_add(base_prompt,". ");text_add(base_prompt,tr("What do"));text_add(base_prompt,": ");
 
     say("\n=== ");say("Town");say(" ===\n");
     farm_price_text(price_text,*effects,count_farms(*farms));
@@ -653,6 +656,7 @@ int purchase_items(struct farm** farms,int* money,int* ans,struct effect** effec
             case 7: { break; }
             case 8: { break; }
             case 9: { break; }
+            case 10: { break; }
             case 2: {
                 if(*money<price) {
                     feedback_update("Do not have enough money.\n");

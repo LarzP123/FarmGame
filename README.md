@@ -232,18 +232,61 @@ a chicken thief, a singing hand, a rival farmer offering more, heat waves and a 
 - Pick 9-Workers in town, or the Workers tab, for your crew, your family and a graph of wages. In town you can change what you
 pay and switch more kids and school on and off. Old saves start with no kids, so they cost what they did.
 
+# Shipping
+
+Every harvest has to get somewhere. The routes and teams are in `src/freight.c`, what happens every year is in
+`src/shipping.c`, and the Shipping screens are in `src/shipscreen.c`.
+
+- There are 5 ways to get a harvest to the city, and they show up on different years every game, close to when they really did:
+  - Wagon road: all the way back east over the mountains. Slow and dear, but always there. The National Road gets to the
+    county around 1828-1838 and makes it a quarter cheaper.
+  - Flatboat: down the Ohio and the Mississippi to New Orleans. Cheap, but it spoils on the way and a lot can go wrong.
+    Nobody builds them a few years after the railroad comes.
+  - Steamboat: from around 1815-1820. Faster and safer than a flatboat, and it gets cheaper every year.
+  - Canal: Ohio votes to dig one, and it opens a few years later. It only goes as far as the lake until New York has its Erie
+    Canal. Years after the railroad comes, the railroad might buy it and shut it down.
+  - Railroad: around 1848-1858, with its own goofy name every game. Fastest and safest. It can charge 110% to 160% of what it
+    costs to run. A second line starts a rate war, a trust puts rates back up, and the Grange, the Granger Laws and the
+    Interstate Commerce law can bring them down. Refrigerator cars stop fruit and vegetables spoiling on the train.
+- Every route burns something, and it costs more when that's pricey in town: wagons and canal mules eat corn, flatboats are
+  built from timber, and steamboats and trains burn wood until the woods along the river are cut down, then coal.
+- Your team hauls every harvest to the landing, or all the way east on the wagon road:
+  - Horses ($8): quick, eat a lot of corn.
+  - Oxen ($6): cheap to feed, a week slower.
+  - Mules ($10): don't get sick or stolen as much.
+  - Steam Wagon ($60): from around 1866-1874, burns coal instead of corn and gets 3% more efficient every year.
+  - Motor Wagon ($90): from around 1892-1897, runs on gasoline and gets 8% more efficient every year. The price of gasoline
+    moves around a lot from 1860 on. A machine starts out worse than horses, and the efficiency on the Team screen shows when it
+    gets better.
+- What a harvest brings when you ship it is the city's price, minus the freight, minus what spoils on the way. Tomatoes and
+  squash spoil fast. Every crop goes the best way, or you can make everything go one way, or sell it all in town. Shipping only
+  pays when prices here are low, since the merchants already ship things in and out. Your harvests still count in the town's
+  supply either way.
+- The merchants ship things in once they cost 180% of the price back east, and buy things up to ship out under 60% of it. As
+  freight gets cheaper the gap closes: prices in town stay closer to the city's, both for what you grow and for what you buy.
+- 25 kinds of events: horse thieves, broken wheels, plank roads, bridges out, blizzards, low water, the river freezing,
+  canal breaks, rate hikes, the Grange, trains hitting cows, sparks setting the fields on fire, spooked horses, breakdowns,
+  coal strikes and sick horses. On the way: snags, river pirates, a glut in New Orleans, boiler explosions, steamboat races,
+  muddy towpaths, train wrecks, tipped wagons and crooked commission merchants. Spain might close New Orleans before 1810,
+  a war can shut the Mississippi, and the Great Epizootic can give every horse in the country the flu in the early 1870s.
+- When the railroad comes it wants to go across one of your farms, and new people and farmers pour into town. The Workers'
+  railroad jobs come when this game's railroad is being built.
+- Pick 10-Shipping in town, or the Shipping tab, for the routes, what every crop brings, a graph of freight costs and your
+  team. In town you can pick how you ship and buy a new team. Old saves get the routes on the years they really came.
+
 # Random Events
 
 Every year something might happen. There are 83 events in `src/events.c` and some of them ask you to make a choice. The
-Farm Hands Strike is off now, since the Workers have their own.
+Farm Hands Strike is off now, since the Workers have their own, and so are the Erie Canal and Railroad Comes to Town, since
+they're in Shipping now. The Railroad Survey only happens while the railroad is being built.
 
 - Money: bandits, rich uncles, card games with strangers, snake oil salesmen, barn fires, bake sales
 - Weather: droughts, floods, hail, tornados, locusts, early frost. A drought or blight on a farm makes its harvest worth $0
 - Land: land booms and busts change what farms cost. Strike oil and somebody might buy the farm
 - New crops: Wheat, Tomatoes, Cotton, Peanuts, Pumpkins and Tobacco can show up in the county (up to 8 crops)
 - Market: fads, health scares, army contracts, cheap imports that crash a crop to $0
-- History: some things happen on their real year, like the Year Without Summer (1816), the Erie Canal (1825),
-the Gold Rush (1849) and the bank panics. The Homestead Act comes once Congress passes it, which usually means once the South
+- History: some things happen on their real year, like the Year Without Summer (1816), the Gold Rush (1849) and the bank
+panics. The Homestead Act comes once Congress passes it, which usually means once the South
 has left. The wars are in The Nation
 
 Events that last more than a year show up as "Ongoing:" in the Year Report.
@@ -343,12 +386,16 @@ money and a good year behind it, and says no to every event. The Year Report sti
 graphs. Hit Enter (or Continue) for the next year, type `end` (or click Skip to End) to play straight to the end, or type
 `menu` to go back to the main menu.
 
-Every game, played or watched, writes `farmgame_data.csv` next to the game with one row a year. It has about 250 columns:
+Every game, played or watched, writes `farmgame_data.csv` next to the game with one row a year. It has about 290 columns:
 - your money, net worth, farms and debt;
 - the town's people and rival farms;
 - the bank: rates, inflation, the price level, M0 to M3, velocity and loans;
 - the country: tension, free and slave states, territories, wars, war prices, the tariff and taxes;
 - your workers: the going wage, what you pay, morale, hands hired, how much your family works, and the town's farmhands;
+- shipping: what a harvest costs every way at 1800 prices (0 when it wasn't running), how you ship (0 the best way, 1 sell
+  in town, 2 to 6 always by wagon road, flatboat, steamboat, canal or railroad), your team (0 Horses, 1
+  Oxen, 2 Mules, 3 Steam Wagon, 4 Motor Wagon), the percents the merchants ship in over and out under, and what you shipped
+  and lost on the way;
 - every crop's price, supply, demand and farms;
 - every good's price and how much was made, wanted and shipped in;
 - every job's people, pay and wealth;
