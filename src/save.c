@@ -15,7 +15,7 @@ Saves are plain text with one thing per line, so you can open them up and look (
 The data file (datafile.c) goes along with every save the same way the log does.
 */
 
-#define SAVEVERSION 5 /* 2 added the History, 3 the County, 4 the Bank, 5 Steel and the machine makers */
+#define SAVEVERSION 6 /* 2 added the History, 3 the County, 4 the Bank, 5 Steel and the machine makers, 6 the businesses */
 #define OLDGOODS 26   /* goods before version 5 */
 #define BANKNUMBERS 35
 #define SAVESLOTS 3
@@ -219,6 +219,20 @@ void write_makers(void* file,char* line,struct items* items) {
     write_ints(file,line,"MAKERPAST",items->past_rep,MAKERCOUNT*MAKERYEARS);
 }
 
+/* who the makers, the trusts and the bank are this game */
+void write_businesses(void* file,char* line,struct game* game) {
+    struct county *county=&game->market->county;
+    int bank[2];
+    bank[0]=county->bank_pick;bank[1]=county->bank_way;
+    text_add(line,"BUSINESS");
+    write_line(file,line);
+    write_ints(file,line,"MAKERPICK",game->items.maker_pick,MAKERCOUNT);
+    write_ints(file,line,"MAKERWAY",game->items.maker_way,MAKERCOUNT);
+    write_ints(file,line,"TRUSTPICK",county->trust_pick,JOBCOUNT);
+    write_ints(file,line,"TRUSTWAY",county->trust_way,JOBCOUNT);
+    write_ints(file,line,"BANKNAME",bank,2);
+}
+
 int write_save(struct game* game,const char* path) {
     char line[SAVELINELEN];
     struct market_year *market_year;
@@ -304,6 +318,7 @@ int write_save(struct game* game,const char* path) {
     write_county(file,line,&game->market->county);
     write_bank(file,line,&game->market->county.bank);
     write_makers(file,line,&game->items);
+    write_businesses(file,line,game);
     text_add(line,"END");
     write_line(file,line);
     file_close(file);
@@ -403,6 +418,21 @@ void read_makers(struct reader* reader,struct items* items) {
         if (items->made_by[n]<NOMAKER||items->made_by[n]>=MAKERCOUNT) { items->made_by[n]=NOMAKER; }
     }
     for (n=0;n<MAKERCOUNT;n++) { items->grade[n]=keep_between(items->grade[n],0,GRADES-1); }
+}
+
+/* after the BUSINESS tag */
+void read_businesses(struct reader* reader,struct game* game) {
+    struct county *county=&game->market->county;
+    int n,bank[2];
+    read_ints(reader,"MAKERPICK",game->items.maker_pick,MAKERCOUNT);
+    read_ints(reader,"MAKERWAY",game->items.maker_way,MAKERCOUNT);
+    read_ints(reader,"TRUSTPICK",county->trust_pick,JOBCOUNT);
+    read_ints(reader,"TRUSTWAY",county->trust_way,JOBCOUNT);
+    read_ints(reader,"BANKNAME",bank,2);
+    county->bank_pick=bank[0];county->bank_way=bank[1];
+    for (n=0;n<JOBCOUNT;n++) {
+        if (trust_pool[n*TRUSTPOOL]==NULL||county->trust_pick[n]<NOTRUST||county->trust_pick[n]>=TRUSTPOOL) { county->trust_pick[n]=NOTRUST; }
+    }
 }
 
 /* version is the save's. Before version 5 there were fewer goods */
@@ -667,6 +697,15 @@ int read_save(struct game* game,const char* path) {
     if (same_text(word,"MAKERS")) {
         read_makers(&reader,&game->items);
         read_word(&reader,word,sizeof(word));
+    }
+    /* saves from before version 6 had the same businesses every game */
+    if (same_text(word,"BUSINESS")) {
+        read_businesses(&reader,game);
+        read_word(&reader,word,sizeof(word));
+    } else {
+        makers_classic(&game->items);
+        trusts_classic(&game->market->county);
+        bank_classic(&game->market->county);
     }
     if (!same_text(word,"END")) { reader.broken=1; }
 

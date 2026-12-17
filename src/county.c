@@ -199,12 +199,48 @@ const struct job_info job_table[JOBCOUNT]={
 Iron Miners, so there's Steel by the time the Blacksmiths need it */
 const int job_order[JOBCOUNT]={ 0,1,2,3,4,5,20,6,7,8,9,10,11,12,13,14,15,16,17,18,19 };
 
-/* the big company that buys out everybody else doing a job, when one does */
-const char* trust_table[JOBCOUNT]={
-    NULL,"Big Bessie Dairy Co.","The Codfish Combine","Timber Tom's Lumber Trust","The Coal Company","Consolidated Iron & Rust",
-    "The Wool Ring","The Great Flour Trust","Loaf Brothers Bread Co.","Granny Mae's Pie Empire","The Whiskey Ring",
-    "The Button Syndicate","Chair & Sons Furniture","Anvil Jack's Tool Concern","The Cigar Syndicate","The Tin Can Trust",
-    "Sugar Baron Pete",NULL,NULL,NULL,"Big Bertha's Steel Trust"
+/* the big companies that could buy out everybody else doing a job, TRUSTPOOL for every job. Every game picks one of them
+for each job, or none, so a job that got a trust last game might not this time. New names go on the end of a job's row */
+#define TRUSTPOOL 3
+#define TRUSTWAYS 4
+#define NOTRUST -1
+#define TRUSTCHANCE 75 /* percent chance a job has a company that could take it over, this game */
+const char* trust_pool[JOBCOUNT*TRUSTPOOL]={
+    NULL,NULL,NULL,
+    "Big Bessie Dairy Co.","The Milk Ring","Cud & Udder Inc.",
+    "The Codfish Combine","Old Salt's Fish Trust","The Herring Syndicate",
+    "Timber Tom's Lumber Trust","The Sawdust Combine","Mighty Oak Lumber Co.",
+    "The Coal Company","Black Diamond Coal Co.","The Lump & Shovel Trust",
+    "Consolidated Iron & Rust","The Iron Ring","Red Rock Ore Co.",
+    "The Wool Ring","Baa Baa Brothers","The Fleece Syndicate",
+    "The Great Flour Trust","Grindstone & Co.","The Millrace Combine",
+    "Loaf Brothers Bread Co.","The Crust Trust","Upper Crust Baking Co.",
+    "Granny Mae's Pie Empire","The Pie Ring","Aunt Hattie's Pie Co.",
+    "The Whiskey Ring","Holler Hooch Co.","The Still & Jug Trust",
+    "The Button Syndicate","Thimble & Thread Co.","The Petticoat Trust",
+    "Chair & Sons Furniture","The Rocking Chair Ring","Dovetail & Co.",
+    "Anvil Jack's Tool Concern","The Hammer Trust","Horseshoe Hal & Co.",
+    "The Cigar Syndicate","Smoky Joe's Cigar Co.","The Stogie Ring",
+    "The Tin Can Trust","Sealed Tight Canning Co.","The Mason Jar Ring",
+    "Sugar Baron Pete","The Brittle Ring","Sweet Tooth & Co.",
+    NULL,NULL,NULL,
+    NULL,NULL,NULL,
+    NULL,NULL,NULL,
+    "Big Bertha's Steel Trust","The Crucible Combine","Ironclad Steel Co."
+};
+
+/* how a trust runs things once it has them */
+struct trust_way {
+    const char* about;
+    int lowest_hold; /* the least it'll make, in percent of what it could */
+    int bust;        /* percent of the usual odds the governor busts it up */
+};
+
+const struct trust_way trust_ways[TRUSTWAYS]={
+    { "holds some back to keep the price up",40,100 },
+    { "holds back a little and stays out of trouble",70,70 },
+    { "has the governor in its pocket",55,50 },
+    { "holds back all it can and makes everybody mad",40,200 }
 };
 
 const char* give_text[5]={
@@ -330,6 +366,10 @@ struct county {
     int hold[JOBCOUNT];       /* percent of what they could make that they do make. A monopoly holds back */
     int farmhands_per_farm;   /* tenths */
     int bessemer;             /* 1 once the Bessemer process gets here */
+    int trust_pick[JOBCOUNT]; /* which company could take over each job this game, or NOTRUST */
+    int trust_way[JOBCOUNT];  /* and how it'd run things */
+    int bank_pick;            /* which bank is in town. A new one opens when it fails */
+    int bank_way;             /* and how it lends */
     int base_food_cost;       /* cents for 100 bushels of the usual food at normal prices */
     int curves_ready;         /* 0 until there's been a harvest to work the curves out from */
     int curve_buy[GOODCOUNT][CURVEPOINTS];  /* bushels the town and the city would buy at each of curve_pct */
@@ -464,14 +504,48 @@ int good_for_crop(struct crop* crop) {
 }
 
 void county_news(struct county* county,const char* part_1,const char* part_2,const char* part_3,const char* part_4) {
+    char whole[NEWSLEN*4];
     char *line;
+    int n;
     if (county->news_count>=TOWNNEWS) { return; }
     line=county->news[county->news_count++];
-    line[0]='\0';
-    text_add(line,part_1);
-    text_add(line,part_2);
-    text_add(line,part_3);
-    text_add(line,part_4);
+    /* every part on its own, since the business names in between are different every game */
+    whole[0]='\0';
+    text_add(whole,tr(part_1));
+    text_add(whole,tr(part_2));
+    text_add(whole,tr(part_3));
+    text_add(whole,tr(part_4));
+    /* the business names are different every game, so anything too long gets cut off */
+    for (n=0;whole[n]!='\0'&&n<NEWSLEN-1;n++) { line[n]=whole[n]; }
+    line[n]='\0';
+}
+
+/* the company that could take over a job this game, or NULL if nobody could */
+const char* trust_name(struct county* county,int job) {
+    if (county->trust_pick[job]==NOTRUST) { return NULL; }
+    return trust_pool[job*TRUSTPOOL+keep_between(county->trust_pick[job],0,TRUSTPOOL-1)];
+}
+
+const struct trust_way* trust_of(struct county* county,int job) {
+    return &trust_ways[keep_between(county->trust_way[job],0,TRUSTWAYS-1)];
+}
+
+/* who could take over what, for a new game */
+void trusts_draw(struct county* county) {
+    int n;
+    for (n=0;n<JOBCOUNT;n++) {
+        county->trust_pick[n]=(trust_pool[n*TRUSTPOOL]!=NULL&&rand_range(1,100)<=TRUSTCHANCE)?rand_range(0,TRUSTPOOL-1):NOTRUST;
+        county->trust_way[n]=rand_range(0,TRUSTWAYS-1);
+    }
+}
+
+/* the companies every game had before they got picked at random. Saves from back then get these */
+void trusts_classic(struct county* county) {
+    int n;
+    for (n=0;n<JOBCOUNT;n++) {
+        county->trust_pick[n]=(trust_pool[n*TRUSTPOOL]!=NULL)?0:NOTRUST;
+        county->trust_way[n]=0;
+    }
 }
 
 /* ─── what's around ─────────────────────────────────────────────── */
@@ -723,13 +797,14 @@ int full_output(struct county* county,int job,const int* price) {
 more in when it gets pricey, and folks buy less of anything that gives */
 void monopoly_plan(struct county* county,int job,const int* price,const int* budget,const int* grown,const int* demand_pct) {
     const int holds[5]={ 100,85,70,55,40 };
+    int lowest=trust_of(county,job)->lowest_hold;
     int good=job_table[job].makes,h,step,low,high,mid,buying,local,imports,full,sold,cost,profit,best_profit=0,best_hold=100;
 
     county->hold[job]=100;
     full=full_output(county,job,price);
     /* what it costs them to make a bushel: what it's made of, plus wages they don't pay when they make less */
     cost=input_cost(county,job,price)/100+normal_price(good)*MONOPOLYWAGE/100;
-    for (h=0;h<5;h++) {
+    for (h=0;h<5&&holds[h]>=lowest;h++) {
         sold=full*holds[h]/100;
         /* the price folks would pay for just that much, once merchants ship in their part */
         low=bigger(normal_price(good)*SHIPOUT/100,lowest_price(good));
@@ -1036,19 +1111,21 @@ void county_add_folks(struct county* county,int job,int tenths) {
     county->moved[job]+=tenths;
 }
 
-/* Big companies buy out everybody else doing a job, and the governor busts them up. Folks get mad a lot faster when it's pricey */
+/* Big companies buy out everybody else doing a job, and the governor busts them up. Folks get mad a lot faster when it's
+pricey, and some companies have the governor in their pocket */
 void county_monopolies(struct county* county) {
-    int n,good,angry,count=0;
+    int n,good,angry,odds,count=0;
     for (n=0;n<JOBCOUNT;n++) {
         if (!county->monopoly[n]) { continue; }
         county->monopoly[n]++;
         good=job_table[n].makes;
         angry=county->price[good]*100/normal_price(good)>=160;
-        if (!county->open[n]||county->people[n]==0||rand_range(1,100)<=(angry?25:7)) {
+        odds=bigger((angry?250:70)*trust_of(county,n)->bust/100,10);
+        if (!county->open[n]||county->people[n]==0||rand_range(1,1000)<=odds) {
             county->monopoly[n]=0;
             county->hold[n]=100;
-            if (angry) { county_news(county,"People got fed up with ",trust_table[n],"'s prices. The governor busted it up.",""); }
-            else { county_news(county,"The governor busted up ",trust_table[n],". Prices should come back down.",""); }
+            if (angry) { county_news(county,"People got fed up with ",trust_name(county,n),"'s prices. The governor busted it up.",""); }
+            else { county_news(county,"The governor busted up ",trust_name(county,n),". Prices should come back down.",""); }
         } else {
             count++;
         }
@@ -1056,9 +1133,9 @@ void county_monopolies(struct county* county) {
     if (count>=MAXMONOPOLIES||county->wealth[JOBRICHFOLKS]<150||rand_range(1,100)>14) { return; }
     n=rand_range(1,JOBSHOPKEEPERS);
     if (n==JOBSHOPKEEPERS) { n=JOBSTEELWORKERS; }
-    if (trust_table[n]==NULL||!county->open[n]||county->people[n]<30||county->monopoly[n]) { return; }
+    if (trust_name(county,n)==NULL||!county->open[n]||county->people[n]<30||county->monopoly[n]) { return; }
     county->monopoly[n]=1;
-    county_news(county,trust_table[n]," bought out all the other ",job_table[n].name,". Now they set the price.");
+    county_news(county,trust_name(county,n)," bought out all the other ",job_table[n].name,". Now they set the price.");
 }
 
 /* drifters take any job that pays all right, a few a year. Farm work has to pay better than all right since there's
@@ -1266,6 +1343,7 @@ void county_settle(struct county* county,struct crop* crops,int* population,int*
         if (!good_table[good].is_crop) { county->wanted[good]=part_of(demand[good],scale,1000);county->made[good]=county->wanted[good]; }
     }
     *population=county_total(county)/10;
+    trusts_draw(county);
     county->settled=1;
 }
 

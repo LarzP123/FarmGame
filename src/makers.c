@@ -15,6 +15,8 @@ materials. Cheap stuff makes a cheap machine that breaks a lot, and the best stu
   maker's reputation gets bad enough it goes back to better stuff.
 - What you pay goes to the Iron Miners, Steelworkers, Lumberjacks and Coal Miners for the materials, and to the
   Blacksmiths for the work and the profit
+- Every game gets different makers. There's always one that uses cheap stuff, one regular and one the best, but who they
+  are and how they do business gets picked at the start: some are greedy, some never change, some cut corners
 */
 
 #define WORKSHARE 80    /* the work on a machine costs this percent of what regular materials for it cost at normal prices.
@@ -27,18 +29,60 @@ const int grade_cost[GRADES]={ 70,100,145 }; /* percent of what the regular stuf
 const int grade_breaks[GRADES]={ 15,6,2 };   /* percent chance a year a machine made of it breaks */
 const char* grade_names[GRADES]={ "cheap","regular","the best" };
 
-struct maker_info {
+/* Maker n likes to use grade n, so there's always a cheap one, a regular one and one that uses the best. Every game
+picks one of the names for each grade. New names go on the end of their grade, so old saves still line up */
+#define MAKERPOOL 4
+#define MAKERWAYS 6
+const char* maker_pool[GRADES*MAKERPOOL]={
+    "Cut-Rate Clem's","Bargain Bertie's","Two-Bit Tobias & Co.","Jiffy Jack's",
+    "Honest Abner's","Plainview Plow Works","Mabel Tidwell & Sons","Steady Eddie's",
+    "Phineas & Daughters","Fairweather & Co.","Silverbrook Forge","Gilded Gideon's"
+};
+const unsigned int maker_colors[MAKERCOUNT]={ ORANGE,GREEN,MAGENTA };
+
+/* how a maker does business */
+struct maker_way {
     const char* name;
-    int usual;           /* the grade it likes to use */
-    unsigned int color;
     const char* about;
+    int profit;    /* percent more (or less) it takes on top */
+    int switching; /* percent of the usual odds it switches materials */
+    int scandals;  /* percent of the usual odds a whole batch of its cheap machines breaks */
+    int ribbons;   /* percent of the usual odds its best machines win a ribbon */
+    int tattle;    /* reputation it loses when one of your machines from it breaks */
 };
 
-const struct maker_info maker_table[MAKERCOUNT]={
-    { "Cut-Rate Clem's",GRADECHEAP,ORANGE,"Clem buys whatever iron is cheapest and paints over the cracks." },
-    { "Honest Abner's",GRADEREGULAR,GREEN,"Abner uses regular stuff and charges a fair price." },
-    { "Phineas & Daughters",GRADEBEST,MAGENTA,"Only the finest iron and seasoned oak. Priced like it." }
+const struct maker_way maker_ways[MAKERWAYS]={
+    { "Plain","Does things the way everybody does.",0,100,100,100,3 },
+    { "Greedy","Takes a big cut on everything.",12,100,100,100,3 },
+    { "Stubborn","Never changes how it does things.",0,15,100,100,3 },
+    { "Shifty","Cuts corners the minute iron gets pricey.",3,220,180,50,4 },
+    { "Proud","Fusses over every bolt and loves a ribbon.",6,50,60,220,5 },
+    { "Easygoing","Charges a little less and doesn't sweat it.",-4,100,100,100,2 }
 };
+
+const char* maker_name(struct items* items,int maker) {
+    return maker_pool[maker*MAKERPOOL+keep_between(items->maker_pick[maker],0,MAKERPOOL-1)];
+}
+
+const struct maker_way* way_of(struct items* items,int maker) {
+    return &maker_ways[keep_between(items->maker_way[maker],0,MAKERWAYS-1)];
+}
+
+/* a new game's makers */
+void makers_draw(struct items* items) {
+    int n;
+    for (n=0;n<MAKERCOUNT;n++) {
+        items->maker_pick[n]=rand_range(0,MAKERPOOL-1);
+        items->maker_way[n]=rand_range(0,MAKERWAYS-1);
+        items->rep[n]=keep_between(items->rep[n]+rand_range(-10,10),5,95);
+    }
+}
+
+/* the makers every game had before they got picked at random. Saves from back then get these */
+void makers_classic(struct items* items) {
+    int n;
+    for (n=0;n<MAKERCOUNT;n++) { items->maker_pick[n]=0;items->maker_way[n]=0; }
+}
 
 /* what a machine is made of: up to 3 materials and how many bushels of each */
 struct recipe {
@@ -126,7 +170,7 @@ int work_cost(int recipe) {
 
 /* percent a maker takes on top. A good reputation lets it take more */
 int maker_profit(struct items* items,int maker) {
-    return 5+items->rep[maker]/4;
+    return bigger(5+items->rep[maker]/4+way_of(items,maker)->profit,1);
 }
 
 /* what a maker charges for a machine, in dollars, and how much of it is materials and work */
@@ -183,10 +227,11 @@ void maker_breakdown(char* text,struct items* items,int item,int maker) {
     text_add(text,", ");text_add(text,tr("profit"));text_add(text," $");text_add_int(text,price-(materials+work)/100);
 }
 
-/* "Reputation 62. Uses regular materials, breaks 6% of years" */
+/* "Reputation 62, Greedy. Uses regular materials, breaks 6% of years" */
 void maker_summary(char* text,struct items* items,int maker) {
     text[0]='\0';
-    text_add(text,tr("Reputation"));text_add(text," ");text_add_int(text,items->rep[maker]);text_add(text,". ");
+    text_add(text,tr("Reputation"));text_add(text," ");text_add_int(text,items->rep[maker]);text_add(text,", ");
+    text_add(text,tr(way_of(items,maker)->name));text_add(text,". ");
     text_add(text,tr("Uses"));text_add(text," ");text_add(text,tr(grade_names[items->grade[maker]]));text_add(text," ");
     text_add(text,tr("materials"));text_add(text,", ");text_add(text,tr("breaks"));text_add(text," ");
     text_add_int(text,grade_breaks[items->grade[maker]]);text_add(text,"% ");text_add(text,tr("of years"));
@@ -221,7 +266,7 @@ void maker_switch(struct market* market,struct items* items,int maker,int grade,
     char text[NEWSLEN*3];
     items->grade[maker]=grade;
     text[0]='\0';
-    text_add(text,maker_table[maker].name);text_add(text," ");text_add(text,tr(why));
+    text_add(text,maker_name(items,maker));text_add(text," ");text_add(text,tr(why));
     add_news(market,text,"","");
 }
 
@@ -229,6 +274,7 @@ void maker_switch(struct market* market,struct items* items,int maker,int grade,
 change their materials if they have to */
 void makers_year(struct items* items,struct market* market,int year) {
     int n,broke,wanted,total_pull=0,pull[MAKERCOUNT],seen,target,costs,back;
+    const struct maker_way *way;
     char text[NEWSLEN*3];
     struct county *county=&market->county;
 
@@ -252,37 +298,40 @@ void makers_year(struct items* items,struct market* market,int year) {
         items->rep[n]=keep_between((items->rep[n]*3+target)/4+rand_range(-3,3),0,100);
     }
 
-    /* now and then something happens to a maker */
+    /* now and then something happens to a maker. How likely depends on how it does business */
     for (n=0;n<MAKERCOUNT;n++) {
-        if (items->grade[n]==GRADECHEAP&&rand_range(1,100)<=6) {
+        way=way_of(items,n);
+        if (items->grade[n]==GRADECHEAP&&rand_range(1,1000)<=60*way->scandals/100) {
             items->rep[n]=bigger(items->rep[n]-25,0);
-            text[0]='\0';text_add(text,tr("A whole batch of machines from"));text_add(text," ");text_add(text,maker_table[n].name);
+            text[0]='\0';text_add(text,tr("A whole batch of machines from"));text_add(text," ");text_add(text,maker_name(items,n));
             text_add(text," ");text_add(text,tr("broke in the first frost."));
             add_news(market,text,"","");
         }
-        if (items->grade[n]==GRADEBEST&&rand_range(1,100)<=4) {
+        if (items->grade[n]==GRADEBEST&&rand_range(1,1000)<=40*way->ribbons/100) {
             items->rep[n]=smaller(items->rep[n]+10,100);
-            text[0]='\0';text_add(text,maker_table[n].name);text_add(text," ");text_add(text,tr("won a blue ribbon at the county fair."));
+            text[0]='\0';text_add(text,maker_name(items,n));text_add(text," ");text_add(text,tr("won a blue ribbon at the county fair."));
             add_news(market,text,"","");
         }
     }
 
-    /* makers change their materials */
+    /* makers change their materials. Maker n usually uses grade n */
     for (n=0;n<MAKERCOUNT&&year>=1800+SETTLEYEARS;n++) {
+        way=way_of(items,n);
         /* a maker that went cheaper goes back once it costs too much reputation, or the materials got cheap again */
-        back=(maker_table[n].usual==GRADEBEST)?(items->rep[n]<60):(items->rep[n]<40||costs<115);
-        if (items->grade[n]<maker_table[n].usual&&back) {
-            maker_switch(market,items,n,maker_table[n].usual,"went back to its usual materials.");
-        } else if (items->grade[n]==maker_table[n].usual) {
-            if (items->grade[n]==GRADECHEAP&&items->rep[n]<25&&rand_range(1,100)<=50) {
+        back=(n==GRADEBEST)?(items->rep[n]<60):(items->rep[n]<40||costs<115);
+        if (items->grade[n]<n&&back) {
+            maker_switch(market,items,n,n,"went back to its usual materials.");
+        } else if (items->grade[n]==n) {
+            /* one that switches a lot does it when iron is only a little pricey, one that never does waits for a lot */
+            if (n==GRADECHEAP&&items->rep[n]<25&&rand_range(1,100)<=smaller(50*way->switching/100,100)) {
                 maker_switch(market,items,n,GRADEREGULAR,"swore off cheap iron after its reputation hit rock bottom.");
-            } else if (items->grade[n]==GRADEREGULAR&&costs>=135&&rand_range(1,100)<=40) {
+            } else if (n==GRADEREGULAR&&costs>=135-(way->switching-100)/8&&rand_range(1,100)<=smaller(40*way->switching/100,100)) {
                 maker_switch(market,items,n,GRADECHEAP,"started using cheap iron to keep its prices down.");
-            } else if (items->grade[n]==GRADEBEST&&items->sold[n]*8<wanted&&rand_range(1,100)<=20) {
+            } else if (n==GRADEBEST&&items->sold[n]*8<wanted&&rand_range(1,100)<=smaller(20*way->switching/100,100)) {
                 maker_switch(market,items,n,GRADEREGULAR,"started using regular materials so it could sell more.");
             }
-        } else if (items->grade[n]>maker_table[n].usual&&items->rep[n]>=55&&rand_range(1,100)<=30) {
-            maker_switch(market,items,n,maker_table[n].usual,"went back to its old ways. Cheap iron is cheaper.");
+        } else if (items->grade[n]>n&&items->rep[n]>=55&&rand_range(1,100)<=smaller(30*way->switching/100,100)) {
+            maker_switch(market,items,n,n,"went back to its old ways. Cheap iron is cheaper.");
         }
     }
     if (county->bessemer&&year==BESSEMERYEAR) { add_news(market,tr("Steel is a lot cheaper now, so the machines made of it are too."),"",""); }
