@@ -235,13 +235,13 @@ void write_businesses(void* file,char* line,struct game* game) {
 
 /* the whole country: who owns what, the wars and how it's been going */
 void write_nation(void* file,char* line) {
-    int nums[13];
+    int nums[14];
     nums[0]=nation.tension;nums[1]=nation.britain;nums[2]=nation.mexico;nums[3]=nation.tariff;
     nums[4]=nation.war_extra;nums[5]=nation.war_slow;nums[6]=nation.debt;nums[7]=nation.tax;
-    nums[8]=nation.split;nums[9]=nation.lean;nums[10]=nation.embargo;nums[11]=nation.conflict_count;nums[12]=nation.bonds;
+    nums[8]=nation.split;nums[9]=nation.lean;nums[10]=nation.embargo;nums[11]=nation.conflict_count;nums[12]=nation.bonds;nums[13]=nation.bond_war;
     text_add(line,"NATION");
     write_line(file,line);
-    write_ints(file,line,"NATIONNUMS",nums,13);
+    write_ints(file,line,"NATIONNUMS",nums,14);
     write_ints(file,line,"OWNER",nation.owner,REGIONS);
     write_ints(file,line,"STATUS",nation.status,REGIONS);
     write_ints(file,line,"SLAVE",nation.slave,REGIONS);
@@ -470,13 +470,14 @@ void read_businesses(struct reader* reader,struct game* game) {
 
 /* after the NATION tag */
 void read_nation(struct reader* reader) {
-    int n,nums[13];
-    read_ints(reader,"NATIONNUMS",nums,13);
+    int n,nums[14];
+    read_ints(reader,"NATIONNUMS",nums,14);
     nation.tension=nums[0];nation.britain=nums[1];nation.mexico=nums[2];nation.tariff=nums[3];
     nation.war_extra=nums[4];nation.war_slow=nums[5];nation.debt=nums[6];nation.tax=nums[7];
     nation.split=nums[8];nation.lean=nums[9];nation.embargo=nums[10];
     nation.conflict_count=keep_between(nums[11],0,MAXCONFLICTS);
     nation.bonds=bigger(nums[12],0);
+    nation.bond_war=keep_between(nums[13],0,nation.conflict_count);
     read_ints(reader,"OWNER",nation.owner,REGIONS);
     read_ints(reader,"STATUS",nation.status,REGIONS);
     read_ints(reader,"SLAVE",nation.slave,REGIONS);

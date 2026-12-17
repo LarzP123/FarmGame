@@ -157,6 +157,40 @@ win ribbons at the county fair.
 - What you pay goes to the Iron Miners, Steelworkers, Lumberjacks and Coal Miners for the materials, and to the
 Blacksmiths for the rest. Who Makes the Machines in the Tools aisle has every maker's reputation over the years.
 
+# The Nation
+
+Your farm is in Ohio, and the country around it changes every year. Everything for it is in `src/politics.c`, and the Nation
+screens are in `src/nationscreen.c`. What really happened is the likeliest way it goes, but every game rolls its own dice,
+so it usually stays close to history without being the same every time.
+
+- The map has a square for every state there is by 1912. Each one has an owner (the US, France, Spain, Mexico, Britain, the
+Oregon Country, the Texas Republic, the Confederate States and a few more) and, if it's American, it's Native land, a
+Territory or a State. Territories organize and join a few years earlier or later than they really did, and a state can come
+in free or with slavery.
+- 31 kinds of wars can happen, each in its own years with its own odds: the Barbary pirates, the War of 1812, the Mexican War,
+the Civil War, wars along the frontier where American Indian nations fight for their land, and some that never happened, like
+a war with Britain over Oregon or a second war with Mexico. Each one can go either way. In about 3 out of 4 games there's a
+War of 1812, and it can end with Britain keeping Michigan or giving up Oregon.
+- Tension between the North and the South goes from 0 to 100. Slave states and free states coming in unevenly, new land in
+the West, a high tariff and elections push it up, and compromises like the Missouri Compromise bring it down. When it gets
+too high the South may leave the Union. Most of the time that's a Civil War the Union wins in 2 to 6 years, but sometimes
+the Union lets the South go, a last-minute deal brings it back, fewer states leave, or once in a while New England leaves
+instead.
+- Congress also votes on slavery itself. Bringing enslaved people in from abroad gets banned, and slavery can end by a law,
+by the Civil War, or later in a Confederacy that got away.
+- What it does to your farm:
+  - Prices back east go up in a war and take years to come back down. The 1800 baseline in `src/bank.c` has no wars in it.
+  - The armies buy food and farm hands leave to fight, so food sells for more and farms cost more to run.
+  - Every farm pays a federal tax. The country splits what it spends over all its states, so more states means less for each
+    farm, and wars and the debt they leave make it more.
+  - The tariff is how much pricier things from back east have to get before merchants ship them in.
+  - The embargo makes crops sell for less back east, and a blockade of the South makes Cotton and Tobacco pricey.
+  - Wars ask you things: buy war bonds and get a third more back after the war, pay for a substitute when a farm hand gets
+    drafted, sell to the army for 2 years, or sell to smugglers during the embargo.
+- Pick 8-Nation in town, or the Nation tab, for the map, a graph of tension with free and slave states, every war so far
+and how it came out, and a graph of the tariff, war prices and taxes.
+- Old saves get the country the way it really went up to the year they were saved in.
+
 # Random Events
 
 Every year something might happen. There are 83 events in `src/events.c` and some of them ask you to make a choice.
@@ -167,7 +201,8 @@ Every year something might happen. There are 83 events in `src/events.c` and som
 - New crops: Wheat, Tomatoes, Cotton, Peanuts, Pumpkins and Tobacco can show up in the county (up to 8 crops)
 - Market: fads, health scares, army contracts, cheap imports that crash a crop to $0
 - History: some things happen on their real year, like the Year Without Summer (1816), the Erie Canal (1825),
-the Gold Rush (1849), the Civil War (1861), the Homestead Act (1862) and the bank panics
+the Gold Rush (1849) and the bank panics. The Homestead Act comes once Congress passes it, which usually means once the South
+has left. The wars are in The Nation
 
 Events that last more than a year show up as "Ongoing:" in the Year Report.
 Some last until you do something about them. If Boll Weevils move in nobody can plant that crop until Pesticide shows up,
@@ -196,7 +231,7 @@ The game saves itself at the start of every year to `farmgame_autosave.txt`. Pic
 that into one of 3 slots, or 6-Quit to Menu to stop playing. Load Game on the main menu lists every save with its year, money and
 farms. Saves are from the start of a year, so you play that year over again after loading.
 
-Saves are plain ASCII with one thing per line (the year, every farm, crop, market year, item, effect and History line, everybody in the county, the bank and the machine makers), so you can open them
+Saves are plain ASCII with one thing per line (the year, every farm, crop, market year, item, effect and History line, everybody in the county, the bank, the machine makers and the country), so you can open them
 and look. Everything the game prints in the terminal also goes into `farmgame_log.txt`, and every save gets a copy of the log.
 Loading a game prints the whole log back out so you can scroll up and see everything that happened.
 

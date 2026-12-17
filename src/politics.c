@@ -455,6 +455,7 @@ struct nation {
     int conflict_out[MAXCONFLICTS];
     int asked[MAXCONFLICTS];            /* the choices a war brought you, so each comes once a war */
     int bonds;                          /* dollars the government owes you for war bonds */
+    int bond_war;                       /* the war they were for, plus 1, or 0 */
     int past_tension[NATIONYEARS];
     int past_tariff[NATIONYEARS];
     int past_free[NATIONYEARS];
@@ -1396,7 +1397,7 @@ void ask_bonds(struct game* game,int slot,int* ans) {
     struct event_info shown;
     char text[EVENTTEXTLEN];
     int amount=town_dollars(40);
-    if (game->money<amount) { return; }
+    if (game->money<amount||nation.bonds>0) { return; }
     nation_event(&shown,"War Bonds",GOLD);
     text[0]='\0';
     text_add(text,tr("The government is selling bonds to pay for the"));add_war_name(text,slot);
@@ -1404,7 +1405,8 @@ void ask_bonds(struct game* game,int slot,int* ans) {
     text_add(text,tr("now and get back a third more once the war is over."));
     if (show_event(&shown,text,option_bonds,2,ans)==1) {
         game->money-=amount;
-        nation.bonds+=amount+amount/3;
+        nation.bonds=amount+amount/3;
+        nation.bond_war=slot+1;
         year_cost_add("War Bonds",amount);
     }
 }
@@ -1479,13 +1481,13 @@ void war_choices(struct game* game,int* ans) {
     const struct conflict_info *info;
     char text[EVENTTEXTLEN];
     int n;
-    if (nation.bonds>0&&wars_going()==0) {
+    if (nation.bonds>0&&(nation.bond_war<1||nation.conflict_end[nation.bond_war-1]!=0)) {
         nation_event(&shown,"War Bonds",GOLD);
         text[0]='\0';
         text_add(text,tr("The war is over, and the government paid back your war bonds."));
         get_paid(game,text,nation.bonds);
         this_year.income+=nation.bonds;
-        nation.bonds=0;
+        nation.bonds=0;nation.bond_war=0;
         tell_event(&shown,text,ans);
     }
     if (nation.embargo>0&&!nation.happened[THINGSMUGGLERS]&&rand_range(1,100)<=60) {

@@ -305,13 +305,15 @@ void nation_series(const int* values,int count,int divide,int scale_top,unsigned
 /* numbers up the right side for a second line, a nice step for every line across */
 int right_axis(int steps,int top,unsigned int color,int dollars) {
     int n,y,tick=nice_step(bigger((top+steps-1)/steps,1));
+    /* tenths only fit up to 9.9, so past that it goes by whole dollars */
+    if (dollars&&tick*steps>=100) { tick=(tick+9)/10*10; }
     char text[20];
     for (n=0;n<=steps;n++) {
         y=GRAPHTOP+GRAPHH-1-n*(GRAPHH-1)/steps;
         gfx_hline(GRAPHLEFT+GRAPHW-1,GRAPHLEFT+GRAPHW+4,y,color);
         text[0]='\0';
         /* there's only room for 3 letters before the edge of the screen */
-        if (dollars&&tick*steps<100&&tick%10!=0) { text_add_tenths(text,n*tick); } else { text_add_int(text,dollars?n*tick/10:n*tick); }
+        if (dollars&&tick%10!=0) { text_add_tenths(text,n*tick); } else { text_add_int(text,dollars?n*tick/10:n*tick); }
         gfx_draw_raw(GRAPHLEFT+GRAPHW+6,y-4,text,color);
     }
     return tick*steps;
