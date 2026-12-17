@@ -51,7 +51,7 @@ so if you plant everything as Corn you'll crash the Corn price yourself. Worksho
 when what they make sells well.
 - Some things have inelastic demand and get bought whatever they cost (Coal, Tobacco) and some they only buy when they're cheap (Cigars, Peanut
 Brittle, Pumpkins). Demand for food all together is very inelastic since people have to eat, so a bad harvest sends prices way up.
-- Merchants from the city ship things in when they get way too pricey and buy up gluts, so prices don't get stuck.
+- Merchants from back east ship things in when they get way too pricey next to prices back east, and buy up gluts, so prices don't get stuck.
 Prices never go under 1/5 or over 3x the base price, and crops normally sell for about 1/4 more than their base price.
 - Now and then one company buys out everybody making something, like The Coal Company or The Whiskey Ring. A monopoly makes
 less on purpose so it sells for more, until merchants ship enough in or the governor busts it up.
@@ -59,6 +59,41 @@ less on purpose so it sells for more, until merchants ship enough in or the gove
 average to ones that pay better. More farmhands means more rival farms, so cheap crops thin out the rivals over time.
 - After every harvest about half of the rival farmers switch to whatever paid best. They always chase last year's price, so if everybody piles into Squash, Squash crashes the next year.
 - If food gets expensive or people go hungry, they move away. Cheap food makes the town grow. The weather changes how much everybody harvests.
+
+## Money and the Bank
+
+The town has real money, and every cent of it is counted. Everything for it is in `src/bank.c`, and the Bank screens are in `src/bankscreen.c`.
+
+- Every job has its own cash, in their pockets or in the bank. Everybody spends about what they expect to make, plus some of
+what they have over what they like to keep on hand. Poor people keep about 3 months of pay, rich people more, and
+scared people keep more than that. How many times a dollar gets spent in a year is the velocity of money.
+- The price level comes from MV = PQ: the money times the velocity, over how much the town makes. Every good's normal
+price goes with it, and then every good goes above or below normal with its own supply and demand. More money than
+there is to buy and prices go up: inflation. Less, and they fall.
+- Merchants come from back east, and prices back east go about like they did in the 1800s: way up in the War of 1812 and
+the Civil War, and mostly down the rest of the time. When prices in town are higher than back east, people buy from back
+east and money leaves town. When they're lower, money comes in. Your crops sell at the town's prices, and so does your
+farm upkeep.
+- The bank takes deposits and lends them out. The interest rate is wherever what everybody wants to borrow meets what
+the bank will lend. People borrow more when their job pays well and when the rate is low next to how fast prices are going
+up. A new loan is brand new money, and paying one back makes it go away. Rich people put what they don't need into
+the workshops and shops, and those build and hire with it.
+- When loans go bad the bank loses its own money, and if that runs out it fails. People lose about a third of what they had
+in it, you too, and everybody gets scared and hoards, so prices fall and more loans go bad. The Panics of 1819, 1837, 1857,
+1873 and 1893 start with a run on the bank.
+- Pay doesn't come down as fast as prices, so when prices come in lower than everybody expected, businesses let people go,
+and when they come in higher they hire. That's the Phillips curve. Prices going up while more people drift is stagflation.
+- Money comes in kinds. M0 is all the coins, in pockets and in the bank's vault. M1 is coins in pockets and checking,
+what people can pay with right now. M2 adds savings, and M3 adds certificates, which rich and middle people lock up for
+a year, more when rates are high. A loan puts new money in checking without any new coins, so there's more money than coins.
+- The bank pays you interest on your money. If you owe it money it charges you 2% more than everybody else pays, but the
+law won't let it go over 12%. When you spend money you don't have, the bank lends it to you only as far as it has room.
+- If you owe the bank more than 80% of what your land would sell for, it forecloses: it sells your newest farm, and the
+next one, until you owe less than that. It always leaves you one farm, and writes off what that one can't cover.
+- The Bank button in Town and the Bank tab have MV = PQ drawn as two boxes with the same area (the money times how many
+times it got spent, and prices times how much got bought), M0 to M3 and velocity every year, the
+Phillips curve with a dot for every year, the loan supply and demand curves at 12 interest rates with every past year
+under them, prices in town and back east, and a ledger of where every cent came from and went this year.
 
 Every year goes Events, Report, Town, Plant, and the bar across the top of the window shows which part you're on.
 Under it, every screen has tabs. The first tab is the screen the game is waiting on, and the others let you look around
@@ -75,6 +110,7 @@ Click the first tab to go back. The tabs are only in the window, the terminal as
 - The Year Report starts on This Year: what every farm made, what it all cost, and any news that didn't need an answer.
 It also has graphs of crop prices, supply vs demand, what the rivals are planting next year, the town's population,
 your money, and the food price index. The graphs are drawn in the GUI and also printed as text graphs in the terminal.
+Graphs over years have a dotted line every 5 or 10 years.
 Goods lists everything bought and sold in town with its price, how much got made and wanted and what merchants shipped.
 Jobs lists every job with how many people do it, their pay, how well they ate and who came and went. Curves plots any
 good's real demand and supply curves: after the harvest the town works out demand and supply
@@ -122,7 +158,7 @@ The game saves itself at the start of every year to `farmgame_autosave.txt`. Pic
 that into one of 3 slots, or 6-Quit to Menu to stop playing. Load Game on the main menu lists every save with its year, money and
 farms. Saves are from the start of a year, so you play that year over again after loading.
 
-Saves are plain ASCII with one thing per line (the year, every farm, crop, market year, item, effect and History line, and everybody in the county), so you can open them
+Saves are plain ASCII with one thing per line (the year, every farm, crop, market year, item, effect and History line, everybody in the county and the bank), so you can open them
 and look. Everything the game prints in the terminal also goes into `farmgame_log.txt`, and every save gets a copy of the log.
 Loading a game prints the whole log back out so you can scroll up and see everything that happened.
 

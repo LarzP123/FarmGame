@@ -9,7 +9,7 @@ extern unsigned long my_strlen(const char* s);
 #include "gfx.c"
 #include "initfarmsetup.c"
 #include "effects.c"
-#include "county.c"
+#include "bank.c"
 #include "thisyear.c"
 #include "history.c"
 
@@ -112,14 +112,18 @@ struct market* create_market() {
 }
 
 void add_news(struct market* market,const char* part_1,const char* part_2,const char* part_3) {
+    char whole[NEWSLEN*3];
     char* line;
+    int n;
     if (market->news_count>=MAXNEWS) { return; }
     line=market->news[market->news_count++];
-    /* NEWSLEN is long enough for the longest headline + crop name */
-    line[0]='\0';
-    text_add(line,part_1);
-    text_add(line,part_2);
-    text_add(line,part_3);
+    /* NEWSLEN is long enough for the longest headline + crop name. Anything longer gets cut off */
+    whole[0]='\0';
+    text_add(whole,part_1);
+    text_add(whole,part_2);
+    text_add(whole,part_3);
+    for (n=0;whole[n]!='\0'&&n<NEWSLEN-1;n++) { line[n]=whole[n]; }
+    line[n]='\0';
 }
 
 int player_farms_growing(struct farm* farms,int crop_n,struct effect* effects) {
@@ -141,13 +145,41 @@ int count_crops(struct crop* crops) {
 void market_settle(struct market* market,struct crop* crops) {
     struct crop *crop_iter;
     int good;
+    town_level=LEVELONE;world_level=LEVELONE;
     county_settle(&market->county,crops,&market->population,&market->rival_total);
+    bank_settle(&market->county,1800);
     for (crop_iter=crops;crop_iter!=NULL;crop_iter=crop_iter->next_crop) {
         good=good_for_crop(crop_iter);
         if (good==NOGOOD) { continue; }
         crop_iter->demand=bigger(1,(market->county.wanted[good]+50)/100);
         crop_iter->supply=crop_iter->rival_farms;
     }
+}
+
+/* you paid a job in town some dollars, or got paid by one when it's less than 0 */
+void town_pay(int job,int dollars) {
+    bank_player_pays(guess_county,job,dollars);
+}
+
+/* dollars at 1800 prices, at the prices in town this year */
+int town_dollars(int dollars) {
+    return part_of(dollars,town_level,LEVELONE);
+}
+
+/* and at the prices back east, for things that come from there */
+int east_dollars(int dollars) {
+    return part_of(dollars,world_level,LEVELONE);
+}
+
+/* the bank pays interest on your money, or charges it on what you owe, and you lose part of it when the bank fails.
+It shows up in This Year */
+int bank_interest(struct market* market,int money) {
+    int lost=bank_player_lost(&market->county,money),interest;
+    if (lost>0) { year_cost_add("Bank failure",lost); }
+    interest=bank_player_interest(&market->county,money-lost);
+    if (interest>0) { year_interest_add(interest); }
+    if (interest<0) { year_cost_add("Bank interest",-interest); }
+    return interest-lost;
 }
 
 /* about what a crop sells for if this many farms grow it, read off the town's demand curve. -1 before the first harvest */
@@ -188,7 +220,9 @@ void market_harvest(struct market* market,struct farm* farms,struct crop* crops,
         grown[good]=rival_supply+player_farms_growing(farms,crop_n,effects)*100;
         demand_pct[good]=effect_percent(effects,EFFECTDEMAND,crop_n,100);
     }
+    bank_before(county,year);
     county_year(county,crops,grown,rival_grown,demand_pct,market->population,year);
+    bank_after(county,year);
 
     crop_n=0;
     for (crop_iter=crops;crop_iter!=NULL;crop_iter=crop_iter->next_crop) {
@@ -200,7 +234,9 @@ void market_harvest(struct market* market,struct farm* farms,struct crop* crops,
             crop_iter->demand=bigger(1,(county->wanted[good]+50)/100);
         }
         if (effect_active(effects,EFFECTCRASH,crop_n)) { crop_iter->price=0; }
-        index_acc+=crop_iter->price*100/(crop_iter->base_price*FARMPREMIUM/100);
+        /* next to what's normal at this year's prices, so plain inflation doesn't look like a shortage */
+        index_acc+=crop_iter->price*100/((good!=NOGOOD)?normal_price(good):crop_iter->base_price*FARMPREMIUM/100);
+        old_price=part_of(old_price,1000+county->bank.inflation,1000);
 
         if (crop_iter->price>=old_price*13/10) { add_news(market,crop_iter->name,news_shortage[rand_range(0,4)],""); }
         if (crop_iter->price<=old_price*7/10) { add_news(market,crop_iter->name,news_glut[rand_range(0,4)],""); }
@@ -633,7 +669,7 @@ int graph_x(int i,int point_count) {
 }
 
 void gui_graph_frame(int low,int high,int tick,const char* title,const char* unit,int first_year,int point_count) {
-    int value,y,x,label_x;
+    int value,y,x,label_x,year,year_step;
     char num_buf[12];
 
     gfx_draw_string(GRAPHLEFT,GRAPHTOP-15,title,WHITE);
@@ -645,6 +681,20 @@ void gui_graph_frame(int low,int high,int tick,const char* title,const char* uni
         int_to_str(value,num_buf);
         label_x=GRAPHLEFT-8-8*(int)(my_strlen(num_buf)+my_strlen(unit));
         gfx_draw_string(gfx_draw_string(label_x,y-4,unit,WHITE),y-4,num_buf,WHITE);
+    }
+    if (point_count>2) {
+        /* a dotted line every 5 or 10 years, with the year under it if it has room */
+        year_step=(point_count<=21)?5:((point_count<=60)?10:25);
+        for (year=first_year+1;year<first_year+point_count-1;year++) {
+            if (year%year_step!=0) { continue; }
+            x=graph_x(year-first_year,point_count);
+            for (y=GRAPHTOP+2;y<GRAPHTOP+GRAPHH-1;y+=4) { gfx_put_pixel(x,y,BLUE); }
+            gfx_vline(x,GRAPHTOP+GRAPHH,GRAPHTOP+GRAPHH+3,WHITE);
+            if (x>GRAPHLEFT+48&&x<GRAPHLEFT+GRAPHW-56) {
+                int_to_str(year,num_buf);
+                gfx_draw_string(x-16,GRAPHTOP+GRAPHH+5,num_buf,GRAY);
+            }
+        }
     }
     if (point_count>0) {
         int_to_str(first_year,num_buf);

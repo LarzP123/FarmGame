@@ -29,7 +29,7 @@ void stock_arrivals(struct game* game,int* ans) {
         if (count==0) { first=n; }
         if (count<6) {
             text_add(text,(count==0)?" ":", ");
-            text_add(text,items_table[n].name);text_add(text," ($");text_add_int(text,game->items.price[n]);text_add(text,")");
+            text_add(text,items_table[n].name);text_add(text," ($");text_add_int(text,item_price(&game->items,n));text_add(text,")");
         }
         if (count==6) { text_add(text," and more"); }
         count++;
@@ -134,7 +134,7 @@ struct farm* pick_farm(struct game* game,int item,char* note,int* ans) {
 void buy_item(struct game* game,int item,char* note,int* ans) {
     char history_text[HISTORYLEN+40];
     struct farm *farm=NULL;
-    int price=game->items.price[item],was_dry;
+    int price=item_price(&game->items,item),was_dry;
 
     note[0]='\0';
     if (game->money<price) {
@@ -147,6 +147,7 @@ void buy_item(struct game* game,int item,char* note,int* ans) {
     }
     was_dry=(farm!=NULL)&&effect_active(game->effects,EFFECTNOWATER,farm->name);
     game->money-=price;
+    town_pay(JOBSHOPKEEPERS,price/4); /* the shopkeeper's cut. The rest goes back east to whoever made it */
     game->effects=give_item(&game->items,farm,item,game->effects);
     text_add(note,"You bought the ");text_add(note,items_table[item].name);text_add(note," for $");text_add_int(note,price);text_add(note,"!");
     if (farm!=NULL) { text_add(note," It's on ");say_farm(note,farm);text_add(note,"."); }
@@ -173,9 +174,9 @@ void store_aisle(struct game* game,int aisle,char* note,int* ans) {
         for (n=0;n<ITEMCOUNT;n++) {
             if (items_table[n].aisle!=aisle||!item_for_sale(&game->items,game->crops,game->farms,n)) { continue; }
             labels[count][0]='\0';
-            text_add(labels[count],items_table[n].name);text_add(labels[count]," $");text_add_int(labels[count],game->items.price[n]);
+            text_add(labels[count],items_table[n].name);text_add(labels[count]," $");text_add_int(labels[count],item_price(&game->items,n));
             abouts[count]=items_table[n].about;
-            colors[count]=(game->money>=game->items.price[n])?WHITE:GRAY;
+            colors[count]=(game->money>=item_price(&game->items,n))?WHITE:GRAY;
             row_items[count++]=n;
         }
         if (count==1) {

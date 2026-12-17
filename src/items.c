@@ -116,6 +116,11 @@ struct items {
     int owned[ITEMCOUNT];       /* things bought one farm at a time are in the farms' upgrades instead */
 };
 
+/* what something in the store costs this year. It all comes from back east, so it costs what it does there */
+int item_price(struct items* items,int item) {
+    return bigger(east_dollars(items->price[item]),1);
+}
+
 void create_items(struct items* items) {
     int n,first_year;
     for (n=0;n<ITEMCOUNT;n++) {

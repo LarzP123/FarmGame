@@ -18,7 +18,8 @@ and loading a game prints the whole thing back out so you can scroll up and see 
 Saves are plain text with one thing per line, so you can open them up and look (or cheat).
 */
 
-#define SAVEVERSION 3 /* 2 added the History, 3 the County */
+#define SAVEVERSION 4 /* 2 added the History, 3 the County, 4 the Bank */
+#define BANKNUMBERS 35
 #define SAVESLOTS 3
 #define SAVELINELEN 1024
 #define FILEREAD 0
@@ -167,6 +168,47 @@ void write_county(void* file,char* line,struct county* county) {
     }
 }
 
+/* every number the bank keeps that isn't a list, in the order they're saved. New ones go on the end */
+void bank_numbers(struct bank* bank,int** at) {
+    at[0]=&bank->capital;at[1]=&bank->player_debt;at[2]=&bank->player_debt_last;at[3]=&bank->rate;
+    at[4]=&bank->deposit_rate;at[5]=&bank->level;at[6]=&bank->norm_velocity;at[7]=&bank->real_trend;
+    at[8]=&bank->output_price;at[9]=&bank->expected;at[10]=&bank->inflation;at[11]=&bank->surprise;
+    at[12]=&bank->world;at[13]=&bank->confidence;at[14]=&bank->velocity;at[15]=&bank->money;
+    at[16]=&bank->start_money;at[17]=&bank->loans;at[18]=&bank->new_loans;at[19]=&bank->equity;
+    at[20]=&bank->spending;at[21]=&bank->output;at[22]=&bank->defaults;at[23]=&bank->failures;
+    at[24]=&bank->panic;at[25]=&bank->failed;at[26]=&bank->east_share;at[27]=&bank->past_count;
+    at[28]=&bank->player_lent;at[29]=&bank->player_charged;at[30]=&bank->coins;at[31]=&bank->checking;
+    at[32]=&bank->savings;at[33]=&bank->certificates;at[34]=&bank->vault;
+}
+
+/* the town's money and its bank */
+void write_bank(void* file,char* line,struct bank* bank) {
+    int *at[BANKNUMBERS],nums[BANKNUMBERS],n;
+    bank_numbers(bank,at);
+    for (n=0;n<BANKNUMBERS;n++) { nums[n]=*at[n]; }
+    write_ints(file,line,"BANK",nums,BANKNUMBERS);
+    write_ints(file,line,"CASH",bank->cash,JOBCOUNT);
+    write_ints(file,line,"DEBT",bank->debt,JOBCOUNT);
+    write_ints(file,line,"EARNED",bank->last_earned,JOBCOUNT);
+    write_ints(file,line,"PLAYERIN",bank->player_in,JOBCOUNT);
+    write_ints(file,line,"LEDGER",bank->ledger,LEDGERLINES);
+    write_ints(file,line,"LOANWANT",bank->curve_want,RATEPOINTS);
+    write_ints(file,line,"LOANOFFER",bank->curve_offer,RATEPOINTS);
+    write_ints(file,line,"BANKYEAR",bank->past_year,MONEYYEARS);
+    write_ints(file,line,"BANKLEVEL",bank->past_level,MONEYYEARS);
+    write_ints(file,line,"BANKINFLATION",bank->past_inflation,MONEYYEARS);
+    write_ints(file,line,"BANKDRIFTERS",bank->past_drifters,MONEYYEARS);
+    write_ints(file,line,"BANKRATE",bank->past_rate,MONEYYEARS);
+    write_ints(file,line,"BANKMONEY",bank->past_money,MONEYYEARS);
+    write_ints(file,line,"BANKVELOCITY",bank->past_velocity,MONEYYEARS);
+    write_ints(file,line,"BANKOUTPUT",bank->past_output,MONEYYEARS);
+    write_ints(file,line,"BANKLOANS",bank->past_loans,MONEYYEARS);
+    write_ints(file,line,"BANKWORLD",bank->past_world,MONEYYEARS);
+    write_ints(file,line,"BANKM0",bank->past_m0,MONEYYEARS);
+    write_ints(file,line,"BANKM1",bank->past_m1,MONEYYEARS);
+    write_ints(file,line,"BANKM2",bank->past_m2,MONEYYEARS);
+}
+
 int write_save(struct game* game,const char* path) {
     char line[SAVELINELEN];
     struct market_year *market_year;
@@ -250,6 +292,7 @@ int write_save(struct game* game,const char* path) {
     }
 
     write_county(file,line,&game->market->county);
+    write_bank(file,line,&game->market->county.bank);
     text_add(line,"END");
     write_line(file,line);
     file_close(file);
@@ -310,7 +353,17 @@ void expect(struct reader* reader,const char* tag) {
     if (!same_text(word,tag)) { reader->broken=1; }
 }
 
-/* a list of numbers that starts with how many there are. Extras from a newer version are skipped */
+/* a list of numbers that starts with how many there are, once its tag has been read. Extras from a newer version are
+skipped */
+void read_numbers(struct reader* reader,int* nums,int max) {
+    int n,count;
+    count=read_int(reader);
+    for (n=0;n<count;n++) {
+        if (n<max) { nums[n]=read_int(reader); } else { read_int(reader); }
+    }
+}
+
+/* and a list that starts with its tag */
 void read_ints(struct reader* reader,const char* tag,int* nums,int max) {
     int n,count;
     expect(reader,tag);
@@ -355,6 +408,36 @@ void read_county(struct reader* reader,struct county* county) {
         read_ints(reader,"PASTSOLD",county->past_sold[n],GOODCOUNT);
     }
     county->past_count=keep_between(county->past_count,0,PASTYEARS);
+}
+
+/* after the BANK tag. What's missing from an older save keeps what bank_settle gave it */
+void read_bank(struct reader* reader,struct bank* bank) {
+    int *at[BANKNUMBERS],nums[BANKNUMBERS],n;
+    bank_numbers(bank,at);
+    for (n=0;n<BANKNUMBERS;n++) { nums[n]=*at[n]; }
+    read_numbers(reader,nums,BANKNUMBERS);
+    for (n=0;n<BANKNUMBERS;n++) { *at[n]=nums[n]; }
+    read_ints(reader,"CASH",bank->cash,JOBCOUNT);
+    read_ints(reader,"DEBT",bank->debt,JOBCOUNT);
+    read_ints(reader,"EARNED",bank->last_earned,JOBCOUNT);
+    read_ints(reader,"PLAYERIN",bank->player_in,JOBCOUNT);
+    read_ints(reader,"LEDGER",bank->ledger,LEDGERLINES);
+    read_ints(reader,"LOANWANT",bank->curve_want,RATEPOINTS);
+    read_ints(reader,"LOANOFFER",bank->curve_offer,RATEPOINTS);
+    read_ints(reader,"BANKYEAR",bank->past_year,MONEYYEARS);
+    read_ints(reader,"BANKLEVEL",bank->past_level,MONEYYEARS);
+    read_ints(reader,"BANKINFLATION",bank->past_inflation,MONEYYEARS);
+    read_ints(reader,"BANKDRIFTERS",bank->past_drifters,MONEYYEARS);
+    read_ints(reader,"BANKRATE",bank->past_rate,MONEYYEARS);
+    read_ints(reader,"BANKMONEY",bank->past_money,MONEYYEARS);
+    read_ints(reader,"BANKVELOCITY",bank->past_velocity,MONEYYEARS);
+    read_ints(reader,"BANKOUTPUT",bank->past_output,MONEYYEARS);
+    read_ints(reader,"BANKLOANS",bank->past_loans,MONEYYEARS);
+    read_ints(reader,"BANKWORLD",bank->past_world,MONEYYEARS);
+    read_ints(reader,"BANKM0",bank->past_m0,MONEYYEARS);
+    read_ints(reader,"BANKM1",bank->past_m1,MONEYYEARS);
+    read_ints(reader,"BANKM2",bank->past_m2,MONEYYEARS);
+    bank->past_count=keep_between(bank->past_count,0,MONEYYEARS);
 }
 
 /* the year, money and farms from the first line, for the slot list.
@@ -529,9 +612,17 @@ int read_save(struct game* game,const char* path) {
         read_county(&reader,&game->market->county);
         read_word(&reader,word,sizeof(word));
         county_refresh(&game->market->county,game->crops);
+        /* saves from before version 4 don't have a Bank, so everybody starts out with about what they spend in a few
+        months, at the prices in the year it was saved */
+        bank_settle(&game->market->county,game->year);
+        if (same_text(word,"BANK")) {
+            read_bank(&reader,&game->market->county.bank);
+            read_word(&reader,word,sizeof(word));
+        }
     } else {
         market_settle(game->market,game->crops);
     }
+    bank_levels(&game->market->county);
     if (!same_text(word,"END")) { reader.broken=1; }
 
     mem_free(text);
