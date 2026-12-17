@@ -1159,8 +1159,8 @@ void weather_year(struct game* game) {
     if (weather.enso<=-ENSOON&&was_enso>-ENSOON) { add_early_news(tr("Fishermen in Peru say the sea went cold. That means a dry year on the Plains.")); }
     if (weather.dust>0&&was_dust==0) { add_early_news(tr("Dust storms on the Plains! The plowed-up dirt is blowing away. Wheat is going up.")); }
     else if (weather.dust==0&&was_dust>0) { add_early_news(tr("The dust storms on the Plains stopped. Farmers out there are planting grass again.")); }
-    else if (weather.rain[AREAPLAINS]<DROUGHTRAIN) { add_early_news(tr("A drought on the Plains. Wheat is going up back east.")); }
-    else if (weather.rain[AREAPLAINS]>FLOODRAIN) { add_early_news(tr("A soaking wet year on the Plains. Wheat is cheap back east.")); }
+    else if (weather.plowed>0&&weather.rain[AREAPLAINS]<DROUGHTRAIN) { add_early_news(tr("A drought on the Plains. Wheat is going up back east.")); }
+    else if (weather.plowed>0&&weather.rain[AREAPLAINS]>FLOODRAIN) { add_early_news(tr("A soaking wet year on the Plains. Wheat is cheap back east.")); }
 }
 
 /* after the harvest: dirt without enough C to hold it blows off or washes away */
@@ -1354,7 +1354,7 @@ const struct event_info events[EVENTCOUNT]={
     { "Perfect Rain",           '~',CYAN,   20,1800,LASTYEAR,0,NEEDFAIRYEAR,event_perfect_rain },
     { "Tornado",                '@',WHITE,   7,1800,LASTYEAR,0,NEEDNOTHING, event_tornado },
     { "Early Frost",            '*',CYAN,   10,1800,LASTYEAR,0,NEEDNOTHING, event_early_frost },
-    { "Locusts",                '!',GREEN,  14,1800,LASTYEAR,0,NEEDDRYPLAINS,event_locusts },
+    { "Locusts",                '!',GREEN,   6,1800,LASTYEAR,0,NEEDNOTHING, event_locusts },
     { "Locusts",                '!',GREEN,   0,1874,1875,0,NEEDNOTHING, event_locusts },
     { "Potato Blight",          '!',BROWN,   0,1845,1846,1,NEEDNOTHING, event_potato_blight },
     { "Bugs",                   '!',GREEN,  10,1800,LASTYEAR,0,NEEDNOTHING, event_bugs },
@@ -1461,7 +1461,7 @@ int event_possible(struct game* game,int event_n) {
         case NEEDWETYEAR: { return weather.rain[AREAHOME]>108; }
         case NEEDFAIRYEAR: { return weather.rain[AREAHOME]>=92&&weather.rain[AREAHOME]<=112; }
         case NEEDDUST: { return weather.dust>0; }
-        case NEEDDRYPLAINS: { return weather.rain[AREAPLAINS]<85; }
+        case NEEDDRYPLAINS: { return weather.plowed>0&&weather.rain[AREAPLAINS]<85; }
         default: { break; }
     }
     if (event->needs>=NEEDITEM) { return owns(game,event->needs-NEEDITEM); }

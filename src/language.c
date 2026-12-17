@@ -1543,6 +1543,10 @@ const struct phrase phrases[]={
     { "Upper South","Sur Alto","Haut Sud","Oberer Sueden" },
     { "Deep South","Sur Profundo","Sud Profond","Tiefer Sueden" },
     { "Families blown off the Plains","Familias huyendo del polvo","Familles chassees des Plaines","Familien aus der Praerie geweht" },
+    { "Your Almanac says El Nino is coming next year. Wet in the South and the West","Tu Almanaque dice que El Nino viene el proximo ano. Lluvia en el Sur y el Oeste","Ton Almanach dit qu'El Nino arrive l'an prochain. Pluie au Sud et a l'Ouest","Dein Almanach sagt, El Nino kommt naechstes Jahr. Nass im Sueden und Westen" },
+    { "Your Almanac says La Nina is coming next year. The Plains could go dry","Tu Almanaque dice que La Nina viene el proximo ano. Las Llanuras se pueden secar","Ton Almanach dit que La Nina arrive l'an prochain. Les Plaines pourraient secher","Dein Almanach sagt, La Nina kommt naechstes Jahr. Die Praerie koennte austrocknen" },
+    { "The numbers are percent of a usual year's rain. La Nina dries out the Plains, and that makes Wheat dear back east","Los numeros son el porcentaje de la lluvia de un ano normal. La Nina seca las Llanuras, y eso encarece el Trigo en el este","Les nombres sont en pourcentage de la pluie d'une annee normale. La Nina asseche les Plaines, et le Ble devient cher dans l'Est","Die Zahlen sind Prozent des Regens eines normalen Jahres. La Nina trocknet die Praerie aus, und dann wird Weizen im Osten teuer" },
+    { "s Slavery","s Esclavitud","s Esclavage","s Sklaverei" },
     { NULL,NULL,NULL,NULL }
 };
 

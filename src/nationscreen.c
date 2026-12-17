@@ -232,6 +232,7 @@ void weather_line(char* text,int year) {
     if (weather.dust>0) { text_add(text," ");text_add(text,tr("Dust storms!")); }
 }
 
+const char* weather_short="The numbers are percent of a usual year's rain. La Nina dries out the Plains, and that makes Wheat dear back east.";
 const char* weather_about="The rain is percent of a usual year. El Nino brings rain to the South, the West and the Plains. La Nina dries out the Plains, and a dry Plains year makes Wheat dear back east. Plowed-up Plains blow away in a long drought.";
 
 void print_nation_weather(int year) {
@@ -367,37 +368,60 @@ int gui_nation_map(int year) {
     return gfx_draw_wrapped(GRAPHLEFT,y,52,text,WHITE);
 }
 
-/* one square of the weather map: this year's rain, with who has it around the edge */
+/* the edge of a weather square: thick for a state, thin for a territory, dots for Native land */
+void weather_edge(int x,int y,int w,int h,int status,unsigned int color) {
+    if (status==STATUSSTATE) { gfx_rect(x,y,w,h,color);gfx_rect(x+1,y+1,w-2,h-2,color);gfx_rect(x+2,y+2,w-4,h-4,color); }
+    else if (status==STATUSTERRITORY) { gfx_rect(x,y,w,h,color); }
+    else { dotted_rect(x,y,w,h,color); }
+}
+
+/* one square of the weather map: this year's rain on top, and who has it around the edge like the Map */
 void gui_weather_tile(int region) {
     const struct region_info *info=&region_table[region];
     int x=GRAPHLEFT+info->col*(TILEW+TILEGAP),y=GRAPHTOP+info->row*(TILEH+TILEGAP),look=region;
-    unsigned int color=rain_color(info->section),owner,text_color;
+    unsigned int color=rain_color(info->section),text_color;
     char text[8];
     if (nation.part_of[region]!=NOREGION) { look=nation.part_of[region]; }
-    owner=owner_colors[nation.owner[look]];
     text_color=light_color(color)?BLACK:WHITE;
     gfx_rect_fill(x,y,TILEW,TILEH,color);
-    if (nation.status[look]==STATUSNATIVE) { dotted_rect(x,y,TILEW,TILEH,owner);dotted_rect(x+1,y+1,TILEW-2,TILEH-2,owner); }
-    else { gfx_rect(x,y,TILEW,TILEH,owner);gfx_rect(x+1,y+1,TILEW-2,TILEH-2,owner);gfx_rect(x+2,y+2,TILEW-4,TILEH-4,owner); }
+    weather_edge(x,y,TILEW,TILEH,nation.status[look],owner_colors[nation.owner[look]]);
+    if (nation.fighting[region]) { gfx_rect(x-1,y-1,TILEW+2,TILEH+2,RED); }
     gfx_draw_raw(x+5,y+5,info->abbr,text_color);
     text[0]='\0';text_add_int(text,weather.rain[info->section]);
     gfx_draw_raw(x+5,y+18,text,text_color);
+    if (nation.slave[look]&&nation.status[look]!=STATUSNATIVE) { gfx_draw_raw(x+TILEW-11,y+5,"s",text_color); }
     if (region==REGOH) { gfx_draw_raw(x+TILEW-11,y+5,"*",text_color); }
 }
 
+/* a sample edge for the legend */
+int weather_key(int x,int y,int status,const char* label) {
+    weather_edge(x,y,10,10,status,WHITE);
+    return gfx_draw_string(x+14,y+1,label,GRAY)+14;
+}
+
 int gui_nation_weather(int year) {
-    int n,x,y;
+    int n,x,y,shown[OWNERS];
     char text[300];
     gfx_draw_string(GRAPHLEFT,GRAPHTOP-15,"The weather this year, and who has what",WHITE);
     for (n=0;n<REGIONS;n++) { gui_weather_tile(n); }
     x=GRAPHLEFT;y=GRAPHTOP+MAPROWS*(TILEH+TILEGAP)+6;
     for (n=0;n<6;n++) { legend_wrap(&x,&y,rain_colors[n],rain_words[n]); }
-    y+=16;
-    gfx_draw_string(GRAPHLEFT,y,"The number is the rain, and the edge is who has it.",GRAY);
+    /* who has what, the same colors as the Map, on the edges */
+    for (n=0;n<OWNERS;n++) { shown[n]=(n==OWNERUS); }
+    for (n=0;n<REGIONS;n++) { shown[nation.owner[n]]=1; }
+    y+=14;x=GRAPHLEFT;
+    for (n=0;n<OWNERS;n++) {
+        if (shown[n]) { legend_wrap(&x,&y,owner_colors[n],owner_names[n]); }
+    }
+    y+=14;
+    x=weather_key(GRAPHLEFT,y,STATUSSTATE,"State");
+    x=weather_key(x,y,STATUSTERRITORY,"Territory");
+    x=weather_key(x,y,STATUSNATIVE,"Native land");
+    gfx_draw_string(x,y+1,"s Slavery",GRAY);
     y+=16;
     weather_line(text,year);
     y=gfx_draw_wrapped(GRAPHLEFT,y,52,text,WHITE)+4;
-    return gfx_draw_wrapped(GRAPHLEFT,y,52,tr(weather_about),GRAY);
+    return gfx_draw_wrapped(GRAPHLEFT,y,52,tr(weather_short),GRAY);
 }
 
 /* a rain line that skips the years from before the game kept track */

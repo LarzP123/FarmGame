@@ -136,14 +136,17 @@ void weather_plow(int settled,int europe_war) {
     weather.plowed=keep_between(weather.plowed+change,0,PLOWMAX);
 }
 
-/* what the weather does to prices back east this year. politics.c sets east_extra first */
+/* what the weather does to prices back east this year. politics.c sets east_extra first. The Plains only count once
+they're plowed up, since nobody back east buys wheat from grass. Cotton goes up in a drought or a flood in the Deep South,
+and stays put in an ordinary year */
 void weather_prices() {
-    int dry_plains=100-weather.rain[AREAPLAINS],dry_corn=100-(weather.rain[AREAPLAINS]+weather.rain[AREAHOME])/2;
+    int plowed=smaller(weather.plowed,PLOWDUST);
+    int dry_plains=(100-weather.rain[AREAPLAINS])*plowed/PLOWDUST,dry_home=100-weather.rain[AREAHOME];
     int odd_cotton=weather.rain[AREADEEP]-100;
     if (odd_cotton<0) { odd_cotton=-odd_cotton; }
     east_extra[GOODWHEAT]+=keep_between(dry_plains/4,-10,15);
-    east_extra[GOODCORN]+=keep_between(dry_corn/5,-8,12);
-    east_extra[GOODCOTTON]+=keep_between(odd_cotton/5,0,12);
+    east_extra[GOODCORN]+=keep_between((dry_plains+dry_home)/10,-8,12);
+    east_extra[GOODCOTTON]+=keep_between((odd_cotton-20)/3,0,10);
     if (weather.dust>0) { east_extra[GOODWHEAT]+=25;east_extra[GOODCORN]+=8; }
 }
 
