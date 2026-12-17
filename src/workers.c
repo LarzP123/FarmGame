@@ -275,7 +275,8 @@ the whole cost before there were wages, so the hands' $10 a farm comes off. It c
 some off, like the Grange buying seed for everybody */
 int farm_overhead(struct effect* effects,int farm_count) {
     int per_farm=town_dollars(10+(farm_count-1))+effect_total(effects,EFFECTEXPENSES,ALLTARGETS);
-    return (bigger(per_farm,0)-town_dollars(HANDSAFARM*BASEWAGE/100))*farm_count;
+    /* rounded the same way as wage_bill, so a full crew at the going wage costs exactly what it used to */
+    return bigger(per_farm,0)*farm_count-town_dollars(farm_count*HANDSAFARM*BASEWAGE)/100;
 }
 
 /* what it would cost to run that many farms this year with a full crew */
