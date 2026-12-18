@@ -471,7 +471,7 @@ money and a good year behind it, and says no to every event. The Year Report sti
 graphs. Hit Enter (or Continue) for the next year, type `end` (or click Skip to End) to play straight to the end, or type
 `menu` to go back to the main menu.
 
-Every game, played or watched, writes `farmgame_data.csv` next to the game with one row a year. It has about 300 columns:
+Every game, played or watched, writes `farmgame_data.csv` next to the game with one row a year. It has about 330 columns:
 - your money, net worth, farms and debt;
 - the town's people and rival farms;
 - the bank: rates, inflation, the price level, M0 to M3, velocity and loans;
