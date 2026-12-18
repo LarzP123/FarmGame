@@ -28,6 +28,8 @@ Corn pays the best but eats Nitrogen, and only Beans put it back.
 
 - Crops grow better in rich soil. If a farm has 10% of what a crop uses up the harvest is 90%. At 40% or more it's 120%
 - If nothing will grow, let the farm rest for a year. It makes nothing, but its 2 lowest minerals go up 10%
+- C holds the dirt together. In a drought a planted farm with under 50% C loses 10% of a mineral to the wind, and in a flood
+  it loses 10% of its N. Resting farms are covered in grass and don't lose anything (see Weather)
 - Minerals can't go over 100%
 - New crops from random events fit in too. Wheat and Cotton eat Nitrogen, Peanuts make it, and Tobacco wears out the K
 - Every farm you own makes the next one cost $10 more, and every farm costs $1 more a year to run for every other farm you have
@@ -167,6 +169,9 @@ so it usually stays close to history without being the same every time.
 Oregon Country, the Texas Republic, the Confederate States and a few more) and, if it's American, it's Native land, a
 Territory or a State. Territories organize and join a few years earlier or later than they really did, and a state can come
 in free or with slavery.
+- On the screen the map is one piece of green land on the sea. A thick line shows up only where one country meets another,
+so new lines appear when part of the country breaks off. A dashed line shows where the states end, Native land is darker
+green, slave land has stripes, and the fighting has a red line around it.
 - 35 kinds of wars can happen, each in its own years with its own odds: the Barbary pirates, the War of 1812, the Mexican War,
 the Civil War, wars along the frontier where American Indian nations fight for their land, the Philippine War, a border war
 with Mexico, and some that never happened, like a war with Britain over Oregon, a second war with Mexico or an invasion of
@@ -202,8 +207,33 @@ last-minute deal 12%, the North leaving 4% (with a war about half the time), Pro
     drafted (or let him go and be a hand short until the war's over), sell to the army for 2 years, or sell to smugglers
     during the embargo.
 - Pick 8-Nation in town, or the Nation tab, for the map, a graph of tension with free and slave states, every war so far
-and how it came out, and a graph of the tariff, war prices and taxes.
+and how it came out, a graph of the tariff, war prices and taxes, and the Weather map and Rain graph (see Weather).
 - Old saves get the country the way it really went up to the year they were saved in.
+
+# Weather
+
+Every year each of the 8 parts of the country gets its own rain, and the Pacific swings between El Nino and La Nina every
+3 to 7 years. The numbers are in `src/weather.c`.
+
+- **Next year is decided at the harvest,** so the Almanac can tell you about it, El Nino and La Nina included. More rain is a
+  better harvest here, up to a point: a flood is a bad year too. On average the harvest is the same as it always was.
+- **El Nino** (the Pacific is warm) makes the South, the West and the Plains wetter, and Ohio a little better.
+- **La Nina** (the Pacific is cold) dries out the Plains and the South, and the Plains get it worst. Droughts on the Plains
+  last, since dry ground makes the next year drier too.
+- **Prices back east:** a dry Plains year makes Wheat and Corn sell for more back east, and a wet one makes them cheap.
+  An odd year in the Deep South does the same to Cotton.
+- **The Plains get plowed up** as they fill with farms, and a lot faster when Wheat sells high, like in a war in Europe.
+- **Dust storms:** plowed-up Plains plus two dry years in a row, and the dirt blows away for 3 to 6 years. While they last:
+  - Wheat sells for a lot more back east.
+  - Families blown off the Plains come to town looking for work, so hands are cheaper.
+  - Now and then a black blizzard of dirt makes it all the way to Ohio.
+  It's rare: about 1 game in 11, almost always after a war in Europe.
+- **Events:** the old Drought, Flood and Perfect Rain only happen in a year the rain goes that way.
+- **Where to see it:** under 8-Nation in town, or the Nation tab.
+  - **Weather** is the same map colored by this year's rain, with each area's number on it and the country lines on top.
+  - **Rain** graphs the rain here and on the Plains every year, with the El Nino and La Nina years along the bottom and dust
+    storm years along the top.
+- **Old saves** start out with normal weather and the Plains plowed as far as they're settled.
 
 # Workers
 
@@ -294,12 +324,15 @@ Every harvest has to get somewhere. The routes and teams are in `src/freight.c`,
 
 # Random Events
 
-Every year something might happen. There are 96 events in `src/events.c` and some of them ask you to make a choice. The
+Every year something might happen. There are 110 events in `src/events.c` and some of them ask you to make a choice. The
 Farm Hands Strike is off now, since the Workers have their own, and so are the Erie Canal and Railroad Comes to Town, since
 they're in Shipping now. The Railroad Survey only happens while the railroad is being built.
 
 - Money: bandits, rich uncles, card games with strangers, snake oil salesmen, barn fires, bake sales
 - Weather: droughts, floods, hail, tornados, locusts, early frost. A drought or blight on a farm makes its harvest worth $0
+- The rain: rainmakers with cannons, heat waves, praying for rain, mud season, late planting, a long warm fall, grasshoppers
+off the dry Plains, clover and windbreaks that hold the dirt down, dry farming, and the Weather Bureau's flags. During dust
+storms: black blizzards, brown snow and families whose farms blew away. They only happen when the weather goes their way
 - Land: land booms and busts change what farms cost. Strike oil and somebody might buy the farm
 - New crops: Wheat, Tomatoes, Cotton, Peanuts, Pumpkins and Tobacco can show up in the county (up to 8 crops)
 - Market: fads, health scares, army contracts, cheap imports that crash a crop to $0
@@ -410,7 +443,7 @@ money and a good year behind it, and says no to every event. The Year Report sti
 graphs. Hit Enter (or Continue) for the next year, type `end` (or click Skip to End) to play straight to the end, or type
 `menu` to go back to the main menu.
 
-Every game, played or watched, writes `farmgame_data.csv` next to the game with one row a year. It has about 290 columns:
+Every game, played or watched, writes `farmgame_data.csv` next to the game with one row a year. It has about 300 columns:
 - your money, net worth, farms and debt;
 - the town's people and rival farms;
 - the bank: rates, inflation, the price level, M0 to M3, velocity and loans;
@@ -424,7 +457,9 @@ Every game, played or watched, writes `farmgame_data.csv` next to the game with 
 - every good's price and how much was made, wanted and shipped in;
 - every job's people, pay and wealth;
 - every machine maker's reputation, materials and profit. The makers are different every game, so they're Maker 1 (the one
-that usually uses cheap stuff), Maker 2 (regular) and Maker 3 (the best).
+that usually uses cheap stuff), Maker 2 (regular) and Maker 3 (the best);
+- the weather: El Nino (above 0 is El Nino, under 0 La Nina, 10 or more either way counts), the rain in all 8 parts of the
+country in percent of a usual year, how much of the Plains is plowed up, and 1 in a dust storm year.
 
 Money is in dollars, prices are $ a load like the Goods table, amounts are bushels and rates are percents. Every save is this
 same file with the game added at the bottom (see Saving), and loading a game brings its rows back. A save from an older

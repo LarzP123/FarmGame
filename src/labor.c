@@ -237,6 +237,8 @@ void labor_pulls(struct game* game) {
     /* railroads are going up all over from the 1830s, and the most hands go while this game's is being built here */
     if (year>=1830) { labor.pull[PULLRAILROAD]=-2; }
     if (railroad_building(year)) { labor.pull[PULLRAILROAD]=-4; }
+    /* the dust storms blow families off the Plains, and some of them end up here */
+    if (weather.dust>0) { labor.pull[PULLDUST]=8; }
 }
 
 int pull_total() {

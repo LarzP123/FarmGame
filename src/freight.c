@@ -18,8 +18,6 @@ at 1800 prices, so it can be next to the price of a crop.
 shipping.c runs the year and the events, and shipscreen.c has the Shipping screens.
 */
 
-#define LASTYEAR 1921       /* the last year of the longest game. It's 1922 when you retire */
-#define GAMEYEARS (LASTYEAR-1800+2) /* 1800 to the year you retire */
 #define FREIGHTYEARS GAMEYEARS
 #define ROUTES 5
 #define ROUTEWAGON 0

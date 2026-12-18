@@ -11,30 +11,35 @@ The Nation screens: the country your farm is in. The Town menu has a Nation butt
 - Tension: how angry the North and the South are, and how many free and slave states there are.
 - Wars: every war so far, newest first, and how it came out.
 - Taxes: the tariff, what wars did to prices back east, and the federal tax on every farm.
+- Weather: the same map, colored by this year's rain, with who has what around the edges.
+- Rain: the rain here and on the Plains every year, with the El Nino and La Nina years along the bottom.
 */
 
-#define NATIONVIEWS 4
+#define NATIONVIEWS 6
 #define NATIONMAP 1
 #define NATIONTENSION 2
 #define NATIONWARS 3
 #define NATIONTAXES 4
+#define NATIONWEATHER 5
+#define NATIONRAIN 6
 #define NATIONOPTIONS (NATIONVIEWS+1)
-#define TILEW 36
-#define TILEH 34
-#define TILEGAP 2
+#define CELLW 38 /* a square of the map */
+#define CELLH 36
 #define MAPCOLS 11
 #define MAPROWS 8
 #define WARROWS 26
 #define WARNAMELEN 27   /* letters that fit between the years and how it came out */
 #define WAROUTLEN 25    /* and from there to the edge of the screen */
 
-const char* nation_labels[NATIONOPTIONS]={ "Back","Map","Tension","Wars","Taxes" };
+const char* nation_labels[NATIONOPTIONS]={ "Back","Map","Tension","Wars","Taxes","Weather","Rain" };
 const char* nation_abouts[NATIONOPTIONS]={
     "Back to town",
     "Every state and territory, and who has it",
     "The North, the South and slavery",
     "Every war so far",
-    "The tariff, war prices and federal taxes"
+    "The tariff, war prices and federal taxes",
+    "This year's rain all over the country",
+    "The rain every year, and El Nino"
 };
 const unsigned int owner_colors[OWNERS]={ BLUE,MAGENTA,ORANGE,OLIVE,CYAN,RED,GOLD,GRAY,YELLOW,GREEN,BROWN };
 
@@ -192,9 +197,78 @@ void print_nation_taxes(int year) {
     say(taxes_about);say("\n");
 }
 
+/* ─── weather ───────────────────────────────────────────────────── */
+
+/* what this year's rain is like in one part of the country */
+const char* rain_word(int area) {
+    int rain=weather.rain[area];
+    if (area==AREAPLAINS&&weather.dust>0) { return "Dust storms"; }
+    if (rain<DROUGHTRAIN) { return "Drought"; }
+    if (rain<92) { return "Dry"; }
+    if (rain<=108) { return "Normal"; }
+    if (rain<=FLOODRAIN) { return "Wet"; }
+    return "Flood";
+}
+
+const char* rain_words[]={ "Dust storms","Drought","Dry","Normal","Wet","Flood" };
+const unsigned int rain_colors[]={ BROWN,ORANGE,YELLOW,GREEN,CYAN,BLUE };
+
+unsigned int rain_color(int area) {
+    int n;
+    for (n=0;n<5&&!same_text(rain_words[n],rain_word(area));n++) { }
+    return rain_colors[n];
+}
+
+void weather_line(char* text,int year) {
+    text[0]='\0';
+    text_add_int(text,year);text_add(text,": ");
+    if (weather.enso>=ENSOON) { text_add(text,tr("El Nino. The Pacific is warm.")); }
+    else if (weather.enso<=-ENSOON) { text_add(text,tr("La Nina. The Pacific is cold.")); }
+    else { text_add(text,tr("The Pacific is about normal.")); }
+    text_add(text," ");text_add(text,tr("Rain here"));text_add(text,": ");text_add_int(text,weather.rain[AREAHOME]);text_add(text,"%. ");
+    text_add(text,tr("The Plains"));text_add(text,": ");text_add_int(text,weather.rain[AREAPLAINS]);text_add(text,"%, ");
+    text_add_int(text,weather.plowed);text_add(text,"% ");text_add(text,tr("plowed up"));text_add(text,".");
+    if (weather.dust>0) { text_add(text," ");text_add(text,tr("Dust storms!")); }
+}
+
+const char* weather_short="The numbers are percent of a usual year's rain. La Nina dries out the Plains, and that makes Wheat dear back east.";
+const char* weather_about="The rain is percent of a usual year. El Nino brings rain to the South, the West and the Plains. La Nina dries out the Plains, and a dry Plains year makes Wheat dear back east. Plowed-up Plains blow away in a long drought.";
+
+void print_nation_weather(int year) {
+    char text[300];
+    int area;
+    weather_line(text,year);print_text(text);say("\n");
+    for (area=0;area<AREAS;area++) {
+        text[0]='\0';
+        text_add(text,tr(area_names[area]));text_add(text,": ");text_add_int(text,weather.rain[area]);text_add(text,"% ");
+        text_add(text,tr(rain_word(area)));text_add(text,"\n");
+        print_text(text);
+    }
+}
+
+/* the last 12 years of rain */
+void print_nation_rain(int year) {
+    char text[120];
+    int index,first=bigger(year-1800-11,0);
+    say("Year  Here  Plains  Pacific\n");
+    for (index=first;index<=year-1800&&index<GAMEYEARS;index++) {
+        if (weather.past_home[index]==0) { continue; }
+        text[0]='\0';
+        text_add_int(text,1800+index);text_add(text,"  ");
+        text_add_int(text,weather.past_home[index]);text_add(text,"%  ");
+        text_add_int(text,weather.past_plains[index]);text_add(text,"%    ");
+        text_add(text,tr((weather.past_enso[index]>=ENSOON)?"El Nino":((weather.past_enso[index]<=-ENSOON)?"La Nina":"normal")));
+        if (weather.past_dust[index]>0) { text_add(text,", ");text_add(text,tr("Dust storms")); }
+        text_add(text,"\n");
+        print_text(text);
+    }
+}
+
 void print_nation_view(int view,int year) {
     switch (view) {
         case NATIONMAP: { print_nation_map();break; }
+        case NATIONWEATHER: { print_nation_weather(year);break; }
+        case NATIONRAIN: { print_nation_rain(year);break; }
         case NATIONTENSION: { print_nation_tension(year);break; }
         case NATIONWARS: { print_nation_wars();break; }
         default: { print_nation_taxes(year);break; }
@@ -223,73 +297,302 @@ int light_color(unsigned int color) {
     return color==CYAN||color==YELLOW||color==GOLD||color==GREEN||color==ORANGE||color==GRAY||color==OLIVE;
 }
 
-/* one square of the map. A region that's still part of a state, like Maine, looks like that state */
-void gui_tile(int region) {
-    const struct region_info *info=&region_table[region];
-    int x=GRAPHLEFT+info->col*(TILEW+TILEGAP),y=GRAPHTOP+info->row*(TILEH+TILEGAP),look=region;
-    unsigned int color,text_color=GRAY;
-    char text[8];
-    if (nation.part_of[region]!=NOREGION) { look=nation.part_of[region]; }
-    color=owner_colors[nation.owner[look]];
-    if (nation.status[look]==STATUSSTATE) {
-        gfx_rect_fill(x,y,TILEW,TILEH,color);
-        if (nation.slave[look]) { gfx_rect_hatch(x,y,TILEW,TILEH,BLACK,5); }
-        text_color=light_color(color)?BLACK:WHITE;
-    } else if (nation.status[look]==STATUSTERRITORY) {
-        gfx_rect(x,y,TILEW,TILEH,color);gfx_rect(x+1,y+1,TILEW-2,TILEH-2,color);
-        if (nation.slave[look]) { gfx_rect_hatch(x+2,y+2,TILEW-4,TILEH-4,color,5); }
-        text_color=WHITE;
-    } else {
-        dotted_rect(x,y,TILEW,TILEH,color);
-    }
-    if (nation.fighting[region]) { gfx_rect(x-1,y-1,TILEW+2,TILEH+2,RED);gfx_rect(x,y,TILEW,TILEH,RED); }
-    gfx_draw_raw(x+3,y+4,info->abbr,text_color);
-    if (look!=region) {
-        text[0]='\0';text_add(text,"(");text_add(text,region_table[look].abbr);text_add(text,")");
-        gfx_draw_raw(x+2,y+16,text,text_color);
-    }
-    if (region==REGOH) { gfx_draw_raw(x+TILEW-10,y+TILEH-11,"*",(text_color==WHITE||text_color==GRAY)?GOLD:BLACK); }
+/* ─── the map ───────────────────────────────────────────────────── */
+
+/*
+The map is one big piece of green land on the sea. Every region is a square of it, but there are no lines between them
+unless something's different on each side:
+- a thick black line where one country ends and another starts, so new lines show up when a part of the country breaks off,
+- a dashed line where the states end and the territories and Native land start.
+Native land is a darker green, slave land has stripes, and a red line goes around the fighting.
+*/
+
+#define MAPSEA -1
+#define MAPCANADA -2
+#define MAPMEXICO -3
+#define LANDGREEN COLRGB(70,150,60)
+#define WILDGREEN COLRGB(40,100,45)
+#define SLAVEGREEN COLRGB(25,70,30)
+#define NODATA COLRGB(48,48,48)
+
+/* what's in every square: a region, Canada, Mexico or the sea. The empty squares in the north are the Great Lakes */
+void map_grid(int grid[MAPROWS][MAPCOLS]) {
+    int row,col,n;
+    for (row=0;row<MAPROWS;row++) { for (col=0;col<MAPCOLS;col++) { grid[row][col]=MAPSEA; } }
+    for (col=0;col<10;col++) { grid[0][col]=MAPCANADA; }
+    for (col=0;col<5;col++) { grid[1][col]=MAPCANADA; }
+    for (row=6;row<MAPROWS;row++) { for (col=0;col<3;col++) { grid[row][col]=MAPMEXICO; } }
+    for (n=0;n<REGIONS;n++) { grid[region_table[n].row][region_table[n].col]=n; }
 }
 
-/* a sample square for the legend, and what it means */
-int map_key(int x,int y,int kind,const char* label) {
-    switch (kind) {
-        case 0: { gfx_rect_fill(x,y,10,10,BLUE);break; }
-        case 1: { gfx_rect(x,y,10,10,BLUE);break; }
-        case 2: { dotted_rect(x,y,10,10,BLUE);break; }
-        case 3: { gfx_rect_fill(x,y,10,10,BLUE);gfx_rect_hatch(x,y,10,10,BLACK,4);break; }
-        default: { gfx_rect(x,y,10,10,RED);gfx_rect(x+1,y+1,8,8,RED);break; }
+/* a region that's still part of a state, like Maine, goes with that state */
+int map_look(int region) {
+    return (nation.part_of[region]!=NOREGION)?nation.part_of[region]:region;
+}
+
+int map_owner(int square,int year) {
+    if (square==MAPCANADA) { return OWNERBRITAIN; }
+    if (square==MAPMEXICO) { return (year>=1821)?OWNERMEXICO:OWNERSPAIN; }
+    return nation.owner[map_look(square)];
+}
+
+int map_state(int square) {
+    return square>=0&&nation.status[map_look(square)]==STATUSSTATE;
+}
+
+int map_fighting(int square) {
+    return square>=0&&nation.fighting[square];
+}
+
+int map_x(int col) { return GRAPHLEFT+col*CELLW; }
+int map_y(int row) { return GRAPHTOP+row*CELLH; }
+
+/* stripes that line up from one square to the next */
+void map_stripes(int x,int y,unsigned int color) {
+    int i,j;
+    for (j=0;j<CELLH;j++) {
+        for (i=0;i<CELLW;i++) { if ((x+i+y+j)%6==0) { gfx_put_pixel(x+i,y+j,color); } }
     }
-    return gfx_draw_string(x+14,y+1,label,GRAY)+14;
+}
+
+void dashed_line(int x_0,int y_0,int x_1,int y_1,unsigned int color) {
+    int n,count=bigger(abs_val(x_1-x_0),abs_val(y_1-y_0));
+    for (n=0;n<=count;n++) {
+        if ((n/4)%2==0) { gfx_put_pixel(x_0+(x_1-x_0)*n/bigger(count,1),y_0+(y_1-y_0)*n/bigger(count,1),color); }
+    }
+}
+
+/* the line between two squares next to each other. right is 1 for the square to the right, 0 for the one below */
+void map_edge(int col,int row,int right,int kind,unsigned int color) {
+    int x=map_x(col+right),y=map_y(row+1-right),n;
+    if (kind==0) {
+        for (n=-1;n<=1;n++) {
+            if (right) { gfx_line(x+n,map_y(row),x+n,map_y(row+1),color); } else { gfx_line(map_x(col),y+n,map_x(col+1),y+n,color); }
+        }
+    } else if (kind==1) {
+        if (right) { dashed_line(x,map_y(row),x,map_y(row+1),color); } else { dashed_line(map_x(col),y,map_x(col+1),y,color); }
+    } else {
+        for (n=-1;n<=0;n++) {
+            if (right) { gfx_line(x+n,map_y(row),x+n,map_y(row+1),color); } else { gfx_line(map_x(col),y+n,map_x(col+1),y+n,color); }
+        }
+    }
+}
+
+/* every line on the map: countries, where the states end, and the fighting */
+void map_lines(int grid[MAPROWS][MAPCOLS],int year) {
+    int row,col,side,here,next,next_col,next_row;
+    for (row=0;row<MAPROWS;row++) {
+        for (col=0;col<MAPCOLS;col++) {
+            here=grid[row][col];
+            for (side=0;side<2;side++) {
+                next_col=col+side;next_row=row+1-side;
+                if (next_col>=MAPCOLS||next_row>=MAPROWS) { continue; }
+                next=grid[next_row][next_col];
+                if (here!=MAPSEA&&next!=MAPSEA) {
+                    if (map_owner(here,year)!=map_owner(next,year)) { map_edge(col,row,side,0,BLACK); }
+                    else if (here>=0&&next>=0&&map_state(here)!=map_state(next)) { map_edge(col,row,side,1,BLACK); }
+                }
+                if (map_fighting(here)!=map_fighting(next)) { map_edge(col,row,side,2,RED); }
+            }
+        }
+    }
+    /* fighting on the edge of the map */
+    for (row=0;row<MAPROWS;row++) {
+        for (col=0;col<MAPCOLS;col++) {
+            if (!map_fighting(grid[row][col])) { continue; }
+            if (row==0) { gfx_line(map_x(col),map_y(0),map_x(col+1),map_y(0),RED); }
+            if (col==0) { gfx_line(map_x(0),map_y(row),map_x(0),map_y(row+1),RED); }
+            if (col==MAPCOLS-1) { gfx_line(map_x(MAPCOLS)-1,map_y(row),map_x(MAPCOLS)-1,map_y(row+1),RED); }
+        }
+    }
+}
+
+/* text in the middle of a square, one word to a line, so long names stay near their land */
+void map_words(int col,int row,const char* text,unsigned int color) {
+    char word[40];
+    int n=0,lines=1,length,line=0,x_mid=map_x(col)+CELLW/2,y_mid=map_y(row)+CELLH/2;
+    for (n=0;text[n]!='\0';n++) { if (text[n]==' ') { lines++; } }
+    n=0;
+    while (text[n]!='\0') {
+        length=0;
+        while (text[n]!='\0'&&text[n]!=' '&&length<39) { word[length++]=text[n++]; }
+        word[length]='\0';
+        if (text[n]==' ') { n++; }
+        gfx_draw_raw(keep_between(x_mid-length*4,map_x(0)+2,map_x(MAPCOLS)-length*8-2),y_mid-lines*5+line*10+1,word,color);
+        line++;
+    }
+}
+
+/* the square of an owner closest to the middle of all its land, not counting your farm's */
+int map_middle(int grid[MAPROWS][MAPCOLS],int owner,int year,int* best_col,int* best_row) {
+    int row,col,count=0,sum_col=0,sum_row=0,best=-1,far;
+    for (row=0;row<MAPROWS;row++) {
+        for (col=0;col<MAPCOLS;col++) {
+            if (grid[row][col]==MAPSEA||map_owner(grid[row][col],year)!=owner) { continue; }
+            count++;sum_col+=col*10;sum_row+=row*10;
+        }
+    }
+    if (count==0) { return 0; }
+    for (row=0;row<MAPROWS;row++) {
+        for (col=0;col<MAPCOLS;col++) {
+            if (grid[row][col]==MAPSEA||grid[row][col]==REGOH||map_owner(grid[row][col],year)!=owner) { continue; }
+            far=abs_val(col*10-sum_col/count)+abs_val(row*10-sum_row/count);
+            if (best<0||far<best) { best=far;*best_col=col;*best_row=row; }
+        }
+    }
+    return best>=0;
+}
+
+const char* map_owner_name(int owner) {
+    return (owner==OWNERBRITAIN)?"British North America":owner_names[owner];
+}
+
+/* rain is 1 for the weather map, which shows this year's rain instead of what's settled */
+void map_draw(int grid[MAPROWS][MAPCOLS],int year,int rain) {
+    int row,col,square;
+    unsigned int color;
+    gfx_rect_fill(GRAPHLEFT,GRAPHTOP,MAPCOLS*CELLW,MAPROWS*CELLH,NAVY);
+    for (row=0;row<MAPROWS;row++) {
+        for (col=0;col<MAPCOLS;col++) {
+            square=grid[row][col];
+            if (square==MAPSEA) { continue; }
+            if (rain) { color=(square>=0)?rain_color(region_table[square].section):NODATA; }
+            else { color=(square>=0&&nation.status[map_look(square)]==STATUSNATIVE)?WILDGREEN:LANDGREEN; }
+            gfx_rect_fill(map_x(col),map_y(row),CELLW,CELLH,color);
+            if (!rain&&square>=0&&nation.slave[map_look(square)]&&nation.status[map_look(square)]!=STATUSNATIVE) {
+                map_stripes(map_x(col),map_y(row),SLAVEGREEN);
+            }
+        }
+    }
+    map_lines(grid,year);
+    col=region_table[REGOH].col;row=region_table[REGOH].row;
+    gfx_draw_raw(map_x(col)+CELLW/2-4,map_y(row)+CELLH/2-4,"*",rain?BLACK:GOLD);
+}
+
+/* the samples under the map */
+int map_key_line(int x,int y,int kind,const char* label) {
+    if (kind==0) { gfx_rect_fill(x,y+3,14,3,BLACK);gfx_rect(x-1,y+2,16,5,GRAY); }
+    else if (kind==1) { gfx_rect_fill(x-1,y,16,10,LANDGREEN);dashed_line(x,y+5,x+14,y+5,BLACK); }
+    else { gfx_rect(x,y,14,10,RED);gfx_rect(x+1,y+1,12,8,RED); }
+    return gfx_draw_string(x+18,y+1,label,GRAY)+14;
+}
+
+int map_key_box(int x,int y,unsigned int color,int stripes,const char* label) {
+    int i,j;
+    gfx_rect_fill(x,y,14,10,color);
+    if (stripes) { for (j=0;j<10;j++) { for (i=0;i<14;i++) { if ((i+j)%6==0) { gfx_put_pixel(x+i,y+j,SLAVEGREEN); } } } }
+    return gfx_draw_string(x+18,y+1,label,GRAY)+14;
 }
 
 int gui_nation_map(int year) {
-    int n,x,y,shown[OWNERS];
+    int grid[MAPROWS][MAPCOLS],n,x,y,col=0,row=0,shown[OWNERS];
     char text[300];
     gfx_draw_string(GRAPHLEFT,GRAPHTOP-15,"The country, and who has what",WHITE);
-    /* what's around the edges */
-    dotted_rect(GRAPHLEFT,GRAPHTOP,9*(TILEW+TILEGAP)-TILEGAP,TILEH,RED);
-    gfx_draw_string(GRAPHLEFT+8,GRAPHTOP+13,"British North America",RED);
-    dotted_rect(GRAPHLEFT,GRAPHTOP+7*(TILEH+TILEGAP),3*(TILEW+TILEGAP)-TILEGAP,TILEH,(year>=1821)?OLIVE:ORANGE);
-    gfx_draw_string(GRAPHLEFT+8,GRAPHTOP+7*(TILEH+TILEGAP)+13,(year>=1821)?"Mexico":"New Spain",(year>=1821)?OLIVE:ORANGE);
-    for (n=0;n<REGIONS;n++) { gui_tile(n); }
-    /* every owner on the map */
-    for (n=0;n<OWNERS;n++) { shown[n]=(n==OWNERUS); }
+    map_grid(grid);
+    map_draw(grid,year,0);
+    /* every country's name on its land */
+    for (n=0;n<OWNERS;n++) { shown[n]=0; }
     for (n=0;n<REGIONS;n++) { shown[nation.owner[n]]=1; }
-    x=GRAPHLEFT;y=GRAPHTOP+MAPROWS*(TILEH+TILEGAP)+6;
+    shown[OWNERBRITAIN]=1;shown[(year>=1821)?OWNERMEXICO:OWNERSPAIN]=1;
     for (n=0;n<OWNERS;n++) {
-        if (shown[n]) { legend_wrap(&x,&y,owner_colors[n],owner_names[n]); }
+        if (shown[n]&&map_middle(grid,n,year,&col,&row)) { map_words(col,row,tr(map_owner_name(n)),BLACK); }
     }
-    y+=16;
-    x=map_key(GRAPHLEFT,y,0,"State");
-    x=map_key(x,y,1,"Territory");
-    map_key(x,y,2,"Native land");
+    y=GRAPHTOP+MAPROWS*CELLH+6;
+    x=map_key_line(GRAPHLEFT,y,0,"Country border");
+    map_key_line(x,y,1,"Where the states end");
     y+=14;
-    x=map_key(GRAPHLEFT,y,3,"Slavery is legal");
-    x=map_key(x,y,4,"Fighting");
+    x=map_key_box(GRAPHLEFT,y,LANDGREEN,0,"Settled");
+    x=map_key_box(x,y,WILDGREEN,0,"Native land");
+    map_key_box(x,y,LANDGREEN,1,"Slavery is legal");
+    y+=14;
+    x=map_key_line(GRAPHLEFT,y,2,"Fighting");
     gfx_draw_string(x,y+1,"* Your farm",GOLD);
     y+=18;
     states_line(text);
+    return gfx_draw_wrapped(GRAPHLEFT,y,52,text,WHITE);
+}
+
+/* this year's rain over the same map, with the country lines on top */
+int gui_nation_weather(int year) {
+    int grid[MAPROWS][MAPCOLS],n,x,y,col,row,area,count,sum_col,sum_row,best,far,best_col=0,best_row=0;
+    unsigned int color;
+    char text[300];
+    gfx_draw_string(GRAPHLEFT,GRAPHTOP-15,"The weather this year, and who has what",WHITE);
+    map_grid(grid);
+    map_draw(grid,year,1);
+    /* every area's rain in the middle of it */
+    for (area=0;area<AREAS;area++) {
+        count=0;sum_col=0;sum_row=0;best=-1;
+        for (n=0;n<REGIONS;n++) {
+            if (region_table[n].section==area) { count++;sum_col+=region_table[n].col*10;sum_row+=region_table[n].row*10; }
+        }
+        if (count==0) { continue; }
+        for (n=0;n<REGIONS;n++) {
+            if (region_table[n].section!=area||n==REGOH) { continue; }
+            far=abs_val(region_table[n].col*10-sum_col/count)+abs_val(region_table[n].row*10-sum_row/count);
+            if (best<0||far<best) { best=far;best_col=region_table[n].col;best_row=region_table[n].row; }
+        }
+        color=rain_color(area);
+        text[0]='\0';text_add_int(text,weather.rain[area]);
+        map_words(best_col,best_row,text,light_color(color)?BLACK:WHITE);
+    }
+    /* Canada and Mexico, which nobody keeps the rain for */
+    col=0;row=0;
+    if (map_middle(grid,OWNERBRITAIN,year,&col,&row)&&grid[row][col]==MAPCANADA) { map_words(col,row,tr(map_owner_name(OWNERBRITAIN)),GRAY); }
+    n=(year>=1821)?OWNERMEXICO:OWNERSPAIN;
+    if (map_middle(grid,n,year,&col,&row)&&grid[row][col]==MAPMEXICO) { map_words(col,row,tr(owner_names[n]),GRAY); }
+    x=GRAPHLEFT;y=GRAPHTOP+MAPROWS*CELLH+6;
+    for (n=0;n<6;n++) { legend_wrap(&x,&y,rain_colors[n],rain_words[n]); }
+    y+=14;
+    x=map_key_line(GRAPHLEFT,y,0,"Country border");
+    map_key_line(x,y,1,"Where the states end");
+    y+=14;
+    x=map_key_line(GRAPHLEFT,y,2,"Fighting");
+    gfx_draw_string(x,y+1,"* Your farm",GOLD);
+    y+=18;
+    weather_line(text,year);
+    y=gfx_draw_wrapped(GRAPHLEFT,y,52,text,WHITE)+4;
+    return gfx_draw_wrapped(GRAPHLEFT,y,52,tr(weather_short),GRAY);
+}
+
+/* a rain line that skips the years from before the game kept track */
+void rain_series(const int* values,int count,unsigned int color) {
+    int i,x,y,drawn=0,last_x=0,last_y=0;
+    for (i=0;i<count;i++) {
+        if (values[i]<=0) { drawn=0;continue; }
+        x=graph_x(i,count);
+        y=graph_y(keep_between(values[i],0,200),0,200);
+        if (drawn) { gfx_line(last_x,last_y,x,y,color); }
+        if (count<=40||i==count-1) { gfx_rect_fill(x-1,y-1,3,3,color); }
+        last_x=x;last_y=y;drawn=1;
+    }
+}
+
+int gui_nation_rain(int year) {
+    int count=nation_points(year),i,x,y,w=bigger(GRAPHW/bigger(count,1),1),dust=0;
+    unsigned int color;
+    char text[300];
+    gui_graph_frame(0,200,50,"Rain every year, in percent of a usual year","",1800,count);
+    /* El Nino and La Nina years along the bottom, dust storm years along the top */
+    for (i=0;i<count&&i<GAMEYEARS;i++) {
+        x=keep_between(graph_x(i,count)-w/2,GRAPHLEFT+1,GRAPHLEFT+GRAPHW-1-w);
+        color=BLACK;
+        if (weather.past_enso[i]>=ENSOON) { color=ORANGE; }
+        if (weather.past_enso[i]<=-ENSOON) { color=CYAN; }
+        if (color!=BLACK&&weather.past_home[i]>0) { gfx_rect_fill(x,GRAPHTOP+GRAPHH-9,w,7,color); }
+        if (weather.past_dust[i]>0) { gfx_rect_fill(x,GRAPHTOP+2,w,7,BROWN);dust=1; }
+    }
+    rain_series(weather.past_plains,count,YELLOW);
+    rain_series(weather.past_home,count,GREEN);
+    y=GRAPHTOP+GRAPHH+20;
+    x=GRAPHLEFT;
+    legend_wrap(&x,&y,GREEN,"Rain here");
+    legend_wrap(&x,&y,YELLOW,"Rain on the Plains");
+    legend_wrap(&x,&y,ORANGE,"El Nino");
+    legend_wrap(&x,&y,CYAN,"La Nina");
+    if (dust) { legend_wrap(&x,&y,BROWN,"Dust storms"); }
+    y+=16;
+    weather_line(text,year);
     return gfx_draw_wrapped(GRAPHLEFT,y,52,text,WHITE);
 }
 
@@ -391,6 +694,8 @@ int gui_nation_wars() {
 void gui_nation_view(int view,int year) {
     switch (view) {
         case NATIONMAP: { gui_nation_map(year);break; }
+        case NATIONWEATHER: { gui_nation_weather(year);break; }
+        case NATIONRAIN: { gui_nation_rain(year);break; }
         case NATIONTENSION: { gui_nation_tension(year);break; }
         case NATIONWARS: { gui_nation_wars();break; }
         default: { gui_nation_taxes(year);break; }

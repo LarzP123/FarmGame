@@ -12,6 +12,7 @@ extern unsigned long my_strlen(const char* s);
 #include "bank.c"
 #include "thisyear.c"
 #include "history.c"
+#include "weather.c"
 
 /*
 How the market works:
@@ -23,7 +24,7 @@ How the market works:
 - After every harvest rival farmers look at the prices. About half of them switch to whatever paid the best (price squared, so they really chase it).
   They always chase last year's price, so if everybody piles into Corn the Corn price crashes the next year.
 - If food gets too expensive folks switch to other crops and people move away. Cheap food makes the town boom.
-- The weather changes how much everybody harvests.
+- The weather changes how much everybody harvests. weather.c has the rain all over the country and El Nino.
 - Random events can mess with all of it (see effects.c and events.c).
 If you watch the graphs you can see where the rivals are going and plant the other thing.
 */
@@ -101,7 +102,8 @@ struct market* create_market() {
     market->population=1000;
     market->growth=20;
     market->weather=100;
-    market->next_weather=rand_range(85,115);
+    weather_start();
+    market->next_weather=harvest_from_rain(weather.next_rain[AREAHOME]);
     market->food_index=100;
     market->rival_total=36;
     market->news_count=0;
@@ -218,7 +220,9 @@ void market_harvest(struct market* market,struct farm* farms,struct crop* crops,
     for (crop_n=0;crop_n<early_count;crop_n++) { add_news(market,early_news[crop_n],"",""); }
     early_count=0;crop_n=0;
     market->weather=effect_percent(effects,EFFECTWEATHER,ALLTARGETS,market->next_weather);
-    market->next_weather=rand_range(85,115);
+    /* next year gets decided now, all over the country. Only the Almanac knows */
+    weather_plan();
+    market->next_weather=harvest_from_rain(weather.next_rain[AREAHOME]);
     if (market->weather>=110) { add_news(market,"Great growing weather! Everybody harvested extra.","",""); }
     if (market->weather<=90) { add_news(market,"A rough growing season. Harvests came in light.","",""); }
 

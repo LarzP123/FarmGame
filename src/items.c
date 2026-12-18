@@ -290,6 +290,8 @@ void almanac_news(struct items* items,struct market* market) {
     } else {
         add_news(market,"Your Almanac says next year's weather will be pretty normal.","","");
     }
+    if (weather.next_enso>=ENSOON&&weather.enso<ENSOON) { add_news(market,tr("Your Almanac says El Nino is coming next year. Wet in the South and the West."),"",""); }
+    if (weather.next_enso<=-ENSOON&&weather.enso>-ENSOON) { add_news(market,tr("Your Almanac says La Nina is coming next year. The Plains could go dry."),"",""); }
 }
 
 /* builds a list of everything you own, like "Mule, Steel Plow, Aqueduct (Farm A B)" */

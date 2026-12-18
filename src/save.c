@@ -15,8 +15,9 @@ Saves are plain text with one thing per line, so you can open them up and look (
 The data file (datafile.c) goes along with every save the same way the log does.
 */
 
-#define SAVEVERSION 11 /* 2 added the History, 3 the County, 4 the Bank, 5 Steel and the machine makers, 6 the businesses, 7 the
-country, 8 the workers and your kids, 9 shipping, 10 it all went in one .csv with the data, 11 the game goes to 1922 */
+#define SAVEVERSION 12 /* 2 added the History, 3 the County, 4 the Bank, 5 Steel and the machine makers, 6 the businesses, 7 the
+country, 8 the workers and your kids, 9 shipping, 10 it all went in one .csv with the data, 11 the game goes to 1922, 12 the
+weather */
 #define LABORNUMS 23
 #define FREIGHTNUMS 28
 #define OLDGOODS 26   /* goods before version 5 */
@@ -423,6 +424,33 @@ void write_freight(void* file,char* line) {
     write_ints(file,line,"PASTBAND",freight.past_band,FREIGHTYEARS);
 }
 
+#define WEATHERNUMS 7
+
+void weather_nums(int* nums,int writing) {
+    int *fields[WEATHERNUMS];
+    int n;
+    fields[0]=&weather.enso;fields[1]=&weather.enso_last;fields[2]=&weather.next_enso;fields[3]=&weather.plowed;
+    fields[4]=&weather.dry_years;fields[5]=&weather.dust;fields[6]=&weather.dust_count;
+    for (n=0;n<WEATHERNUMS;n++) {
+        if (writing) { nums[n]=*fields[n]; } else { *fields[n]=nums[n]; }
+    }
+}
+
+void write_weather(void* file,char* line) {
+    int nums[WEATHERNUMS];
+    weather_nums(nums,1);
+    text_add(line,"WEATHER");
+    write_line(file,line);
+    write_ints(file,line,"WEATHERNUMS",nums,WEATHERNUMS);
+    write_ints(file,line,"RAIN",weather.rain,AREAS);
+    write_ints(file,line,"NEXTRAIN",weather.next_rain,AREAS);
+    write_ints(file,line,"PASTENSO",weather.past_enso,GAMEYEARS);
+    write_ints(file,line,"PASTHOME",weather.past_home,GAMEYEARS);
+    write_ints(file,line,"PASTPLAINS",weather.past_plains,GAMEYEARS);
+    write_ints(file,line,"PASTPLOWED",weather.past_plowed,GAMEYEARS);
+    write_ints(file,line,"PASTDUST",weather.past_dust,GAMEYEARS);
+}
+
 void write_nation(void* file,char* line) {
     int nums[14];
     nums[0]=nation.tension;nums[1]=nation.britain;nums[2]=nation.mexico;nums[3]=nation.tariff;
@@ -549,6 +577,7 @@ int write_save(struct game* game,const char* path) {
     write_nation(file,line);
     write_labor(file,line);
     write_freight(file,line);
+    write_weather(file,line);
     text_add(line,"END");
     write_line(file,line);
     save_marking=0;
@@ -753,6 +782,30 @@ void read_freight(struct reader* reader) {
     freight.gas=keep_between(freight.gas,50,160);
     /* saves from before the game went to 1922 get the paved roads the year they really came */
     if (freight.paved_year<=0) { freight.paved_year=1916; }
+}
+
+void read_weather(struct reader* reader) {
+    int nums[WEATHERNUMS],area;
+    weather_nums(nums,1);
+    read_ints(reader,"WEATHERNUMS",nums,WEATHERNUMS);
+    weather_nums(nums,0);
+    read_ints(reader,"RAIN",weather.rain,AREAS);
+    read_ints(reader,"NEXTRAIN",weather.next_rain,AREAS);
+    read_ints(reader,"PASTENSO",weather.past_enso,GAMEYEARS);
+    read_ints(reader,"PASTHOME",weather.past_home,GAMEYEARS);
+    read_ints(reader,"PASTPLAINS",weather.past_plains,GAMEYEARS);
+    read_ints(reader,"PASTPLOWED",weather.past_plowed,GAMEYEARS);
+    read_ints(reader,"PASTDUST",weather.past_dust,GAMEYEARS);
+    /* so a broken save can't make the weather go wild */
+    weather.enso=keep_between(weather.enso,-ENSOMAX,ENSOMAX);
+    weather.enso_last=keep_between(weather.enso_last,-ENSOMAX,ENSOMAX);
+    weather.next_enso=keep_between(weather.next_enso,-ENSOMAX,ENSOMAX);
+    weather.plowed=keep_between(weather.plowed,0,PLOWMAX);
+    weather.dust=keep_between(weather.dust,0,6);
+    for (area=0;area<AREAS;area++) {
+        weather.rain[area]=keep_between(weather.rain[area],30,180);
+        weather.next_rain[area]=keep_between(weather.next_rain[area],30,180);
+    }
 }
 
 /* version is the save's. Before version 5 there were fewer goods */
@@ -1063,6 +1116,16 @@ int read_save(struct game* game,const char* path) {
         freight_catch_up(game->year);
     }
     freight_loaded(&game->market->county,game->year);
+    /* saves from before version 12 didn't have the weather, so it starts out normal, with the Plains plowed as far as they're settled */
+    if (same_text(word,"WEATHER")) {
+        read_weather(&reader);
+        read_word(&reader,word,sizeof(word));
+    } else {
+        weather_defaults();
+        weather_plan();
+        weather.plowed=plains_settled()*8;
+    }
+    nation_prices(game->year-1);
     if (!same_text(word,"END")) { reader.broken=1; }
 
     mem_free(text);

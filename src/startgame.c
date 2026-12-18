@@ -43,6 +43,7 @@ int play_game(struct game* game,int* ans) {
         year_start(game->year);
         say("Year: ");print_int(game->year);say("\n");
         gui_basic_utils(game->money,game->year);
+        weather_year(game);
         nation_year(game,ans);
         labor_year(game,ans);
         freight_year(game,ans);
@@ -53,6 +54,7 @@ int play_game(struct game* game,int* ans) {
         makers_year(&game->items,game->market,game->year);
         tools_wear(game);
         game->money+=farm_growth_effects(game->farms,game->crops,game->effects,&game->items);
+        soil_weather(game);
         ship_season(game,ans);
         game->money-=expenses_effects(game->farms,game->effects,game->crops,&game->items);
         game->money-=nation_taxes(game);
