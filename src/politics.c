@@ -9,7 +9,8 @@ slavery, a President gets elected every 4 years, and now and then there's a war.
 way it goes, but every game rolls its own dice: the War of 1812 might not happen, Texas might stay its own country, the
 South might leave peacefully, or fewer states might leave. Once in a long while the North breaks away instead.
 
-- The map: 48 squares, one for every state there is by 1912, roughly where they are. Each one has an owner (the US,
+- The map: 49 squares, one for every state there is by 1912 roughly where they are, and South California, which stays
+  part of California unless Congress cuts it off. Each one has an owner (the US,
   France, Spain, Mexico, Britain, the Texas Republic, the Confederacy...) and, if it's American, a status: Native land
   (American Indian nations live there and the US claims it), a Territory, or a State.
 - Tension: how angry the North and the South are at each other, from 0 to 100. Slave states and free states coming in
@@ -29,7 +30,7 @@ nation_step only changes the country. nation_year runs it and then does everythi
 makes everything happen the year it really did, for old saves and for checking the numbers.
 */
 
-#define REGIONS 48
+#define REGIONS 49
 #define NOREGION -1
 #define NATIONYEARS GAMEYEARS
 #define TELLMAX 14
@@ -117,6 +118,7 @@ makes everything happen the year it really did, for old saves and for checking t
 #define REGGA 45
 #define REGTX 46
 #define REGFL 47
+#define REGSO 48   /* South California, below 36 30' */
 
 struct region_info {
     const char* abbr;
@@ -178,7 +180,8 @@ const struct region_info region_table[REGIONS]={
     { "AL","Alabama",6,6,SECDEEP,SLAVEYES,OWNERUS,STATUSNATIVE,1817,1819 },
     { "GA","Georgia",7,6,SECDEEP,SLAVEYES,OWNERUS,STATUSSTATE,0,1788 },
     { "TX","Texas",3,7,SECDEEP,SLAVEYES,OWNERSPAIN,STATUSNATIVE,0,1845 },
-    { "FL","Florida",7,7,SECDEEP,SLAVEYES,OWNERSPAIN,STATUSNATIVE,1822,1845 }
+    { "FL","Florida",7,7,SECDEEP,SLAVEYES,OWNERSPAIN,STATUSNATIVE,1822,1845 },
+    { "SO","South California",0,5,SECWEST,SLAVEEITHER,OWNERSPAIN,STATUSNATIVE,1850,1858 }
 };
 
 /* the regions in home_table, in the same order */
@@ -502,6 +505,9 @@ struct nation {
     int canada;    /* CANADABRITISH, CANADAWEST or CANADAALL */
     int nueces;    /* 1 if Mexico has Texas south of the Nueces River, instead of the border being the Rio Grande */
     int gila_mexico; /* 1 if the desert south of the Gila River is still Mexico's */
+    int notch_to;  /* the state Utah's northeast corner is in: Wyoming, Utah (a perfect rectangle), or NOREGION till it's decided */
+    int texas_cut; /* 1 if Texas gave New Mexico the land west of the Pecos River, plus 2 if it gave the Panhandle too */
+    int baja;      /* 1 if Baja California is American, part of California */
     int past_tension[NATIONYEARS];
     int past_tariff[NATIONYEARS];
     int past_free[NATIONYEARS];
@@ -632,12 +638,20 @@ void canada_purchase() {
 
 /* the Mormon settlers around the Great Salt Lake start their own country. It's rare */
 void deseret(int year,const char* why) {
-    int was=nation.owner[REGUT];
+    int was=nation.owner[REGUT],south=0,sea=0;
     if (nation.happened[THINGDESERET]) { return; }
     nation.happened[THINGDESERET]=year;
     nation.owner[REGUT]=OWNERDESERET;nation.status[REGUT]=STATUSTERRITORY;
     if (nation.owner[REGNV]==was&&nation.status[REGNV]!=STATUSSTATE) { nation.owner[REGNV]=OWNERDESERET;nation.status[REGNV]=STATUSTERRITORY; }
-    nation_say("Deseret",GOLD,1,why," Their country is called Deseret.",NULL,NULL);
+    /* the Deseret the Mormons asked for went all the way down to Mexico, and out to the sea at San Diego */
+    if (nation.owner[REGAZ]==was&&nation.status[REGAZ]!=STATUSSTATE&&rand_range(1,100)<=50) {
+        nation.owner[REGAZ]=OWNERDESERET;nation.status[REGAZ]=STATUSTERRITORY;south=1;
+        if (nation.part_of[REGSO]==NOREGION&&nation.owner[REGSO]==was&&nation.status[REGSO]!=STATUSSTATE&&rand_range(1,100)<=40) {
+            nation.owner[REGSO]=OWNERDESERET;nation.status[REGSO]=STATUSTERRITORY;sea=1;
+        }
+    }
+    nation_say("Deseret",GOLD,1,why," Their country is called Deseret.",
+        sea?"It runs all the way south to Mexico, and out to the sea at San Diego.":(south?"It runs all the way south to Mexico.":NULL),NULL);
 }
 
 /* 1 if the US won a kind of war */
@@ -693,7 +707,8 @@ void nation_start() {
     /* Maine is still part of Massachusetts, and West Virginia part of Virginia */
     nation.part_of[REGME]=REGMA;nation.joined[REGME]=0;
     nation.part_of[REGWV]=REGVA;nation.joined[REGWV]=0;
-    nation.up_to=REGMI;nation.shore_to=REGVA;nation.gila_mexico=1;
+    nation.part_of[REGSO]=REGCA;nation.joined[REGSO]=0; /* and South California part of California */
+    nation.up_to=REGMI;nation.shore_to=REGVA;nation.gila_mexico=1;nation.notch_to=NOREGION;
     nation.slip[home_region()]=0; /* your farm's state comes in about when it really did */
     nation.tension=15;
     nation.britain=40;
@@ -772,6 +787,13 @@ void native_end(int kind,int won) {
 /* the US gets the Southwest from Mexico */
 void take_southwest();
 
+/* now and then the US takes Baja California too, and it goes in with California */
+void take_baja(int odds) {
+    if (nation_history||nation.baja||rand_range(1,100)>odds) { return; }
+    nation.baja=1;
+    nation_say("Baja California",GOLD,0,"The US took Baja California too. It's part of California now.",NULL,NULL,NULL);
+}
+
 /* what the US takes after winning the Mexican War. Texas goes to the Rio Grande. The South wants as much as it can get for
 slavery to grow into, and the North mostly wants California. The border goes along the Gila River, unless the South
 gets its way. Returns 1 if Mexico kept Arizona and New Mexico, 2 if the US got the land south of the Gila too */
@@ -784,6 +806,7 @@ int mexican_cession() {
         return 1;
     }
     take_southwest();
+    take_baja((nation.lean==LEANSOUTH)?18:((nation.lean==LEANMIDDLE)?7:2));
     if (!nation_history&&nation.lean==LEANSOUTH&&rand_range(1,100)<=25) { nation.gila_mexico=0;return 2; }
     return 0;
 }
@@ -848,7 +871,7 @@ void conflict_finish(int slot,int year,int outcome) {
             }
             break;
         }
-        case CMEXICO2: { if (outcome==OUTWON) { take_southwest();nation.nueces=0;nation.gila_mexico=0; } break; }
+        case CMEXICO2: { if (outcome==OUTWON) { take_southwest();nation.nueces=0;nation.gila_mexico=0;take_baja(25); } break; }
         case CTRENT: { nation.britain=40;break; }
         case CWORLDWAR: {
             /* the US coming in ends it. Prices come down slowly for a couple of years, then fast */
@@ -1200,6 +1223,33 @@ void nation_lands(int year) {
 }
 
 /* a free or slave state coming in. Coming in uneven makes the side that's behind angry */
+/* Congress cuts California in two at 36 30', the old Missouri Compromise line, so the south half can vote on slavery.
+The South wanted it */
+void california_split(int year) {
+    int odds;
+    if (nation_history||nation.part_of[REGSO]!=REGCA) { return; }
+    switch (nation.lean) {
+        case LEANSOUTH: { odds=25;break; }
+        case LEANMIDDLE: { odds=9;break; }
+        default: { odds=3;break; }
+    }
+    if (rand_range(1,100)>odds) { return; }
+    nation.part_of[REGSO]=NOREGION;
+    nation.owner[REGSO]=nation.owner[REGCA];nation.status[REGSO]=STATUSTERRITORY;
+    nation.slave[REGSO]=(nation.lean==LEANSOUTH&&!nation.happened[THINGFREEDOM]);
+    nation.tension+=4;
+    nation_say("South California",ORANGE,0,"Congress cut California in two at the old Missouri Compromise line. South California is a territory of its own, and it can vote on slavery.",NULL,NULL,NULL);
+}
+
+/* Utah comes out a perfect rectangle if it keeps its northeast corner. Congress mostly gave it to Wyoming, and gives it
+for sure if the Mormons gave it trouble. It's decided when Wyoming is organized or one of them is a state */
+void utah_corner() {
+    int odds=is_state(REGUT)?75:35;
+    if (nation_history||nation.notch_to!=NOREGION) { return; }
+    if (nation.tried[CUTAH]||nation.happened[THINGDESERET]) { odds=5; }
+    nation.notch_to=(nation.owner[REGUT]==OWNERUS&&rand_range(1,100)<=odds)?REGUT:REGWY;
+}
+
 void admit(int region,int year) {
     int free_before=count_states(0),slave_before=count_states(1),gap_before,gap_after;
     int slave=region_table[region].slave;
@@ -1213,6 +1263,8 @@ void admit(int region,int year) {
         }
     }
     if (nation.happened[THINGFREEDOM]) { slave=SLAVEFREE; }
+    if (region==REGCA) { california_split(year); }
+    if (region==REGUT||region==REGWY) { utah_corner(); }
     nation.status[region]=STATUSSTATE;
     nation.slave[region]=(slave==SLAVEYES);
     nation.joined[region]=year;
@@ -1276,6 +1328,7 @@ void nation_states(int year) {
             &&nation_roll(35,year==region_table[n].organize)) {
             nation.status[n]=STATUSTERRITORY;
             nation.slave[n]=(region_table[n].slave==SLAVEYES&&!nation.happened[THINGFREEDOM]);
+            if (n==REGWY) { utah_corner(); }
             nation_say(region_table[n].name,CYAN,0,region_table[n].name," is a territory now.",NULL,NULL);
         } else if (nation.status[n]==STATUSTERRITORY&&year>=when(region_table[n].statehood,n)
             &&nation_roll(40,year==region_table[n].statehood)) {
@@ -1289,6 +1342,22 @@ void nation_states(int year) {
         nation.part_of[REGME]=NOREGION;nation.joined[REGME]=year;
         nation_say("Maine",BLUE,0,"Maine split off from Massachusetts and became a state.",NULL,NULL,NULL);
     }
+}
+
+/* in the Compromise of 1850 Texas can give up some of what it claims to New Mexico, for the US paying off its debts. The
+North pushes for it, since less of Texas means less slave land */
+void texas_smaller() {
+    int odds;
+    if (nation_history||nation.texas_cut||nation.owner[REGTX]!=OWNERUS||nation.owner[REGNM]!=OWNERUS) { return; }
+    switch (nation.lean) {
+        case LEANNORTH: case LEANFREESOIL: { odds=40;break; }
+        case LEANMIDDLE: { odds=18;break; }
+        default: { odds=4;break; }
+    }
+    if (rand_range(1,100)>odds) { return; }
+    nation.texas_cut=1+(rand_range(1,100)<=35?2:0);
+    nation.debt+=5;nation.tension+=3;
+    nation_say("Texas",ORANGE,0,(nation.texas_cut==3)?"Texas gave New Mexico everything west of the Pecos River and the Panhandle too, and the US paid off Texas's old debts for it.":"Texas gave New Mexico everything west of the Pecos River, and the US paid off Texas's old debts for it.",NULL,NULL,NULL);
 }
 
 /* the tariff, every few years when Congress fights about it */
@@ -1377,6 +1446,7 @@ void nation_tension(int year,int cotton_pct) {
         nation.tension-=15;
         if (nation.owner[REGCA]==OWNERUS&&nation.status[REGCA]!=STATUSSTATE) { nation.status[REGCA]=STATUSTERRITORY;admit(REGCA,year); }
         nation_say("Compromise of 1850",GREEN,1,"California came in free, and a new law makes the North send back people who escaped slavery. Nobody's happy.",NULL,NULL,NULL);
+        texas_smaller();
     }
     if (nation.happened[THINGLINE]&&!nation.happened[THINGKANSAS]&&year>=1852&&nation_roll(30,year==1854)) {
         nation.happened[THINGKANSAS]=year;

@@ -391,21 +391,24 @@ int map_look(int region) {
 #define QUEBECOWNER OWNERS  /* not one of politics.c's owners: Quebec on its own */
 #define MAPOWNERS (OWNERS+1)
 
-/* the region a piece of land is in. The Upper Peninsula and the Eastern Shore can end up in the state next door, and
-south Texas and the desert south of the Gila can end up in Mexico */
+/* the region a piece of land is in. The Upper Peninsula, the Eastern Shore, Utah's corner and west Texas can end up in the
+state next door, south Texas and the desert south of the Gila in Mexico, and Baja California in the US */
 int piece_square(int piece) {
     if (piece<0) { return MAPSEA; }
     if (piece==MAPUPPIECE) { return nation.up_to; }
     if (piece==MAPSHOREPIECE) { return nation.shore_to; }
     if (piece==MAPNUECESPIECE&&nation.nueces) { return MAPMEXICO; }
     if ((piece==MAPGILAAZPIECE||piece==MAPGILANMPIECE)&&nation.gila_mexico) { return MAPMEXICO; }
+    if (piece==MAPNOTCHPIECE&&nation.notch_to==REGUT) { return REGUT; }
+    if ((piece==MAPWESTTEXASPIECE&&(nation.texas_cut&1))||(piece==MAPPANHANDLEPIECE&&(nation.texas_cut&2))) { return REGNM; }
+    if ((piece==MAPBAJAPIECE||piece==MAPBAJASURPIECE)&&nation.baja) { return REGSO; } /* South California, which is mostly part of California */
     return map_pieces[piece].square;
 }
 
 /* which province of Canada or state of Mexico a piece of land is, or -1 for the US. South Texas and the desert south of
 the Gila go to the Mexican state next door when they're Mexico's */
 int piece_province(int piece) {
-    if (piece<0) { return -1; }
+    if (piece<0||((piece==MAPBAJAPIECE||piece==MAPBAJASURPIECE)&&nation.baja)) { return -1; }
     if (piece==MAPNUECESPIECE) { return nation.nueces?MAPTAMAULIPAS:-1; }
     if (piece==MAPGILAAZPIECE) { return nation.gila_mexico?MAPSONORA:-1; }
     if (piece==MAPGILANMPIECE) { return nation.gila_mexico?MAPCHIHUAHUA:-1; }

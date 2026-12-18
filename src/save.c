@@ -486,14 +486,15 @@ void write_exchange(void* file,char* line) {
 }
 
 void write_nation(void* file,char* line) {
-    int nums[19];
+    int nums[22];
     nums[0]=nation.tension;nums[1]=nation.britain;nums[2]=nation.mexico;nums[3]=nation.tariff;
     nums[4]=nation.war_extra;nums[5]=nation.war_slow;nums[6]=nation.debt;nums[7]=nation.tax;
     nums[8]=nation.split;nums[9]=nation.lean;nums[10]=nation.embargo;nums[11]=nation.conflict_count;nums[12]=nation.bonds;nums[13]=nation.bond_war;
     nums[14]=nation.up_to;nums[15]=nation.shore_to;nums[16]=nation.canada;nums[17]=nation.nueces;nums[18]=nation.gila_mexico;
+    nums[19]=nation.notch_to;nums[20]=nation.texas_cut;nums[21]=nation.baja;
     text_add(line,"NATION");
     write_line(file,line);
-    write_ints(file,line,"NATIONNUMS",nums,19);
+    write_ints(file,line,"NATIONNUMS",nums,22);
     write_ints(file,line,"OWNER",nation.owner,REGIONS);
     write_ints(file,line,"STATUS",nation.status,REGIONS);
     write_ints(file,line,"SLAVE",nation.slave,REGIONS);
@@ -734,10 +735,10 @@ void read_businesses(struct reader* reader,struct game* game) {
 
 /* after the NATION tag */
 void read_nation(struct reader* reader) {
-    int n,nums[19];
+    int n,nums[22];
     /* saves from before version 15 have the borders where they really are, and Canada British */
-    nums[14]=REGMI;nums[15]=REGVA;nums[16]=CANADABRITISH;nums[17]=0;nums[18]=0;
-    read_ints(reader,"NATIONNUMS",nums,19);
+    nums[14]=REGMI;nums[15]=REGVA;nums[16]=CANADABRITISH;nums[17]=0;nums[18]=0;nums[19]=REGWY;nums[20]=0;nums[21]=0;
+    read_ints(reader,"NATIONNUMS",nums,22);
     nation.tension=nums[0];nation.britain=nums[1];nation.mexico=nums[2];nation.tariff=nums[3];
     nation.war_extra=nums[4];nation.war_slow=nums[5];nation.debt=nums[6];nation.tax=nums[7];
     nation.split=nums[8];nation.lean=nums[9];nation.embargo=nums[10];
@@ -748,6 +749,8 @@ void read_nation(struct reader* reader) {
     nation.shore_to=(nums[15]==REGMD)?REGMD:REGVA;
     nation.canada=keep_between(nums[16],CANADABRITISH,CANADAALL);
     nation.nueces=(nums[17]!=0);nation.gila_mexico=(nums[18]!=0);
+    nation.notch_to=(nums[19]==REGUT||nums[19]==NOREGION)?nums[19]:REGWY;
+    nation.texas_cut=keep_between(nums[20],0,3);nation.baja=(nums[21]!=0);
     read_ints(reader,"OWNER",nation.owner,REGIONS);
     read_ints(reader,"STATUS",nation.status,REGIONS);
     read_ints(reader,"SLAVE",nation.slave,REGIONS);
