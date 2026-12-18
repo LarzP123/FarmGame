@@ -52,6 +52,7 @@ int play_game(struct game* game,int* ans) {
         year_events_done();
         market_harvest(game->market,game->farms,game->crops,game->effects,game->year);
         makers_year(&game->items,game->market,game->year);
+        exchange_year(game);
         tools_wear(game);
         game->money+=farm_growth_effects(game->farms,game->crops,game->effects,&game->items);
         soil_weather(game);

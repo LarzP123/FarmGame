@@ -359,6 +359,7 @@ void new_game_setup(struct game* game,int* ans) {
     nation_prices(1799);
     labor_start();
     freight_start();
+    exchange_start();
     new_game(game);
     pick=menu_screen("How long do you want to farm?","",length_options,length_abouts,3,ans);
     game->last_year=length_last_years[pick-1];
@@ -386,7 +387,7 @@ const int rank_worth[RANKCOUNT]={ 0,300,1500,6000,20000,50000,0 }; /* for a whol
 
 /* war bonds the government hasn't paid back yet count too */
 int net_worth(struct game* game) {
-    return game->money+50*count_farms(game->farms)+nation.bonds;
+    return game->money+50*count_farms(game->farms)+nation.bonds+shares_worth();
 }
 
 int game_rank(struct game* game) {

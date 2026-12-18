@@ -72,7 +72,8 @@ const char* ledger_names[LEDGERLINES]={
     "Loans paid back","Interest paid","Interest on deposits","Bank dividends","Lost in bank failures","Put into a new bank"
 };
 
-int reserve_on=0; /* 1 once there's a Federal Reserve. politics.c sets it */
+int reserve_on=0;
+int panic_year=0; /* the year of the last bank panic. The exchange crashes with it. Not saved, it only matters that year */ /* 1 once there's a Federal Reserve. politics.c sets it */
 
 /* about what prices did around the country in the 1800s, with 1000 as 1800, without the wars. politics.c puts the wars
 on top with war_level. It goes in a straight line between these */

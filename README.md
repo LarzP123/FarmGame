@@ -159,6 +159,34 @@ win ribbons at the county fair.
 - What you pay goes to the Iron Miners, Steelworkers, Lumberjacks and Coal Miners for the materials, and to the
 Blacksmiths for the rest. Who Makes the Machines in the Tools aisle has every maker's reputation over the years.
 
+## The Exchange
+
+The Bank screen has an Exchange button, for buying shares in companies and selling crops ahead of the harvest.
+
+- **Companies:** the bank in town, the railroad, the 3 machine makers, and later a steel company (1856), an oil company (1859)
+  and a motor car company. The steel and oil companies get a different name every game.
+- **Dividends:** every company pays out of what it really made that year.
+  - The bank pays out of what it paid its owners, and those dollars come out of the rich people in town.
+  - The railroad pays out of its markup, and more once it reaches town.
+  - The makers pay out of their profit and reputation.
+  - Steel does better in a war in Europe, oil with the price of gasoline and the number of cars, and motor cars once the
+    roads are paved.
+- **Share prices:** a share is worth its usual dividend over the bank rate of the last few years, plus a bit for the risk,
+  and more for a company that's still growing.
+  - What people pay swings with their mood. A few good years make them pay more and more, until the bubble pops.
+  - A bank panic knocks every share down. A bank that fails takes its own shares to $0.
+  - When every share is way up at once, the whole exchange can crash and every share falls by half. A crash scares people,
+    and the next year the bank in town can have a run on it.
+- **Buying and selling:** shares go 10 at a time and the broker in town takes 2%. You can own up to half of the bank. The
+  Shares view has every price, dividend and what yours are worth, and Share Prices graphs every company every year.
+- **Futures** (from 1848, when the Board of Trade opens): sell a load of a crop now for next year's harvest at what the
+  Grain Exchange guesses it'll sell for.
+  - At the harvest you get the difference if the price went down, and pay it if it went up.
+  - You can sell one load ahead for every farm you have.
+  - The Grain Exchange reads about El Nino and La Nina in the papers, but only the Almanac knows next year's weather.
+- Your shares count toward your net worth. Dividends and futures that made money show in the Year Report as "Shares and
+  futures", and futures that lost money show as a cost.
+
 # The Nation
 
 Your farm is in Ohio, and the country around it changes every year. Everything for it is in `src/politics.c`, and the Nation
@@ -443,7 +471,7 @@ money and a good year behind it, and says no to every event. The Year Report sti
 graphs. Hit Enter (or Continue) for the next year, type `end` (or click Skip to End) to play straight to the end, or type
 `menu` to go back to the main menu.
 
-Every game, played or watched, writes `farmgame_data.csv` next to the game with one row a year. It has about 300 columns:
+Every game, played or watched, writes `farmgame_data.csv` next to the game with one row a year. It has about 330 columns:
 - your money, net worth, farms and debt;
 - the town's people and rival farms;
 - the bank: rates, inflation, the price level, M0 to M3, velocity and loans;
@@ -459,7 +487,9 @@ Every game, played or watched, writes `farmgame_data.csv` next to the game with 
 - every machine maker's reputation, materials and profit. The makers are different every game, so they're Maker 1 (the one
 that usually uses cheap stuff), Maker 2 (regular) and Maker 3 (the best);
 - the weather: El Nino (above 0 is El Nino, under 0 La Nina, 10 or more either way counts), the rain in all 8 parts of the
-country in percent of a usual year, how much of the Plains is plowed up, and 1 in a dust storm year.
+country in percent of a usual year, how much of the Plains is plowed up, and 1 in a dust storm year;
+- the exchange: every company's share price and dividend in $ a share and how many shares you have (by what the company is,
+since the names change every game), what your shares are worth, the loads you've sold ahead, and 1 in a crash year.
 
 Money is in dollars, prices are $ a load like the Goods table, amounts are bushels and rates are percents. Every save is this
 same file with the game added at the bottom (see Saving), and loading a game brings its rows back. A save from an older

@@ -483,6 +483,7 @@ void event_bank_panic(struct game* game,const struct event_info* event,int* ans,
         text_add(text," Good thing you didn't have any money in it.");
     }
     if (guess_county!=NULL) { guess_county->bank.panic=1; }
+    panic_year=game->year;
     game->effects=add_effect(game->effects,EFFECTLANDPRICE,2,-15,ALLTARGETS,"Bank Panic");
     tell_event(event,text,ans);
 }

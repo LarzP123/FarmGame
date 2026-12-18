@@ -159,6 +159,15 @@ void data_columns(char* line,struct game* game,int names) {
     for (n=0;n<AREAS;n++) { data_column(line,names,area_names[n],"Rain",DATAINT,weather.rain[n]); }
     data_column(line,names,"Plains Plowed","",DATAINT,weather.plowed);
     data_column(line,names,"Dust Storms","",DATAINT,weather.dust>0);
+    /* the exchange. Companies go by what they are, since their names are different every game. 0 before it opens */
+    for (n=0;n<STOCKCOUNT;n++) {
+        data_column(line,names,stock_table[n].kind,"Share Price",DATAHUNDREDTHS,exchange.price[n]);
+        data_column(line,names,stock_table[n].kind,"Dividend",DATAHUNDREDTHS,exchange.dividend[n]);
+        data_column(line,names,stock_table[n].kind,"Your Shares",DATAINT,exchange.owned[n]);
+    }
+    data_column(line,names,"Shares Worth","",DATAINT,shares_worth());
+    data_column(line,names,"Futures Loads","",DATAINT,futures_loads());
+    data_column(line,names,"Exchange Crash","",DATAINT,exchange.crash_year==game->year);
     text_add(line,"\n");
 }
 

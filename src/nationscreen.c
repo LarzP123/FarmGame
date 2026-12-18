@@ -1,7 +1,7 @@
 #ifndef NATIONSCREEN
 #define NATIONSCREEN
 
-#include "bankscreen.c"
+#include "exchangescreen.c"
 
 /*
 The Nation screens: the country your farm is in. The Town menu has a Nation button, and so do the tabs.
