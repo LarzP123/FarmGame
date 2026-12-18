@@ -1599,7 +1599,7 @@ const struct phrase phrases[]={
     { "at","a","a","zu" },
     { "State Lines","Lineas de estados","Lignes des Etats","Staatsgrenzen" },
     { "Show or hide the lines between the states","Mostrar u ocultar las lineas entre los estados","Montrer ou cacher les lignes entre les Etats","Die Linien zwischen den Staaten zeigen oder verstecken" },
-    { "The maps show every state now","Los mapas muestran cada estado ahora","Les cartes montrent chaque Etat maintenant","Die Karten zeigen jetzt jeden Staat" },
+    { "The maps show every state and province now","Los mapas muestran cada estado y provincia ahora","Les cartes montrent chaque Etat et province maintenant","Die Karten zeigen jetzt jeden Staat und jede Provinz" },
     { "The maps show just the countries now","Los mapas muestran solo los paises ahora","Les cartes montrent seulement les pays maintenant","Die Karten zeigen jetzt nur die Lander" },
     { "Claimed by Britain and the US","Reclamado por Gran Bretana y EEUU","Revendique par la Grande-Bretagne et les USA","Von Britannien und den USA beansprucht" },
     { "voted to dig a canal from the river to the Great Lakes. It'll take a few years","voto cavar un canal del rio a los Grandes Lagos. Tardara unos anos","a vote de creuser un canal de la riviere aux Grands Lacs. Cela prendra quelques annees","hat beschlossen, einen Kanal vom Fluss zu den Grossen Seen zu graben. Das dauert ein paar Jahre" },

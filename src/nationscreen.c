@@ -402,6 +402,30 @@ int piece_square(int piece) {
     return map_pieces[piece].square;
 }
 
+/* which province of Canada or state of Mexico a piece of land is, or -1 for the US. South Texas and the desert south of
+the Gila go to the Mexican state next door when they're Mexico's */
+int piece_province(int piece) {
+    if (piece<0) { return -1; }
+    if (piece==MAPNUECESPIECE) { return nation.nueces?MAPTAMAULIPAS:-1; }
+    if (piece==MAPGILAAZPIECE) { return nation.gila_mexico?MAPSONORA:-1; }
+    if (piece==MAPGILANMPIECE) { return nation.gila_mexico?MAPCHIHUAHUA:-1; }
+    return map_pieces[piece].province;
+}
+
+/* the place a piece of land is in, to know where to draw the inner lines: its state, or its province */
+int piece_place(int piece) {
+    if (piece<0) { return -1; }
+    if (piece_province(piece)>=0) { return REGIONS+piece_province(piece); }
+    return map_look(piece_square(piece));
+}
+
+/* the color of this year's rain on a piece of land. Nobody keeps the rain in Canada and Mexico, so they get the rain of
+the part of the US next door */
+unsigned int piece_rain_color(int piece) {
+    if (piece_province(piece)>=0) { return rain_color(province_areas[piece_province(piece)]); }
+    return (piece_square(piece)>=0)?rain_color(region_table[piece_square(piece)].section):NODATA;
+}
+
 int map_owner(int square,int year) {
     if (square==MAPCANADA||square==MAPMARITIMES) { return (nation.canada==CANADABRITISH)?OWNERBRITAIN:OWNERUS; }
     if (square==MAPQUEBEC) {
@@ -428,9 +452,11 @@ void map_lines(int year) {
     for (pass=0;pass<4;pass++) {
         for (n=0;n<MAPCHAINS;n++) {
             chain=&map_chains[n];side_1=piece_square(chain->piece_1);side_2=piece_square(chain->piece_2);
-            if (side_1==side_2) { continue; } /* the Upper Peninsula, say, in Wisconsin */
+            /* the Upper Peninsula, say, in Wisconsin */
+            if (side_1==side_2&&piece_province(chain->piece_1)==piece_province(chain->piece_2)) { continue; }
             if (pass==0&&side_2==MAPSEA) { map_chain_line(chain,1,0,COASTGREEN); }
-            if (pass==0&&map_state_lines&&side_1>=0&&side_2>=0&&map_look(side_1)!=map_look(side_2)) { map_chain_line(chain,1,0,STATEGREEN); }
+            /* the lines between the states, and the provinces of Canada and the states of Mexico, whoever has them */
+            if (pass==0&&map_state_lines&&side_2!=MAPSEA&&piece_place(chain->piece_1)!=piece_place(chain->piece_2)) { map_chain_line(chain,1,0,STATEGREEN); }
             if (side_2==MAPSEA||map_owner(side_1,year)!=map_owner(side_2,year)) {
                 if (pass==2&&side_2!=MAPSEA) { map_chain_line(chain,BORDERWIDTH,0,BLACK); }
             }
@@ -499,7 +525,7 @@ void map_draw(int year,int rain) {
     gfx_rect_fill(GRAPHLEFT,GRAPHTOP,MAPW,MAPH,NAVY);
     for (n=0;n<MAPPIECES;n++) {
         square=piece_square(n);
-        if (rain) { color=(square>=0)?rain_color(region_table[square].section):NODATA; }
+        if (rain) { color=piece_rain_color(n); }
         else { color=(square>=0&&nation.status[map_look(square)]==STATUSNATIVE)?WILDGREEN:LANDGREEN; }
         map_fill(&map_pieces[n],color,!rain&&square>=0&&nation.slave[map_look(square)]&&nation.status[map_look(square)]!=STATUSNATIVE);
     }
@@ -573,10 +599,10 @@ int gui_nation_weather(int year) {
         text[0]='\0';text_add_int(text,weather.rain[area]);
         map_words(best_x,best_y,text,light_color(color)?BLACK:WHITE);
     }
-    /* Canada and Mexico, which nobody keeps the rain for */
-    if (map_owner(MAPCANADA,year)==OWNERBRITAIN) { map_words(CANADASPOTX,CANADASPOTY,tr(map_owner_name(OWNERBRITAIN)),GRAY); }
-    if (map_owner(MAPQUEBEC,year)==QUEBECOWNER) { map_words(QUEBECSPOTX,QUEBECSPOTY,tr(map_owner_name(QUEBECOWNER)),GRAY); }
-    map_words(MEXICOSPOTX,MEXICOSPOTY,tr(owner_names[map_owner(MAPMEXICO,year)]),GRAY);
+    /* the names of the countries next door, on their own rain */
+    if (map_owner(MAPCANADA,year)==OWNERBRITAIN) { map_words(CANADASPOTX,CANADASPOTY,tr(map_owner_name(OWNERBRITAIN)),light_color(rain_color(province_areas[CANADASPOTPROVINCE]))?BLACK:WHITE); }
+    if (map_owner(MAPQUEBEC,year)==QUEBECOWNER) { map_words(QUEBECSPOTX,QUEBECSPOTY,tr(map_owner_name(QUEBECOWNER)),light_color(rain_color(province_areas[QUEBECSPOTPROVINCE]))?BLACK:WHITE); }
+    map_words(MEXICOSPOTX,MEXICOSPOTY,tr(owner_names[map_owner(MAPMEXICO,year)]),light_color(rain_color(province_areas[MEXICOSPOTPROVINCE]))?BLACK:WHITE);
     x=GRAPHLEFT;y=GRAPHTOP+MAPH+6;
     for (n=0;n<6;n++) { legend_wrap(&x,&y,rain_colors[n],rain_words[n]); }
     y+=14;
@@ -783,7 +809,7 @@ void nation_menu(struct game* game,int* ans) {
             if (*ans-1==NATIONSTATELINES) {
                 /* the lines go on both maps, so show the map if you're looking at something else */
                 map_state_lines=!map_state_lines;
-                say(tr(map_state_lines?"The maps show every state now.":"The maps show just the countries now."));say("\n");
+                say(tr(map_state_lines?"The maps show every state and province now.":"The maps show just the countries now."));say("\n");
                 if (view!=NATIONWEATHER) { view=NATIONMAP; }
             } else {
                 view=*ans-1;
