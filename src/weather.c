@@ -2,16 +2,16 @@
 #define WEATHER
 
 #include "initfarmsetup.c"
-#include "bank.c"
+#include "home.c"
 
 /*
 The weather around the country. Every year each of the 8 parts of the country gets its own rain, and the Pacific swings
 back and forth between El Nino and La Nina every few years.
-- El Nino: the Pacific is warm. The South and the West get wetter, the Plains a bit wetter, and Ohio a little better.
+- El Nino: the Pacific is warm. The South and the West get wetter, the Plains a bit wetter, and the Northwest a little better.
 - La Nina: the Pacific is cold. The Plains and the South go dry, and the Plains go drier than the rest. Droughts on the
   Plains last, since dry ground makes the next year drier too.
-- Next year's weather is already decided at the harvest, so the Almanac can tell you about it. Ohio's rain is your
-  harvest: more rain is a better year, but a drought or a flood is a bad one.
+- Next year's weather is already decided at the harvest, so the Almanac can tell you about it. The rain where your
+  farm is is your harvest: more rain is a better year, but a drought or a flood is a bad one.
 - Rain on the Plains moves what Wheat and Corn sell for back east, and rain in the Deep South moves Cotton.
 - The Plains get plowed up as they fill with farms, and a lot faster when wheat sells high, like in a war in Europe.
   Plowed-up Plains plus two dry years in a row is dust storms: the dirt blows away. Wheat gets pricey back east, families
@@ -25,8 +25,6 @@ events.c has the news and the pop-ups. The Weather view on the Nation screen has
 #define LASTYEAR 1921       /* the last year of the longest game. It's 1922 when you retire */
 #define GAMEYEARS (LASTYEAR-1800+2) /* 1800 to the year you retire */
 #define AREAS 8             /* the same parts of the country as the SEC numbers in politics.c */
-#define AREAHOME 2          /* the Northwest, with Ohio and your farm in it */
-#define AREAPLAINS 3
 #define AREADEEP 7
 #define ENSOON 10           /* El Nino at this or more, La Nina at minus this or less */
 #define ENSOSTRONG 20
@@ -75,7 +73,7 @@ int enso_effect(int enso,int area) {
     return effect;
 }
 
-/* what next year's rain in Ohio does to the harvest, in percent. It averages 100 like it always did */
+/* what next year's rain at your farm does to the harvest, in percent. It averages 100 like it always did */
 int harvest_from_rain(int rain) {
     int harvest=100+(rain-100)*2/3+rand_range(-7,7);
     if (rain>FLOODRAIN) { harvest-=(rain-FLOODRAIN)*2; }
@@ -116,7 +114,7 @@ void weather_turn(int year) {
     if (weather.dust==0&&weather.plowed>=PLOWDUST&&weather.dry_years>=2) { weather.dust=rand_range(3,6);weather.dust_count++; }
     if (index>=0&&index<GAMEYEARS) {
         weather.past_enso[index]=weather.enso;
-        weather.past_home[index]=weather.rain[AREAHOME];
+        weather.past_home[index]=weather.rain[home_area()];
         weather.past_plains[index]=weather.rain[AREAPLAINS];
         weather.past_plowed[index]=weather.plowed;
         weather.past_dust[index]=weather.dust;
@@ -141,7 +139,7 @@ they're plowed up, since nobody back east buys wheat from grass. Cotton goes up 
 and stays put in an ordinary year */
 void weather_prices() {
     int plowed=smaller(weather.plowed,PLOWDUST);
-    int dry_plains=(100-weather.rain[AREAPLAINS])*plowed/PLOWDUST,dry_home=100-weather.rain[AREAHOME];
+    int dry_plains=(100-weather.rain[AREAPLAINS])*plowed/PLOWDUST,dry_home=100-weather.rain[home_area()];
     int odd_cotton=weather.rain[AREADEEP]-100;
     if (odd_cotton<0) { odd_cotton=-odd_cotton; }
     east_extra[GOODWHEAT]+=keep_between(dry_plains/4,-10,15);
@@ -151,8 +149,8 @@ void weather_prices() {
 }
 
 /* 1 if this year's rain at home counts as a drought, or a flood */
-int home_drought() { return weather.rain[AREAHOME]<DROUGHTRAIN; }
-int home_flood() { return weather.rain[AREAHOME]>FLOODRAIN; }
+int home_drought() { return weather.rain[home_area()]<DROUGHTRAIN; }
+int home_flood() { return weather.rain[home_area()]>FLOODRAIN; }
 
 /* after the harvest: dry wind and floods take minerals from planted farms that don't have the C to hold them.
 Returns how many farms lost some */

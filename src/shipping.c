@@ -7,7 +7,7 @@
 The shipping year. freight.c has the routes, the teams and what they cost. This has what happens every year:
 - Fuel and feed prices from town, and gasoline back east.
 - The river shuts when New Orleans isn't ours and Spain closes it, or when the South holds it in a war.
-- News when a way opens: the National Road, the Erie Canal, Ohio's canal, steamboats, the railroad, refrigerator cars,
+- News when a way opens: the National Road, the Erie Canal, your state's canal, steamboats, the railroad, refrigerator cars,
   steam wagons and motor wagons. Railroads fight, join into a trust, and get their rates limited by law.
 - Events before the harvest about your team and the roads, and after it about what you shipped.
 */
@@ -176,8 +176,10 @@ void railroad_arrives(struct game* game,int* ans) {
 void milestone_news(struct game* game,int* ans) {
     int year=game->year;
     char text[EVENTTEXTLEN],name[60];
-    if (year==freight.road_year) {
+    if (year==freight.road_year&&my_home()->far<=2) {
         ship_news("National Road",BROWN,tr("The National Road reached the county. Hauling a harvest back east by wagon costs a quarter less."),ans);
+    } else if (year==freight.road_year) {
+        ship_news("New Road",BROWN,tr("A graded wagon road reached the county from the river. Hauling a harvest back east by wagon costs a quarter less."),ans);
     }
     if (year==freight.paved_year) {
         ship_news("Good Roads",BROWN,tr("The state paved the road back east so motor wagons don't sink in the mud. Hauling a harvest by road costs a quarter less."),ans);
@@ -187,20 +189,28 @@ void milestone_news(struct game* game,int* ans) {
         game->effects=add_effect(game->effects,EFFECTRIVALS,40,115,ALLTARGETS,"Erie Canal");
     }
     if (year==freight.canal_vote) {
-        ship_news("Canal Vote",CYAN,tr("Ohio voted to dig a canal from the Ohio River to Lake Erie. It'll take a few years."),ans);
+        text[0]='\0';text_add(text,tr(my_home()->name));text_add(text," ");
+        text_add(text,tr("voted to dig a canal from the river to the Great Lakes. It'll take a few years."));
+        ship_news("Canal Vote",CYAN,text,ans);
     }
     if (year==freight.canal_year) {
+        text[0]='\0';text_add(text,tr(my_home()->name));text_add(text," ");
         if (freight.erie_year>0&&year>=freight.erie_year) {
-            ship_news("The Canal",CYAN,tr("Ohio's canal opened! Boats pulled by mules take a harvest to Lake Erie and on to New York for a lot less than a wagon."),ans);
+            text_add(text,tr("opened its canal! Boats pulled by mules take a harvest to the lakes and on to New York for a lot less than a wagon."));
         } else {
-            ship_news("The Canal",CYAN,tr("Ohio's canal opened, but there's no canal across New York yet, so it only goes as far as the lake."),ans);
+            text_add(text,tr("opened its canal, but there's no canal across New York yet, so it only goes as far as the lakes."));
         }
+        ship_news("The Canal",CYAN,text,ans);
     }
     if (year==freight.erie_year&&freight.canal_year>0&&year>freight.canal_year) {
-        ship_news("The Canal",CYAN,tr("Now that New York has its canal, Ohio's canal goes all the way to New York City."),ans);
+        text[0]='\0';text_add(text,tr("Now that New York has its canal, the canal from"));text_add(text," ");text_add(text,tr(my_home()->name));
+        text_add(text," ");text_add(text,tr("goes all the way to New York City."));
+        ship_news("The Canal",CYAN,text,ans);
     }
     if (year==freight.steam_year) {
-        ship_news("Steamboats",WHITE,tr("The first steamboat came up the Ohio. It goes upstream too, and it's a lot faster than a flatboat."),ans);
+        text[0]='\0';text_add(text,tr("The first steamboat came up the"));text_add(text," ");text_add(text,my_home()->river);text_add(text,". ");
+        text_add(text,tr("It goes upstream too, and it's a lot faster than a flatboat."));
+        ship_news("Steamboats",WHITE,text,ans);
     }
     if (year==freight.coal_year) {
         ship_news("Woods Cut Down",GRAY,tr("The woods along the river are all cut down. Steamboats and trains burn coal now, so they cost more when coal is pricey."),ans);
@@ -218,7 +228,9 @@ void milestone_news(struct game* game,int* ans) {
         freight.markup+=25;
     }
     if (year==freight.granger_year) {
-        ship_news("Granger Laws",GREEN,tr("Farmers in the Grange got Ohio to pass a law limiting what railroads charge."),ans);
+        text[0]='\0';text_add(text,tr("Farmers in the Grange got"));text_add(text," ");text_add(text,tr(my_home()->name));text_add(text," ");
+        text_add(text,tr("to pass a law limiting what railroads charge."));
+        ship_news("Granger Laws",GREEN,text,ans);
     }
     if (year==freight.icc_year) {
         ship_news("Interstate Commerce",GREEN,tr("Congress passed a law that railroad rates have to be fair, and set up a commission to watch them."),ans);
@@ -531,7 +543,8 @@ void cargo_event(struct game* game,int route,int* ans) {
         case ROUTEFLATBOAT: {
             if (year<1816&&roll_pct(8)) {
                 info=&cargo_events[CARGOPIRATES];
-                text_add(text,tr("River pirates stopped your flatboat at a cave on the Ohio. They want a tenth of the cargo to let it pass."));
+                text_add(text,tr("River pirates stopped your flatboat on the"));text_add(text," ");text_add(text,my_home()->river);text_add(text,". ");
+                text_add(text,tr("They want a tenth of the cargo to let it pass."));
                 if (ship_ask(info,text,"Fight them off","Pay them",ans)!=1) { cargo_lose(game,route,10);return; }
                 text[0]='\0';
                 if (roll_pct(50)) {

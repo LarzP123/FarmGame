@@ -1200,8 +1200,14 @@ void event_rainmaker(struct game* game,const struct event_info* event,int* ans,c
 }
 
 void event_black_blizzard(struct game* game,const struct event_info* event,int* ans,char* text) {
-    text_add(text,tr("A black wall of dirt from the Plains rolled over the county. It got in the milk, the beds and the crops. Everybody's harvest is going to come in short."));
-    game->effects=add_effect(game->effects,EFFECTWEATHER,1,88,ALLTARGETS,"Black Blizzard");
+    if (home_area()==AREAPLAINS) {
+        /* your farm is out on the Plains, so it's your own dirt blowing */
+        text_add(text,tr("A black wall of dirt rolled over the county at noon and turned it dark as night. Plowed fields all around are blowing away. Everybody's harvest is going to come in way short."));
+        game->effects=add_effect(game->effects,EFFECTWEATHER,1,75,ALLTARGETS,"Black Blizzard");
+    } else {
+        text_add(text,tr("A black wall of dirt from the Plains rolled over the county. It got in the milk, the beds and the crops. Everybody's harvest is going to come in short."));
+        game->effects=add_effect(game->effects,EFFECTWEATHER,1,88,ALLTARGETS,"Black Blizzard");
+    }
     tell_event(event,text,ans);
 }
 
@@ -1458,9 +1464,9 @@ int event_possible(struct game* game,int event_n) {
         case NEEDHOMESTEAD: { return homestead_ok; }
         case NEEDRAILROAD: { return railroad_building(game->year)&&game->farms->next_farm!=NULL; }
         case NEEDDRY: { return dry_pct<100; }
-        case NEEDDRYYEAR: { return weather.rain[AREAHOME]<92; }
-        case NEEDWETYEAR: { return weather.rain[AREAHOME]>108; }
-        case NEEDFAIRYEAR: { return weather.rain[AREAHOME]>=92&&weather.rain[AREAHOME]<=112; }
+        case NEEDDRYYEAR: { return weather.rain[home_area()]<92; }
+        case NEEDWETYEAR: { return weather.rain[home_area()]>108; }
+        case NEEDFAIRYEAR: { return weather.rain[home_area()]>=92&&weather.rain[home_area()]<=112; }
         case NEEDDUST: { return weather.dust>0; }
         case NEEDDRYPLAINS: { return weather.plowed>0&&weather.rain[AREAPLAINS]<85; }
         default: { break; }

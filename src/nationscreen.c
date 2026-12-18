@@ -140,7 +140,7 @@ void print_nation_map() {
             if (nation.owner[look]!=OWNERUS) { text[0]=(char)(text[0]-'A'+'a');text[1]=(char)(text[1]-'A'+'a'); }
             text[2]=(nation.status[look]==STATUSSTATE)?'#':((nation.status[look]==STATUSTERRITORY)?'+':'.');
             text[3]=(nation.slave[look]&&nation.status[look]!=STATUSNATIVE)?'s':' ';
-            text[4]=nation.fighting[region]?'!':((region==REGOH)?'*':' ');
+            text[4]=nation.fighting[region]?'!':((region==home_region())?'*':' ');
             text[5]=' ';text[6]='\0';
             text_add(line,text);
         }
@@ -226,7 +226,7 @@ void weather_line(char* text,int year) {
     if (weather.enso>=ENSOON) { text_add(text,tr("El Nino. The Pacific is warm.")); }
     else if (weather.enso<=-ENSOON) { text_add(text,tr("La Nina. The Pacific is cold.")); }
     else { text_add(text,tr("The Pacific is about normal.")); }
-    text_add(text," ");text_add(text,tr("Rain here"));text_add(text,": ");text_add_int(text,weather.rain[AREAHOME]);text_add(text,"%. ");
+    text_add(text," ");text_add(text,tr("Rain here"));text_add(text,": ");text_add_int(text,weather.rain[home_area()]);text_add(text,"%. ");
     text_add(text,tr("The Plains"));text_add(text,": ");text_add_int(text,weather.rain[AREAPLAINS]);text_add(text,"%, ");
     text_add_int(text,weather.plowed);text_add(text,"% ");text_add(text,tr("plowed up"));text_add(text,".");
     if (weather.dust>0) { text_add(text," ");text_add(text,tr("Dust storms!")); }
@@ -457,7 +457,7 @@ int map_owner_spot(int owner,int year,int* x,int* y) {
     }
     mid_x=sum_x/sum;mid_y=sum_y/sum;
     for (n=0;n<REGIONS;n++) {
-        if (map_owner(n,year)!=owner||n==REGOH) { continue; }
+        if (map_owner(n,year)!=owner||n==home_region()) { continue; }
         far=abs_val(map_spots[n*2]-mid_x)+abs_val(map_spots[n*2+1]-mid_y);
         if (best<0||far<best) { best=far;*x=map_spots[n*2];*y=map_spots[n*2+1]; }
     }
@@ -483,7 +483,7 @@ void map_draw(int year,int rain) {
         map_fill(&map_pieces[n],color,!rain&&square>=0&&nation.slave[map_look(square)]&&nation.status[map_look(square)]!=STATUSNATIVE);
     }
     map_lines(year);
-    gfx_draw_raw(GRAPHLEFT+map_spots[REGOH*2]-4,GRAPHTOP+map_spots[REGOH*2+1]-4,"*",rain?BLACK:GOLD);
+    gfx_draw_raw(GRAPHLEFT+map_spots[home_region()*2]-4,GRAPHTOP+map_spots[home_region()*2+1]-4,"*",rain?BLACK:GOLD);
 }
 
 /* the samples under the map */
@@ -544,7 +544,7 @@ int gui_nation_weather(int year) {
         }
         if (sum==0) { continue; }
         for (n=0;n<REGIONS;n++) {
-            if (region_table[n].section!=area||n==REGOH) { continue; }
+            if (region_table[n].section!=area||n==home_region()) { continue; }
             far=abs_val(map_spots[n*2]-sum_x/sum)+abs_val(map_spots[n*2+1]-sum_y/sum);
             if (best<0||far<best) { best=far;best_x=map_spots[n*2];best_y=map_spots[n*2+1]; }
         }

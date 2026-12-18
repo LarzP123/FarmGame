@@ -96,8 +96,8 @@ const char* fuel_names[FUELS]={ "Corn","Timber","Coal","Gasoline" };
 /* tenths of a percent of a harvest that spoils every week on the way, for the crops in crop order */
 const int spoil_rates[SPOILCROPS]={ 5,5,50,20,5,120,2,10,30,5 };
 
-const char* rail_first[RAILNAMES]={ "Great Muskrat","Ohio Molasses","Buckeye Thunder","Cincinnati Pickle","Lake Erie Gravy","Big Turnip",
-    "Hog Valley","Grand Doodle","Upper Sandusky","Fiddlesticks","Pumpkin Ridge","Mighty Walrus" };
+const char* rail_first[RAILNAMES]={ "Great Muskrat","Prairie Molasses","Thunder Bucket","Pickle Junction","Great Lakes Gravy","Big Turnip",
+    "Hog Valley","Grand Doodle","Upper Sassafras","Fiddlesticks","Pumpkin Ridge","Mighty Walrus" };
 const char* rail_last[RAILNAMES]={ "and Western","Line","and Gulf","Air Line","and Southern","Short Line","Express","and Pacific",
     "Railway","Central","and Northern","Fast Freight" };
 const char* motor_names[MOTORNAMES]={ "Puttering Brothers","Zephyr Horseless Carriage","Dingle and Sons","Clatterbuck","Wheezy Motor","Sputter-Kelley" };
@@ -108,16 +108,16 @@ struct freight {
     int grange;            /* 1 once you've joined. Your railroad freight costs 15% less */
     int road_year;         /* the National Road gets here */
     int erie_year;         /* the Erie Canal opens in New York. 0 if it never does */
-    int canal_vote;        /* Ohio votes to build its canal. 0 if it doesn't */
+    int canal_vote;        /* your state votes to build a canal. 0 if it doesn't */
     int canal_year;        /* and it opens */
     int canal_gone;        /* the year the railroad bought the canal and shut it */
-    int steam_year;        /* steamboats on the Ohio */
+    int steam_year;        /* steamboats on your river */
     int coal_year;         /* the woods by the river run out, so steamboats and trains burn coal */
     int flat_last;         /* the last year anybody builds a flatboat */
     int rail_year;         /* the railroad gets here */
     int rail2_year;        /* a second one, and a rate war. 0 if not */
     int trust_year;        /* the railroads join up and charge more. 0 if not */
-    int granger_year;      /* Ohio limits what railroads charge. 0 if not */
+    int granger_year;      /* your state limits what railroads charge. 0 if not */
     int icc_year;          /* so does Congress */
     int reefer_year;       /* refrigerator cars */
     int steamwagon_year;
@@ -232,7 +232,7 @@ int route_cost(int route,int year) {
         if (route==ROUTERAIL&&freight.grange) { cost=cost*85/100; }
         cost+=team_haul(freight.team,year);
     }
-    return part_of(cost,100+freight.extra[route],100);
+    return part_of(part_of(cost,100+freight.extra[route],100),home_freight(),100);
 }
 
 /* what merchants pay: horses, no Grange, fuel at its normal price */
@@ -242,9 +242,9 @@ int merchant_cost(int route,int year) {
         cost=ROADTOLLS+ROADHAULS*standard_haul();
         if (year>=freight.road_year) { cost=cost*3/4; }
         if (freight.paved_year>0&&year>=freight.paved_year) { cost=cost*3/4; }
-        return cost;
+        return part_of(cost,home_freight(),100);
     }
-    return route_base(route,year)+standard_haul();
+    return part_of(route_base(route,year)+standard_haul(),home_freight(),100);
 }
 
 int cheapest_route(int year) {
@@ -347,22 +347,24 @@ void freight_history() {
     freight.rail_name=0;freight.rail2_name=RAILNAMES+1;
 }
 
-/* a new game: everything opens in its own year */
+/* a new game: everything opens in its own year. The farther out your farm is, the later the road, the steamboats and
+the railroad get there, and only states on the way to the lakes dig a canal */
 void freight_start() {
+    int far=my_home()->far;
     freight_defaults();
-    freight.road_year=rand_range(1828,1838);
+    freight.road_year=rand_range(1828,1838)+far*3;
     freight.erie_year=roll_pct(95)?rand_range(1823,1827):0;
-    freight.canal_vote=roll_pct(90)?rand_range(1822,1828):0;
+    freight.canal_vote=(my_home()->canal&&roll_pct(90))?rand_range(1822,1828)+far*4:0;
     freight.canal_year=(freight.canal_vote>0)?freight.canal_vote+rand_range(3,7):0;
-    freight.steam_year=rand_range(1815,1820);
+    freight.steam_year=rand_range(1815,1820)+far*3;
     freight.coal_year=rand_range(1840,1855);
-    freight.rail_year=rand_range(1848,1858);
+    freight.rail_year=rand_range(1848,1858)+far*4;
     freight.flat_last=freight.rail_year+rand_range(8,14);
     freight.rail2_year=roll_pct(70)?freight.rail_year+rand_range(5,15):0;
     freight.trust_year=roll_pct(35)?rand_range(1878,1892):0;
     freight.granger_year=roll_pct(80)?rand_range(1871,1877):0;
     freight.icc_year=roll_pct(90)?rand_range(1885,1889):0;
-    freight.reefer_year=rand_range(1878,1886);
+    freight.reefer_year=bigger(rand_range(1878,1886),freight.rail_year+3);
     freight.steamwagon_year=rand_range(1866,1874);
     freight.motor_year=rand_range(1892,1897);
     freight.markup=rand_range(110,160);

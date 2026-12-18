@@ -352,6 +352,7 @@ const char* play_abouts[]={ "You make every choice","The farm runs itself. Hit E
 /* everybody starts about the same: around $50 and a farm with a little of every mineral. Every game goes from 1800 to 1922 */
 void new_game_setup(struct game* game,int* ans) {
     int pick,n;
+    home_pick=rand_range(0,HOMES-1); /* somewhere out in the Midwest, Ohio to the Dakotas */
     nation_start();
     nation_prices(1799);
     labor_start();
