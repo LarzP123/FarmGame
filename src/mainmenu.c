@@ -350,6 +350,108 @@ const char* play_options[]={ "Play","Just Watch" };
 const char* play_abouts[]={ "You make every choice","The farm runs itself. Hit Enter for the next year, or type end to skip to the end" };
 
 /* everybody starts about the same: around $50 and a farm with a little of every mineral. Every game goes from 1800 to 1922 */
+/* ─── before you came ───────────────────────────────────────────── */
+
+#define WARMYEARS 20        /* the town gets along without you for this many years before 1800 */
+#define WARMPOPULATION 700  /* and starts out this small, so it's about its usual 1000 by the time you get there */
+#define BEFOREOPTIONS 4
+
+const char* before_labels[BEFOREOPTIONS]={ "Start Farming","Crop Prices","Food Prices","Town Population" };
+
+/* the town runs on its own the way it will once you're there: the weather, the harvests, the prices, people moving in
+and out. That way the graphs have the years from before you came in them */
+void warm_up(struct game* game) {
+    struct market *market=game->market;
+    int year;
+    market->population=WARMPOPULATION;
+    market_settle(market,game->crops);
+    for (year=1800-WARMYEARS;year<1800;year++) {
+        weather_turn(year);
+        market_harvest(market,NULL,game->crops,NULL,year);
+        market_plan_next_year(market,game->crops);
+        market_record_year(market,game->money,year);
+    }
+    market->news_count=0;market->county.news_count=0;
+}
+
+/* "Twenty years of the town before you came. People then: 700. People now: 1012. Food cost the most in 1791." */
+void before_text(struct game* game,char* text) {
+    struct market_year *year_iter;
+    int first=0,worst=0,worst_year=1800;
+    for (year_iter=game->market->history;year_iter!=NULL;year_iter=year_iter->next_year) {
+        first=year_iter->population;
+        if (year_iter->food_index>worst) { worst=year_iter->food_index;worst_year=year_iter->year; }
+    }
+    text[0]='\0';
+    text_add(text,tr("Twenty years of the town before you came."));text_add(text," ");
+    text_add(text,tr("People then"));text_add(text,": ");text_add_int(text,first);text_add(text,". ");
+    text_add(text,tr("People now"));text_add(text,": ");text_add_int(text,game->market->population);text_add(text,". ");
+    text_add(text,tr("Food cost the most in"));text_add(text," ");text_add_int(text,worst_year);text_add(text,".");
+}
+
+void gui_before(struct game* game,int view) {
+    int values[MAXCROPS*GRAPHYEARS],count,series=0,n;
+    unsigned int colors[MAXCROPS],line_color[1];
+    struct crop *crop_iter;
+    char text[400];
+    if (!gfx_present()) { return; }
+    ui_screen("Before You Came",GOLD);
+    for (n=0;n<BEFOREOPTIONS;n++) { ui_button(UITOP,n,before_labels[n],NULL,view==n); }
+    switch (view) {
+        case 2: {
+            count=market_history(game->market,FIELDFOOD,values);line_color[0]=RED;
+            gui_line_graph(values,1,count,line_color,"Food Price Index (100 is normal)","",first_graph_year(game->market,count));
+            break;
+        }
+        case 3: {
+            count=market_history(game->market,FIELDPOPULATION,values);line_color[0]=CYAN;
+            gui_line_graph(values,1,count,line_color,"Town Population","",first_graph_year(game->market,count));
+            break;
+        }
+        default: {
+            count=all_crop_history(game->crops,FIELDPRICE,values,&series);
+            for (crop_iter=game->crops,n=0;crop_iter!=NULL&&n<MAXCROPS;crop_iter=crop_iter->next_crop) { colors[n++]=crop_iter->color; }
+            gui_line_graph(values,series,count,colors,"Crop Prices","$",first_graph_year(game->market,count));
+            gui_crop_legend(game->crops,GRAPHTOP+GRAPHH+20);
+            break;
+        }
+    }
+    before_text(game,text);
+    gfx_draw_wrapped(GRAPHLEFT,GRAPHTOP+GRAPHH+40,52,text,WHITE);
+    ui_hint("The town was here before you were. The Market's graphs go back to then too.");
+}
+
+/* the first thing you see: how the town did before you got there. You stay till you pick Start Farming */
+void before_you_came(struct game* game,int* ans) {
+    char prompt[300],text[400];
+    int view=1;
+    const int graphs[BEFOREOPTIONS]={ 2,2,1,5 }; /* print_market_graph's numbers for the terminal */
+    say("\n=== ");say(tr("Before You Came"));say(" ===\n");
+    before_text(game,text);say(text);say("\n");
+    print_market_graph(game->market,game->crops,graphs[view]);
+    options_prompt(prompt,before_labels,BEFOREOPTIONS);
+    gui_before(game,view);
+    say(prompt);
+    *ans=0;
+    while (*ans!=1) {
+        ui_wait(ans);
+        if (*ans==1) { break; }
+        if (*ans==ANSEND) { watch_to_end=watching;break; }
+        if (*ans==ANSMENU) { watch_quit=watching;break; }
+        if (*ans<1||*ans>BEFOREOPTIONS) {
+            feedback_update("Num too large.\n");
+        } else {
+            view=*ans-1;
+            print_market_graph(game->market,game->crops,graphs[view]);
+            free_buttons();
+            gui_before(game,view);
+        }
+        *ans=0;
+        say(prompt);
+    }
+    free_buttons();
+}
+
 void new_game_setup(struct game* game,int* ans) {
     int pick,n;
     home_pick=rand_range(0,HOMES-1); /* somewhere out in the Midwest, Ohio to the Dakotas */
@@ -366,6 +468,8 @@ void new_game_setup(struct game* game,int* ans) {
     watching=(pick==2);
     game->money=rand_range(35,65);
     for (n=0;n<MINERALCOUNT;n++) { game->farms->minerals[n]=rand_range(1,3); }
+    warm_up(game);
+    before_you_came(game,ans);
 }
 
 /* ─── the end of the game ───────────────────────────────────────── */
@@ -401,7 +505,7 @@ int best_money(struct market* market,int* best_year) {
     int best=0;
     *best_year=1800;
     for (;year_iter!=NULL;year_iter=year_iter->next_year) {
-        if (year_iter->money>best) { best=year_iter->money;*best_year=year_iter->year; }
+        if (year_iter->year>=1800&&year_iter->money>best) { best=year_iter->money;*best_year=year_iter->year; }
     }
     return best;
 }

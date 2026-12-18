@@ -510,6 +510,9 @@ Start-Process "cmd.exe" -ArgumentList "/c `"$outPath`""
 
 The game starts at the main menu. Pick New Game, then how you want to play. Every game runs from 1800 to 1922.
 Every game starts about the same, with around $50 and one farm with a little of every mineral. How to Play explains everything.
+The town was there before you were. It runs on its own from 1780 to 1799, with the weather, harvests, prices and people
+moving in and out, and the first thing you see is Before You Came: its crop prices, food prices and population from those
+years. The Market's graphs go back to 1780 too. Your Money starts in 1800, since that's when you got there.
 When the game is over you get a rank from Flat Broke all the way up to Emperor of Agriculture, based on your money and farms.
 
 ## Just Watch and the data file
