@@ -15,9 +15,9 @@ Saves are plain text with one thing per line, so you can open them up and look (
 The data file (datafile.c) goes along with every save the same way the log does.
 */
 
-#define SAVEVERSION 14 /* 2 added the History, 3 the County, 4 the Bank, 5 Steel and the machine makers, 6 the businesses, 7 the
+#define SAVEVERSION 15 /* 2 added the History, 3 the County, 4 the Bank, 5 Steel and the machine makers, 6 the businesses, 7 the
 country, 8 the workers and your kids, 9 shipping, 10 it all went in one .csv with the data, 11 the game goes to 1922, 12 the
-weather, 13 the exchange, 14 where your farm is */
+weather, 13 the exchange, 14 where your farm is, 15 the borders that can change and Canada */
 #define LABORNUMS 23
 #define FREIGHTNUMS 28
 #define OLDGOODS 26   /* goods before version 5 */
@@ -486,13 +486,14 @@ void write_exchange(void* file,char* line) {
 }
 
 void write_nation(void* file,char* line) {
-    int nums[14];
+    int nums[19];
     nums[0]=nation.tension;nums[1]=nation.britain;nums[2]=nation.mexico;nums[3]=nation.tariff;
     nums[4]=nation.war_extra;nums[5]=nation.war_slow;nums[6]=nation.debt;nums[7]=nation.tax;
     nums[8]=nation.split;nums[9]=nation.lean;nums[10]=nation.embargo;nums[11]=nation.conflict_count;nums[12]=nation.bonds;nums[13]=nation.bond_war;
+    nums[14]=nation.up_to;nums[15]=nation.shore_to;nums[16]=nation.canada;nums[17]=nation.nueces;nums[18]=nation.gila_mexico;
     text_add(line,"NATION");
     write_line(file,line);
-    write_ints(file,line,"NATIONNUMS",nums,14);
+    write_ints(file,line,"NATIONNUMS",nums,19);
     write_ints(file,line,"OWNER",nation.owner,REGIONS);
     write_ints(file,line,"STATUS",nation.status,REGIONS);
     write_ints(file,line,"SLAVE",nation.slave,REGIONS);
@@ -733,14 +734,20 @@ void read_businesses(struct reader* reader,struct game* game) {
 
 /* after the NATION tag */
 void read_nation(struct reader* reader) {
-    int n,nums[14];
-    read_ints(reader,"NATIONNUMS",nums,14);
+    int n,nums[19];
+    /* saves from before version 15 have the borders where they really are, and Canada British */
+    nums[14]=REGMI;nums[15]=REGVA;nums[16]=CANADABRITISH;nums[17]=0;nums[18]=0;
+    read_ints(reader,"NATIONNUMS",nums,19);
     nation.tension=nums[0];nation.britain=nums[1];nation.mexico=nums[2];nation.tariff=nums[3];
     nation.war_extra=nums[4];nation.war_slow=nums[5];nation.debt=nums[6];nation.tax=nums[7];
     nation.split=nums[8];nation.lean=nums[9];nation.embargo=nums[10];
     nation.conflict_count=keep_between(nums[11],0,MAXCONFLICTS);
     nation.bonds=bigger(nums[12],0);
     nation.bond_war=keep_between(nums[13],0,nation.conflict_count);
+    nation.up_to=(nums[14]==REGWI)?REGWI:REGMI;
+    nation.shore_to=(nums[15]==REGMD)?REGMD:REGVA;
+    nation.canada=keep_between(nums[16],CANADABRITISH,CANADAALL);
+    nation.nueces=(nums[17]!=0);nation.gila_mexico=(nums[18]!=0);
     read_ints(reader,"OWNER",nation.owner,REGIONS);
     read_ints(reader,"STATUS",nation.status,REGIONS);
     read_ints(reader,"SLAVE",nation.slave,REGIONS);

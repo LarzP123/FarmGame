@@ -42,7 +42,7 @@ const char* nation_abouts[NATIONOPTIONS]={
     "Show or hide the lines between the states"
 };
 int map_state_lines=0; /* 1 when the maps show where every state ends, not just the countries */
-const unsigned int owner_colors[OWNERS]={ BLUE,MAGENTA,ORANGE,OLIVE,CYAN,RED,GOLD,GRAY,YELLOW,GREEN,BROWN };
+const unsigned int owner_colors[OWNERS]={ BLUE,MAGENTA,ORANGE,OLIVE,CYAN,RED,GOLD,GRAY,YELLOW,GREEN,BROWN,WHITE };
 
 /* ─── words ─────────────────────────────────────────────────────── */
 
@@ -388,8 +388,26 @@ int map_look(int region) {
     return (nation.part_of[region]!=NOREGION)?nation.part_of[region]:region;
 }
 
+#define QUEBECOWNER OWNERS  /* not one of politics.c's owners: Quebec on its own */
+#define MAPOWNERS (OWNERS+1)
+
+/* the region a piece of land is in. The Upper Peninsula and the Eastern Shore can end up in the state next door, and
+south Texas and the desert south of the Gila can end up in Mexico */
+int piece_square(int piece) {
+    if (piece<0) { return MAPSEA; }
+    if (piece==MAPUPPIECE) { return nation.up_to; }
+    if (piece==MAPSHOREPIECE) { return nation.shore_to; }
+    if (piece==MAPNUECESPIECE&&nation.nueces) { return MAPMEXICO; }
+    if ((piece==MAPGILAAZPIECE||piece==MAPGILANMPIECE)&&nation.gila_mexico) { return MAPMEXICO; }
+    return map_pieces[piece].square;
+}
+
 int map_owner(int square,int year) {
-    if (square==MAPCANADA) { return OWNERBRITAIN; }
+    if (square==MAPCANADA||square==MAPMARITIMES) { return (nation.canada==CANADABRITISH)?OWNERBRITAIN:OWNERUS; }
+    if (square==MAPQUEBEC) {
+        if (nation.happened[THINGQUEBEC]) { return QUEBECOWNER; }
+        return (nation.canada==CANADAALL)?OWNERUS:OWNERBRITAIN;
+    }
     if (square==MAPMEXICO) { return (year>=1821)?OWNERMEXICO:OWNERSPAIN; }
     if (square==MAPSEA) { return -1; }
     return nation.owner[map_look(square)];
@@ -409,9 +427,10 @@ void map_lines(int year) {
     const struct map_chain* chain;
     for (pass=0;pass<4;pass++) {
         for (n=0;n<MAPCHAINS;n++) {
-            chain=&map_chains[n];side_1=chain->side_1;side_2=chain->side_2;
+            chain=&map_chains[n];side_1=piece_square(chain->piece_1);side_2=piece_square(chain->piece_2);
+            if (side_1==side_2) { continue; } /* the Upper Peninsula, say, in Wisconsin */
             if (pass==0&&side_2==MAPSEA) { map_chain_line(chain,1,0,COASTGREEN); }
-            if (pass==0&&map_state_lines&&side_1>=0&&side_2>=0) { map_chain_line(chain,1,0,STATEGREEN); }
+            if (pass==0&&map_state_lines&&side_1>=0&&side_2>=0&&map_look(side_1)!=map_look(side_2)) { map_chain_line(chain,1,0,STATEGREEN); }
             if (side_2==MAPSEA||map_owner(side_1,year)!=map_owner(side_2,year)) {
                 if (pass==2&&side_2!=MAPSEA) { map_chain_line(chain,BORDERWIDTH,0,BLACK); }
             }
@@ -446,7 +465,8 @@ void map_words(int x_mid,int y_mid,const char* text,unsigned int color) {
 your farm's. Canada gets its own spot, and so does Mexico if nothing else is theirs */
 int map_owner_spot(int owner,int year,int* x,int* y) {
     int n,sum=0,sum_x=0,sum_y=0,best=-1,far,mid_x,mid_y;
-    if (owner==OWNERBRITAIN) { *x=CANADASPOTX;*y=CANADASPOTY;return 1; }
+    if (owner==QUEBECOWNER) { *x=QUEBECSPOTX;*y=QUEBECSPOTY;return 1; }
+    if (owner==OWNERBRITAIN&&map_owner(MAPCANADA,year)==OWNERBRITAIN) { *x=CANADASPOTX;*y=CANADASPOTY;return 1; }
     for (n=0;n<REGIONS;n++) {
         if (map_owner(n,year)!=owner) { continue; }
         sum+=map_areas[n];sum_x+=map_spots[n*2]*map_areas[n];sum_y+=map_spots[n*2+1]*map_areas[n];
@@ -468,6 +488,7 @@ int map_owner_spot(int owner,int year,int* x,int* y) {
 const char* map_owner_name(int owner) {
     if (owner==OWNERBRITAIN) { return "British North America"; }
     if (owner==OWNEROREGON) { return "Claimed by Britain and the US"; }
+    if (owner==QUEBECOWNER) { return "Quebec"; }
     return owner_names[owner];
 }
 
@@ -477,7 +498,7 @@ void map_draw(int year,int rain) {
     unsigned int color;
     gfx_rect_fill(GRAPHLEFT,GRAPHTOP,MAPW,MAPH,NAVY);
     for (n=0;n<MAPPIECES;n++) {
-        square=map_pieces[n].square;
+        square=piece_square(n);
         if (rain) { color=(square>=0)?rain_color(region_table[square].section):NODATA; }
         else { color=(square>=0&&nation.status[map_look(square)]==STATUSNATIVE)?WILDGREEN:LANDGREEN; }
         map_fill(&map_pieces[n],color,!rain&&square>=0&&nation.slave[map_look(square)]&&nation.status[map_look(square)]!=STATUSNATIVE);
@@ -502,15 +523,15 @@ int map_key_box(int x,int y,unsigned int color,int stripes,const char* label) {
 }
 
 int gui_nation_map(int year) {
-    int n,x,y,shown[OWNERS];
+    int n,x,y,shown[MAPOWNERS];
     char text[300];
     gfx_draw_string(GRAPHLEFT,GRAPHTOP-15,"The country, and who has what",WHITE);
     map_draw(year,0);
     /* every country's name on its land */
-    for (n=0;n<OWNERS;n++) { shown[n]=0; }
+    for (n=0;n<MAPOWNERS;n++) { shown[n]=0; }
     for (n=0;n<REGIONS;n++) { shown[nation.owner[n]]=1; }
-    shown[OWNERBRITAIN]=1;shown[map_owner(MAPMEXICO,year)]=1;
-    for (n=0;n<OWNERS;n++) {
+    shown[map_owner(MAPCANADA,year)]=1;shown[map_owner(MAPQUEBEC,year)]=1;shown[map_owner(MAPMEXICO,year)]=1;
+    for (n=0;n<MAPOWNERS;n++) {
         if (shown[n]&&map_owner_spot(n,year,&x,&y)) { map_words(x,y,tr(map_owner_name(n)),BLACK); }
     }
     y=GRAPHTOP+MAPH+6;
@@ -553,7 +574,8 @@ int gui_nation_weather(int year) {
         map_words(best_x,best_y,text,light_color(color)?BLACK:WHITE);
     }
     /* Canada and Mexico, which nobody keeps the rain for */
-    map_words(CANADASPOTX,CANADASPOTY,tr(map_owner_name(OWNERBRITAIN)),GRAY);
+    if (map_owner(MAPCANADA,year)==OWNERBRITAIN) { map_words(CANADASPOTX,CANADASPOTY,tr(map_owner_name(OWNERBRITAIN)),GRAY); }
+    if (map_owner(MAPQUEBEC,year)==QUEBECOWNER) { map_words(QUEBECSPOTX,QUEBECSPOTY,tr(map_owner_name(QUEBECOWNER)),GRAY); }
     map_words(MEXICOSPOTX,MEXICOSPOTY,tr(owner_names[map_owner(MAPMEXICO,year)]),GRAY);
     x=GRAPHLEFT;y=GRAPHTOP+MAPH+6;
     for (n=0;n<6;n++) { legend_wrap(&x,&y,rain_colors[n],rain_words[n]); }

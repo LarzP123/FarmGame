@@ -228,7 +228,7 @@ void milestone_news(struct game* game,int* ans) {
         freight.markup+=25;
     }
     if (year==freight.granger_year) {
-        text[0]='\0';text_add(text,tr("Farmers in the Grange got"));text_add(text," ");text_add(text,tr(my_home()->name));text_add(text," ");
+        text[0]='\0';text_add(text,tr("Farmers in the Grange got"));text_add(text," ");text_add(text,tr(region_name(home_region())));text_add(text," ");
         text_add(text,tr("to pass a law limiting what railroads charge."));
         ship_news("Granger Laws",GREEN,text,ans);
     }
