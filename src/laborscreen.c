@@ -115,7 +115,7 @@ int crew_line(struct game* game,int line,char* text,unsigned int* color) {
         }
         return 1;
     }
-    if (line==row++) { text_add(text,tr("Slavery is against the law in Ohio. Everyone who works here gets paid."));return 1; }
+    if (line==row++) { text_add(text,tr("Slavery is against the law here. Everyone who works here gets paid."));return 1; }
     if (line==row++) {
         if (nation.happened[THINGFREEDOM]&&!south_abroad()) { text_add(text,tr("Slavery is over in the country.")); }
         else if (slave_regions()>0) {

@@ -15,9 +15,9 @@ Saves are plain text with one thing per line, so you can open them up and look (
 The data file (datafile.c) goes along with every save the same way the log does.
 */
 
-#define SAVEVERSION 13 /* 2 added the History, 3 the County, 4 the Bank, 5 Steel and the machine makers, 6 the businesses, 7 the
+#define SAVEVERSION 14 /* 2 added the History, 3 the County, 4 the Bank, 5 Steel and the machine makers, 6 the businesses, 7 the
 country, 8 the workers and your kids, 9 shipping, 10 it all went in one .csv with the data, 11 the game goes to 1922, 12 the
-weather, 13 the exchange */
+weather, 13 the exchange, 14 where your farm is */
 #define LABORNUMS 23
 #define FREIGHTNUMS 28
 #define OLDGOODS 26   /* goods before version 5 */
@@ -608,6 +608,8 @@ int write_save(struct game* game,const char* path) {
     write_bank(file,line,&game->market->county.bank);
     write_makers(file,line,&game->items);
     write_businesses(file,line,game);
+    text_add(line,"HOME");line_int(line,home_pick);
+    write_line(file,line);
     write_nation(file,line);
     write_labor(file,line);
     write_freight(file,line);
@@ -985,6 +987,7 @@ int read_save(struct game* game,const char* path) {
     int count,n,years,crop_n,version;
 
     /* make a new game first, even if there's no save, so there's always something for end_game to clean up */
+    home_pick=0;
     nation_start();
     nation_prices(1799);
     labor_defaults(0);
@@ -1162,6 +1165,11 @@ int read_save(struct game* game,const char* path) {
         makers_classic(&game->items);
         trusts_classic(&game->market->county);
         bank_classic(&game->market->county);
+    }
+    /* saves from before version 14 are all in Ohio */
+    if (same_text(word,"HOME")) {
+        home_pick=keep_between(read_int(&reader),0,HOMES-1);
+        read_word(&reader,word,sizeof(word));
     }
     /* saves from before version 7 didn't have the country, so it goes the way it really did up to now */
     if (same_text(word,"NATION")) {

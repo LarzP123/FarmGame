@@ -103,7 +103,7 @@ struct market* create_market() {
     market->growth=20;
     market->weather=100;
     weather_start();
-    market->next_weather=harvest_from_rain(weather.next_rain[AREAHOME]);
+    market->next_weather=harvest_from_rain(weather.next_rain[home_area()]);
     market->food_index=100;
     market->rival_total=36;
     market->news_count=0;
@@ -222,7 +222,7 @@ void market_harvest(struct market* market,struct farm* farms,struct crop* crops,
     market->weather=effect_percent(effects,EFFECTWEATHER,ALLTARGETS,market->next_weather);
     /* next year gets decided now, all over the country. Only the Almanac knows */
     weather_plan();
-    market->next_weather=harvest_from_rain(weather.next_rain[AREAHOME]);
+    market->next_weather=harvest_from_rain(weather.next_rain[home_area()]);
     if (market->weather>=110) { add_news(market,"Great growing weather! Everybody harvested extra.","",""); }
     if (market->weather<=90) { add_news(market,"A rough growing season. Harvests came in light.","",""); }
 

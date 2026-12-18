@@ -8,7 +8,7 @@
 Every year, before the other events: hands come to town or leave it, the kids grow up, you hire your crew, and the
 crew decides how it feels about you.
 
-Slavery is against the law in Ohio, but it's legal right across the river in Kentucky and Virginia, and it changes
+Slavery is against the law where your farm is, but it's legal right across the river in Kentucky and Virginia, and it changes
 who's looking for work here:
 - Poor families from the slave states keep moving north, because it's hard to earn a living where planters use the
   unpaid work of enslaved people. There's less of that once Congress bans bringing enslaved people in from abroad.
@@ -428,10 +428,12 @@ void family_year(struct game* game,int* ans) {
         add_early_news(tr("A baby is on the way!"));
     }
     for (n=0;n<labor.kid_count&&news<2;n++) { news+=kid_year(game,&labor.kids[n],ans); }
-    /* Ohio made young kids go to school part of the year in 1877, give or take */
+    /* Ohio made young kids go to school part of the year in 1877, give or take, and the rest of the Midwest about then */
     if (!labor.school_law&&game->year>=1870&&rand_range(1,100)<=15) {
         labor.school_law=game->year;
-        kid_news(game,"School Law",WHITE,tr("Ohio passed a law that young kids have to go to school part of every year. They'll help less on the farm, but they'll learn more."),ans);
+        text[0]='\0';text_add(text,tr(my_home()->name));text_add(text," ");
+        text_add(text,tr("passed a law that young kids have to go to school part of every year. They'll help less on the farm, but they'll learn more."));
+        kid_news(game,"School Law",WHITE,text,ans);
     }
 }
 
@@ -453,7 +455,7 @@ void ask_escape(struct game* game,int* ans) {
         pick=show_event(&shown,text,option_escape_law,2,ans);
         if (pick==2) { pick=3; }
     } else {
-        text_add(text,tr("Many people who make it to Ohio stay and work here."));
+        text_add(text,tr("Many people who make it this far north stay and work here."));
         pick=show_event(&shown,text,option_escape_safe,3,ans);
     }
     if (pick==3) { return; }
@@ -493,7 +495,7 @@ void freedom_year(struct game* game,int* ans) {
     int year=game->year,free_year=nation.happened[THINGFREEDOM];
     if (!(labor.once&ONCEFSA)&&nation.happened[THINGCOMP1850]>0&&!south_abroad()&&!free_year) {
         labor.once|=ONCEFSA;
-        freedom_news(game,"Fugitive Slave Act","The new Fugitive Slave Act says anyone in Ohio who helps a person escaping slavery can be fined or jailed. Most people escaping slavery now go all the way to Canada.",ans);
+        freedom_news(game,"Fugitive Slave Act","The new Fugitive Slave Act says anyone up north who helps a person escaping slavery can be fined or jailed. Most people escaping slavery now go all the way to Canada.",ans);
     }
     if (!(labor.once&ONCEFREEDOM)&&free_year>0&&year>free_year) {
         labor.once|=ONCEFREEDOM;
@@ -513,7 +515,7 @@ void freedom_year(struct game* game,int* ans) {
     }
     if (slave_regions()>0&&slavery_next_door()&&year>=1805&&year-labor.news_year>=15&&rand_range(1,100)<=25) {
         labor.news_year=year;
-        freedom_news(game,"Moving North","More families from Kentucky and Virginia moved to Ohio. Many said they couldn't earn a living where planters used the unpaid work of enslaved people.",ans);
+        freedom_news(game,"Moving North","More families from Kentucky and Virginia moved north. Many said they couldn't earn a living where planters used the unpaid work of enslaved people.",ans);
     }
     if (slavery_next_door()&&(!free_year||south_abroad())&&!nation.happened[THINGSOUTHFREE]&&year>=1810&&rand_range(1,100)<=10) {
         ask_escape(game,ans);

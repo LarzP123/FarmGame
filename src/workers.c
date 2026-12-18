@@ -5,7 +5,7 @@
 #include "makers.c"
 
 /*
-The people who work your farms. Slavery is against the law in Ohio, so everyone who works here gets paid.
+The people who work your farms. Slavery is against the law where your farm is, so everyone who works here gets paid.
 
 - Every farm needs HANDSAFARM hands. A Mechanical Reaper and a Steam Tractor each do one hand's work on every farm.
 - The going wage follows how well the town's farmhands are doing. When fewer of them are around, the rival farms

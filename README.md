@@ -189,7 +189,16 @@ The Bank screen has an Exchange button, for buying shares in companies and selli
 
 # The Nation
 
-Your farm is in Ohio, and the country around it changes every year. Everything for it is in `src/politics.c`, and the Nation
+Every game your farm starts somewhere new out in the Midwest: Ohio, Indiana, Illinois, Michigan, Wisconsin, Minnesota, Iowa,
+Kansas, Nebraska or the Dakotas. The first news of the game tells you where. Where it is matters (`src/home.c`):
+- Your harvest goes with the rain in your part of the country, the Northwest or the Plains. Out on the Plains the dust
+  storms are your own dirt blowing away.
+- The farther out you are, the more it costs to ship a harvest back east, and the later the road, the steamboats and the
+  railroad get there. Only Ohio, Indiana and Illinois dig a canal to the lakes.
+- Out past the Mississippi it's France's land in 1800, and nobody collects federal taxes until the US owns it.
+- Your state comes in about when it really did, and always free. It never leaves the Union. The gold * on the map is your farm.
+
+The country around your farm changes every year. Everything for it is in `src/politics.c`, and the Nation
 screens are in `src/nationscreen.c`. What really happened is the likeliest way it goes, but every game rolls its own dice,
 so it usually stays close to history without being the same every time.
 
@@ -213,7 +222,7 @@ the West, a high tariff and elections push it up, and compromises like the Misso
 too high the South may leave the Union. Most of the time that's a Civil War the Union wins in 2 to 6 years, but sometimes
 the Union lets the South go, a last-minute deal brings it back, fewer states leave, or once in a while New England leaves
 instead. If the South wins the Presidency over and over, people up north start talking about a Slave Power, and the North
-might leave on its own, peacefully or with a war. Ohio always stays, since your farm is there.
+might leave on its own, peacefully or with a war. Your state always stays, since your farm is there.
 - Congress also votes on slavery itself. Bringing enslaved people in from abroad gets banned, and slavery can end by a law,
 by the Civil War, or later in a Confederacy that got away.
 - The 1900s: a big war in Europe starts in most games, usually around 1914. Europe buys American food while it fights, so
@@ -248,7 +257,7 @@ Every year each of the 8 parts of the country gets its own rain, and the Pacific
 
 - **Next year is decided at the harvest,** so the Almanac can tell you about it, El Nino and La Nina included. More rain is a
   better harvest here, up to a point: a flood is a bad year too. On average the harvest is the same as it always was.
-- **El Nino** (the Pacific is warm) makes the South, the West and the Plains wetter, and Ohio a little better.
+- **El Nino** (the Pacific is warm) makes the South, the West and the Plains wetter, and the Northwest a little better.
 - **La Nina** (the Pacific is cold) dries out the Plains and the South, and the Plains get it worst. Droughts on the Plains
   last, since dry ground makes the next year drier too.
 - **Prices back east:** a dry Plains year makes Wheat and Corn sell for more back east, and a wet one makes them cheap.
@@ -257,7 +266,7 @@ Every year each of the 8 parts of the country gets its own rain, and the Pacific
 - **Dust storms:** plowed-up Plains plus two dry years in a row, and the dirt blows away for 3 to 6 years. While they last:
   - Wheat sells for a lot more back east.
   - Families blown off the Plains come to town looking for work, so hands are cheaper.
-  - Now and then a black blizzard of dirt makes it all the way to Ohio.
+  - Now and then a black blizzard of dirt rolls over your county. On the Plains it hits a lot harder.
   It's rare: about 1 game in 11, almost always after a war in Europe.
 - **Events:** the old Drought, Flood and Perfect Rain only happen in a year the rain goes that way.
 - **Where to see it:** under 8-Nation in town, or the Nation tab.
@@ -268,7 +277,7 @@ Every year each of the 8 parts of the country gets its own rain, and the Pacific
 
 # Workers
 
-Every farm needs hands, and in Ohio everyone who works has to be paid. Slavery is against the law here. The numbers are in
+Every farm needs hands, and where your farm is everyone who works has to be paid. Slavery is against the law here. The numbers are in
 `src/workers.c`, what happens every year is in `src/labor.c`, and the Workers screens are in `src/laborscreen.c`.
 
 - Every farm needs 4 hands. A Mechanical Reaper and a Steam Tractor each do one hand's work on every farm.
@@ -286,7 +295,7 @@ about you.
 Every kid has a name and a personality (Hard-working, Lazy, Clever, Restless, Homebody, Strong, Bookish, Mischievous or
 Charming), and most grow up and leave: to the mill, out west, to sea, to the circus. Some send money home. School takes young
 kids out of the fields part of the year, but the ones who go help the farms more when they grow up, and a bookish one might
-go to college. Ohio makes school the law around 1877.
+go to college. Your state makes school the law around 1877.
 - 16 kinds of events with your crew: the railroad hiring them away, a hand kicked by a mule, harvest dances, hands asleep in
 the hayloft, a bunkhouse, Sundays off, newcomers from Europe, weddings, a steam threshing crew, a labor union, barn raisings,
 a chicken thief, a singing hand, a rival farmer offering more, heat waves and a fishing trip.
@@ -313,14 +322,14 @@ Every harvest has to get somewhere. The routes and teams are in `src/freight.c`,
 
 - There are 5 ways to get a harvest to the city, and they show up on different years every game, close to when they really did:
   - Wagon road: all the way back east over the mountains. Slow and dear, but always there. The National Road gets to the
-    county around 1828-1838 and makes it a quarter cheaper. Paved roads for motor wagons come around 1911-1921 and make it
+    county around 1828-1838 (later farther out) and makes it a quarter cheaper. Paved roads for motor wagons come around 1911-1921 and make it
     another quarter cheaper.
-  - Flatboat: down the Ohio and the Mississippi to New Orleans. Cheap, but it spoils on the way and a lot can go wrong.
+  - Flatboat: down your river and the Mississippi to New Orleans. Cheap, but it spoils on the way and a lot can go wrong.
     Nobody builds them a few years after the railroad comes.
-  - Steamboat: from around 1815-1820. Faster and safer than a flatboat, and it gets cheaper every year.
-  - Canal: Ohio votes to dig one, and it opens a few years later. It only goes as far as the lake until New York has its Erie
+  - Steamboat: from around 1815-1820, later farther out. Faster and safer than a flatboat, and it gets cheaper every year.
+  - Canal: Ohio, Indiana or Illinois votes to dig one, and it opens a few years later. It only goes as far as the lakes until New York has its Erie
     Canal. Years after the railroad comes, the railroad might buy it and shut it down.
-  - Railroad: around 1848-1858, with its own goofy name every game. Fastest and safest. It can charge 110% to 160% of what it
+  - Railroad: around 1848-1858 in Ohio, and up to 20 years later out in the Dakotas, with its own goofy name every game. Fastest and safest. It can charge 110% to 160% of what it
     costs to run. A second line starts a rate war, a trust puts rates back up, and the Grange, the Granger Laws and the
     Interstate Commerce law can bring them down. Refrigerator cars stop fruit and vegetables spoiling on the train.
 - Every route burns something, and it costs more when that's pricey in town: wagons and canal mules eat corn, flatboats are

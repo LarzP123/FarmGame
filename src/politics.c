@@ -180,6 +180,10 @@ const struct region_info region_table[REGIONS]={
     { "FL","Florida",7,7,SECDEEP,SLAVEYES,OWNERSPAIN,STATUSNATIVE,1822,1845 }
 };
 
+/* the regions in home_table, in the same order */
+const int home_regions[HOMES]={ REGOH,REGIN,REGIL,REGMI,REGWI,REGMN,REGIA,REGKS,REGNE,REGSD,REGND };
+int home_region() { return home_regions[home_pick]; }
+
 const char* owner_names[OWNERS]={
     "United States","France","Spain","Mexico","Oregon Country","Britain","Texas Republic","Confederate States",
     "The North","Pacific Republic","California Republic"
@@ -631,7 +635,7 @@ void nation_start() {
     /* Maine is still part of Massachusetts, and West Virginia part of Virginia */
     nation.part_of[REGME]=REGMA;nation.joined[REGME]=0;
     nation.part_of[REGWV]=REGVA;nation.joined[REGWV]=0;
-    nation.slip[REGOH]=0; /* Ohio always comes in in 1803, since your farm is there */
+    nation.slip[home_region()]=0; /* your farm's state comes in about when it really did */
     nation.tension=15;
     nation.britain=40;
     nation.mexico=20;
@@ -907,14 +911,14 @@ void secession(int year) {
     }
 }
 
-/* the South ran the country so long that the North left instead. It's rare. Ohio always stays, since your farm is there */
+/* the South ran the country so long that the North left instead. It's rare. Your farm's state always stays */
 void north_secession(int year) {
     int n,odds,count=0;
     char num_buf[12];
     nation.happened[THINGSECESSION]=year;
     nation.split=SPLITNORTH;
     for (n=0;n<REGIONS;n++) {
-        if (!is_state(n)||nation.slave[n]||n==REGOH||nation.owner[n]!=OWNERUS) { continue; }
+        if (!is_state(n)||nation.slave[n]||n==home_region()||nation.owner[n]!=OWNERUS) { continue; }
         switch (region_table[n].section) {
             case SECNEWENGLAND: { odds=100;break; }
             case SECMIDDLE: { odds=70;break; }
@@ -924,7 +928,7 @@ void north_secession(int year) {
         if (rand_range(1,100)<=odds) { nation.owner[n]=OWNERNORTH;count++; }
     }
     int_to_str(count,num_buf);
-    nation_say("Secession",BLUE,1,num_buf," ","Northern states are sick of the South running everything, so they left the Union and started their own country. Ohio stayed in, so your farm is still in the US.",NULL);
+    nation_say("Secession",BLUE,1,num_buf," ","Northern states are sick of the South running everything, so they left the Union and started their own country. Your state stayed in, so your farm is still in the US.",NULL);
     if (rand_range(1,100)<=50) { conflict_start(CNORTHWAR,year); }
     else { nation_say("Peaceful Split",YELLOW,1,"The Union let the North go without a fight. There are two countries now.",NULL,NULL,NULL); }
     nation.tension=30;
@@ -1017,6 +1021,7 @@ void admit(int region,int year) {
         /* under the Missouri Compromise line the Plains are free. Otherwise the settlers vote, and mostly vote free */
         if (nation.happened[THINGLINE]&&!nation.happened[THINGKANSAS]&&region_table[region].section==SECPLAINS&&region!=REGOK) { slave=SLAVEFREE; }
         else { slave=nation_roll(25,0)?SLAVEYES:SLAVEFREE; }
+        if (region==home_region()) { slave=SLAVEFREE; } /* your neighbors vote free */
         if (region==REGKS) {
             nation_say("Kansas",ORANGE,0,(slave==SLAVEYES)?"Kansas voted to come in with slavery.":"Kansas voted to come in free.",NULL,NULL,NULL);
         }
@@ -1028,8 +1033,8 @@ void admit(int region,int year) {
     gap_before=abs_val(free_before-slave_before);
     gap_after=abs_val(count_states(0)-count_states(1));
     if (gap_after>gap_before&&gap_after>=2&&!nation.happened[THINGFREEDOM]) { nation.tension+=6; }
-    if (region==REGOH) {
-        nation_say("Ohio",YELLOW,1,"Ohio is a state now! Your farm gets to vote for Congress.",NULL,NULL,NULL);
+    if (region==home_region()) {
+        nation_say(region_table[region].name,YELLOW,1,region_table[region].name," is a state now! Your farm gets to vote for Congress.",NULL,NULL);
     } else {
         nation_say(region_table[region].name,BLUE,0,region_table[region].name,nation.slave[region]?" joined the Union as a slave state.":" joined the Union as a free state.",NULL,NULL);
     }
@@ -1055,6 +1060,7 @@ void nation_states(int year) {
     for (n=0;n<REGIONS;n++) {
         if (nation.owner[n]!=OWNERUS||nation.part_of[n]!=NOREGION) { continue; }
         if (nation.fighting[n]) { continue; }
+        /* Ohio comes in in 1803 like it really did */
         if (n==REGOH) {
             if (nation.status[n]!=STATUSSTATE&&year>=1803) { admit(n,year); }
             continue;
@@ -1257,13 +1263,11 @@ void nation_borders(struct effect** effects,int year) {
     int a,b,tries;
     if (!nation.happened[THINGTOLEDO]&&year>=1833&&year<=1837&&nation.status[REGMI]==STATUSTERRITORY&&nation_roll(40,year==1835)) {
         nation.happened[THINGTOLEDO]=year;
-        if (nation_roll(80,1)) {
-            nation_say("Toledo War",YELLOW,1,"Ohio and Michigan sent their militias to fight over Toledo. The only one hurt was a sheriff poked with a penknife. Ohio got Toledo, so land around here is worth more.",NULL,NULL,NULL);
-            if (!nation_quiet&&effects!=NULL) { *effects=add_effect(*effects,EFFECTLANDPRICE,5,town_dollars(5),ALLTARGETS,"Toledo War"); }
-        } else {
-            nation_say("Toledo War",YELLOW,1,"Ohio and Michigan sent their militias to fight over Toledo. Michigan got it, so land around here is worth a little less.",NULL,NULL,NULL);
-            if (!nation_quiet&&effects!=NULL) { *effects=add_effect(*effects,EFFECTLANDPRICE,5,-town_dollars(3),ALLTARGETS,"Toledo War"); }
-        }
+        a=nation_roll(80,1); /* 1 if Ohio gets it */
+        b=(home_region()==REGOH)?a:((home_region()==REGMI)?!a:-1); /* 1 if your state got it, -1 if it's not yours */
+        nation_say("Toledo War",YELLOW,1,"Ohio and Michigan sent their militias to fight over Toledo. The only one hurt was a sheriff poked with a penknife.",
+            a?" Ohio got it.":" Michigan got it.",(b==1)?" Land around here is worth more.":((b==0)?" Land around here is worth a little less.":NULL),NULL);
+        if (!nation_quiet&&effects!=NULL&&b>=0) { *effects=add_effect(*effects,EFFECTLANDPRICE,5,b?town_dollars(5):-town_dollars(3),ALLTARGETS,"Toledo War"); }
     }
     if (!nation.happened[THINGHONEY]&&year>=1837&&year<=1842&&is_state(REGMO)&&nation.owner[REGIA]==OWNERUS&&nation_roll(30,year==1839)) {
         nation.happened[THINGHONEY]=year;
@@ -1474,10 +1478,24 @@ void nation_reforms(int year) {
     }
 }
 
+/* the first year: whose land your farm is on */
+void home_news() {
+    int home=home_region();
+    const char* name=region_table[home].name;
+    if (home==REGOH) { nation_say(name,YELLOW,0,"Ohio is still part of the Northwest Territory. It could be a state any year now.",NULL,NULL,NULL); }
+    else if (nation.owner[home]!=OWNERUS) {
+        nation_say(name,YELLOW,0,"Your farm is in ",name,", out past the Mississippi. France claims it, the tribes live on it, and nobody collects taxes this far out.",NULL);
+    } else if (nation.status[home]==STATUSTERRITORY) {
+        nation_say(name,YELLOW,0,"Your farm is in ",name,". It's a territory for now, and it could be a state in a few years.",NULL);
+    } else {
+        nation_say(name,YELLOW,0,"Your farm is in ",name,". It's still the tribes' land at the far edge of the country. It'll be a territory first, then a state.",NULL);
+    }
+}
+
 /* a year of the country, with nothing happening to the farm yet */
 void nation_step(struct effect** effects,int year,int cotton_pct) {
     tell_count=0;
-    if (year==1800) { nation_say("Ohio",YELLOW,0,"Ohio is still part of the Northwest Territory. It could be a state any year now.",NULL,NULL,NULL); }
+    if (year==1800) { home_news(); }
     nation_abroad(year);
     nation_lands(year);
     nation_wars(year);
@@ -1699,6 +1717,7 @@ INCOMEFREE dollars at 1800 prices */
 #define INCOMEFREE 100
 int nation_taxes(struct game* game) {
     int tax=town_dollars(nation.tax*count_farms(game->farms))/10,income=0;
+    if (nation.owner[home_region()]!=OWNERUS) { return 0; } /* nobody collects taxes out past the Mississippi */
     if (nation.happened[THINGINCOME]) {
         income=bigger(part_of(this_year.income-this_year.expenses-tax-town_dollars(INCOMEFREE),INCOMERATE,100),0);
     }
