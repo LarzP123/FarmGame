@@ -1657,6 +1657,13 @@ const struct phrase phrases[]={
     { "Texas gave New Mexico everything west of the Pecos River and the Panhandle too, and the US paid off Texas's old debts for it","Texas le dio a Nuevo Mexico todo al oeste del rio Pecos y tambien el Panhandle, y EE. UU. pago las viejas deudas de Texas a cambio","Le Texas a donne au Nouveau-Mexique tout l'ouest de la riviere Pecos et le Panhandle aussi, et les Etats-Unis ont paye les vieilles dettes du Texas en echange","Texas hat New Mexico alles westlich des Pecos und auch den Panhandle gegeben, und die USA haben dafuer die alten Schulden von Texas bezahlt" },
     { "Texas gave New Mexico everything west of the Pecos River, and the US paid off Texas's old debts for it","Texas le dio a Nuevo Mexico todo al oeste del rio Pecos, y EE. UU. pago las viejas deudas de Texas a cambio","Le Texas a donne au Nouveau-Mexique tout l'ouest de la riviere Pecos, et les Etats-Unis ont paye les vieilles dettes du Texas en echange","Texas hat New Mexico alles westlich des Pecos gegeben, und die USA haben dafuer die alten Schulden von Texas bezahlt" },
     { "Dakota","Dakota","Dakota","Dakota" },
+    { "Before You Came","Antes de que llegaras","Avant ton arrivee","Bevor du kamst" },
+    { "Start Farming","Empezar a cultivar","Commencer a cultiver","Anfangen zu bauern" },
+    { "Twenty years of the town before you came","Veinte anos del pueblo antes de que llegaras","Vingt ans de la ville avant ton arrivee","Zwanzig Jahre der Stadt, bevor du kamst" },
+    { "People then","Gente entonces","Habitants alors","Leute damals" },
+    { "People now","Gente ahora","Habitants maintenant","Leute jetzt" },
+    { "Food cost the most in","La comida costo mas en","La nourriture a coute le plus cher en","Das Essen war am teuersten im Jahr" },
+    { "The town was here before you were. The Market's graphs go back to then too","El pueblo estaba aqui antes que tu. Las graficas del Mercado tambien llegan hasta entonces","La ville etait la avant toi. Les graphiques du Marche remontent jusque-la aussi","Die Stadt war vor dir da. Die Grafiken auf dem Markt reichen auch bis dahin zurueck" },
     { NULL,NULL,NULL,NULL }
 };
 

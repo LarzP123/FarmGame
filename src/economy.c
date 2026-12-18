@@ -364,23 +364,29 @@ int crop_history(struct crop* crop,int field,int* out) {
 }
 
 /* Fills values[] with every crop's history, one crop after another. Returns how many years each crop has */
+#define NOPOINT -999999 /* a year a line on a graph has nothing for */
+
+/* A crop that showed up later has fewer years, so the years before it came are NOPOINT, and nothing gets drawn there */
 int all_crop_history(struct crop* crops,int field,int* values,int* series_count) {
     int temp[GRAPHYEARS];
-    int count=0,i;
+    struct crop *crop_iter;
+    int count=0,most=0,i;
+    for (crop_iter=crops,i=0;crop_iter!=NULL&&i<MAXCROPS;crop_iter=crop_iter->next_crop,i++) { most=bigger(most,crop_history(crop_iter,field,temp)); }
     *series_count=0;
     while (crops!=NULL&&*series_count<MAXCROPS) {
         count=crop_history(crops,field,temp);
-        for (i=0;i<count;i++) { values[*series_count*count+i]=temp[i]; }
+        for (i=0;i<most;i++) { values[*series_count*most+i]=(i<most-count)?NOPOINT:temp[i-(most-count)]; }
         (*series_count)++;
         crops=crops->next_crop;
     }
-    return count;
+    return most;
 }
 
 int market_history(struct market* market,int field,int* out) {
     struct market_year *year_iter=market->history;
     int count=0,i;
-    while (year_iter!=NULL&&count<GRAPHYEARS) { count++;year_iter=year_iter->next_year; }
+    /* your money only goes back to when you got here. The town goes back before that */
+    while (year_iter!=NULL&&count<GRAPHYEARS&&(field!=FIELDMONEY||year_iter->year>=1800)) { count++;year_iter=year_iter->next_year; }
     year_iter=market->history;
     for (i=count-1;i>=0;i--) {
         switch (field) {
@@ -414,6 +420,7 @@ int nice_tick(int range) {
 void graph_range(int* values,int count,int* low,int* high,int* tick) {
     int i,min_val=0,max_val=1;
     for (i=0;i<count;i++) {
+        if (values[i]==NOPOINT) { continue; }
         if (values[i]<min_val) { min_val=values[i]; }
         if (values[i]>max_val) { max_val=values[i]; }
     }
@@ -445,6 +452,7 @@ void print_ascii_graph(int* values,int series_count,int point_count,const char* 
         for (i=0;i<point_count;i++) {
             symbol=' ';
             for (series=0;series<series_count;series++) {
+                if (values[series*point_count+i]==NOPOINT) { continue; }
                 level=((values[series*point_count+i]-low)*(GRAPHROWS-1)*2+(high-low))/(2*(high-low))+1;
                 if (level==row) { symbol=(symbol==' ')?symbols[series]:'*'; }
             }
@@ -736,9 +744,10 @@ void gui_line_graph(int* values,int series_count,int point_count,const unsigned 
     gui_graph_frame(low,high,tick,title,unit,first_year,point_count);
     for (series=0;series<series_count;series++) {
         for (i=0;i<point_count;i++) {
+            if (values[series*point_count+i]==NOPOINT) { continue; }
             x=graph_x(i,point_count);
             y=graph_y(values[series*point_count+i],low,high);
-            if (i>0) { gfx_line(last_x,last_y,x,y,colors[series]); }
+            if (i>0&&values[series*point_count+i-1]!=NOPOINT) { gfx_line(last_x,last_y,x,y,colors[series]); }
             gfx_rect_fill(x-1,y-1,3,3,colors[series]);
             last_x=x;last_y=y;
         }
