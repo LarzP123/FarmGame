@@ -61,13 +61,6 @@ const struct phrase phrases[]={
     { "Num less than 0, not valid","Menos de 0 no vale","Moins de 0 n'est pas valide","Unter 0 ist nicht gueltig" },
     { "Input too many chars. Try again","Demasiadas letras. Intenta otra vez","Trop de caracteres. Reessayez","Zu viele Zeichen. Versuch es nochmal" },
     /* starting a game */
-    { "How long do you want to farm","Cuanto tiempo quieres cultivar","Combien de temps voulez-vous cultiver","Wie lange willst du Bauer sein" },
-    { "Short","Corto","Court","Kurz" },
-    { "Medium","Medio","Moyen","Mittel" },
-    { "The Long Haul","El Camino Largo","Le Long Chemin","Die Lange Strecke" },
-    { "1800 to 1825","1800 a 1825","1800 a 1825","1800 bis 1825" },
-    { "1800 to 1850","1800 a 1850","1800 a 1850","1800 bis 1850" },
-    { "1800 to 1922","1800 a 1922","1800 a 1922","1800 bis 1922" },
     { "Rich Uncle","Tio Rico","Oncle Riche","Reicher Onkel" },
     /* every year */
     { "Year","Temporada","Annee","Jahr" },
@@ -1614,6 +1607,11 @@ const struct phrase phrases[]={
     { "load","carga","charge","Ladung" },
 
     { "at","a","a","zu" },
+    { "State Lines","Lineas de estados","Lignes des Etats","Staatsgrenzen" },
+    { "Show or hide the lines between the states","Mostrar u ocultar las lineas entre los estados","Montrer ou cacher les lignes entre les Etats","Die Linien zwischen den Staaten zeigen oder verstecken" },
+    { "The maps show every state now","Los mapas muestran cada estado ahora","Les cartes montrent chaque Etat maintenant","Die Karten zeigen jetzt jeden Staat" },
+    { "The maps show just the countries now","Los mapas muestran solo los paises ahora","Les cartes montrent seulement les pays maintenant","Die Karten zeigen jetzt nur die Lander" },
+    { "Claimed by Britain and the US","Reclamado por Gran Bretana y EEUU","Revendique par la Grande-Bretagne et les USA","Von Britannien und den USA beansprucht" },
     { NULL,NULL,NULL,NULL }
 };
 

@@ -1002,8 +1002,8 @@ int read_save(struct game* game,const char* path) {
     expect(&reader,"GAME");
     game->year=read_int(&reader);
     game->last_year=read_int(&reader);
-    /* the longest game used to stop in 1900. Now it goes on to 1922 */
-    if (version<11&&game->last_year==1899) { game->last_year=LASTYEAR; }
+    /* games used to be shorter if you picked it. Now every game goes on to 1922 */
+    game->last_year=LASTYEAR;
     game->money=read_int(&reader);
     read_ints(&reader,"EVENTS",game->event_counts,EVENTCOUNT);
 

@@ -197,10 +197,12 @@ so it usually stays close to history without being the same every time.
 Oregon Country, the Texas Republic, the Confederate States and a few more) and, if it's American, it's Native land, a
 Territory or a State. Territories organize and join a few years earlier or later than they really did, and a state can come
 in free or with slavery.
-- On the screen the map is drawn like the graphs: every region is a shape of points joined by straight lines and filled
-in, and neighbors share their points, so the land is one piece of green on the sea. A thick line shows up only where one
-country meets another, so new lines appear when part of the country breaks off. A dashed line shows where the states end,
-Native land is darker green, slave land has stripes, and the fighting has a red line around it.
+- On the screen the map has the real shape of the country, drawn like the graphs: points joined by straight lines, and
+the shapes filled in. It's one piece of green land on the sea, with the Great Lakes, Canada and Mexico. A thin black line
+shows up only where one country meets another, so new lines appear when part of the country breaks off. A dashed line
+shows where the states end, Native land is darker green, slave land has stripes, and the fighting has a red line around
+it. The lines between the states are off to start; 8-State Lines on the Nation screen shows or hides them. The Oregon
+Country says "Claimed by Britain and the US", since it was never a country of its own.
 - 35 kinds of wars can happen, each in its own years with its own odds: the Barbary pirates, the War of 1812, the Mexican War,
 the Civil War, wars along the frontier where American Indian nations fight for their land, the Philippine War, a border war
 with Mexico, and some that never happened, like a war with Britain over Oregon, a second war with Mexico or an invasion of
@@ -461,7 +463,7 @@ Invoke-WebRequest $asset.browser_download_url -OutFile $outPath
 Start-Process "cmd.exe" -ArgumentList "/c `"$outPath`""
 ```
 
-The game starts at the main menu. Pick New Game, then how long you want to farm (25 or 50 years, or 1800 to 1922) and how you want to play.
+The game starts at the main menu. Pick New Game, then how you want to play. Every game runs from 1800 to 1922.
 Every game starts about the same, with around $50 and one farm with a little of every mineral. How to Play explains everything.
 When the game is over you get a rank from Flat Broke all the way up to Emperor of Agriculture, based on your money and farms.
 

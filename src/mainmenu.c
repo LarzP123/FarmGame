@@ -346,13 +346,10 @@ void how_to_play(int* ans) {
 
 /* ─── starting a game ───────────────────────────────────────────── */
 
-const char* length_options[]={ "Short","Medium","The Long Haul" };
-const char* length_abouts[]={ "1800 to 1825","1800 to 1850","1800 to 1922" };
-const int length_last_years[]={ 1824,1849,LASTYEAR };
 const char* play_options[]={ "Play","Just Watch" };
 const char* play_abouts[]={ "You make every choice","The farm runs itself. Hit Enter for the next year, or type end to skip to the end" };
 
-/* everybody starts about the same: around $50 and a farm with a little of every mineral */
+/* everybody starts about the same: around $50 and a farm with a little of every mineral. Every game goes from 1800 to 1922 */
 void new_game_setup(struct game* game,int* ans) {
     int pick,n;
     nation_start();
@@ -361,8 +358,7 @@ void new_game_setup(struct game* game,int* ans) {
     freight_start();
     exchange_start();
     new_game(game);
-    pick=menu_screen("How long do you want to farm?","",length_options,length_abouts,3,ans);
-    game->last_year=length_last_years[pick-1];
+    game->last_year=LASTYEAR;
     pick=menu_screen("How do you want to play?",
         "In Just Watch the farm plants its best crops, buys a farm when it has plenty of money and says no to everything else. Every year goes into farmgame_data.csv either way.",
         play_options,play_abouts,2,ans);
