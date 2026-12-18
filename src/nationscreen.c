@@ -23,8 +23,8 @@ The Nation screens: the country your farm is in. The Town menu has a Nation butt
 #define NATIONWEATHER 5
 #define NATIONRAIN 6
 #define NATIONOPTIONS (NATIONVIEWS+1)
-#define CELLW 38 /* a square of the map */
-#define CELLH 36
+#define CELLW 36 /* a square of the map */
+#define CELLH 34
 #define MAPCOLS 11
 #define MAPROWS 8
 #define WARROWS 26
@@ -300,22 +300,42 @@ int light_color(unsigned int color) {
 /* ─── the map ───────────────────────────────────────────────────── */
 
 /*
-The map is one big piece of green land on the sea. Every region is a square of it, but there are no lines between them
-unless something's different on each side:
-- a thick black line where one country ends and another starts, so new lines show up when a part of the country breaks off,
-- a dashed line where the states end and the territories and Native land start.
-Native land is a darker green, slave land has stripes, and a red line goes around the fighting.
+The map is drawn like the graphs: points joined by straight lines, and the shapes they make filled in.
+- Every region is a shape with 4 corners and a point in the middle of every side, and neighbors share their points, so
+  the land is one piece with no gaps.
+- Corners on the coast get pulled in where the land sticks out and pushed out where the sea dents in, and the rest move a
+  few pixels, and the middle of every side bends a little, the coast the most, so the coast and the borders come out as
+  slanted lines instead of steps.
+- A thick black line goes where one country meets another, so new lines show up when a part of the country breaks off,
+  and a dashed line goes where the states end and the territories and Native land start.
+- Native land is a darker green, slave land has stripes, and a red line goes around the fighting.
 */
 
 #define MAPSEA -1
 #define MAPCANADA -2
 #define MAPMEXICO -3
+#define MAPW 418               /* the whole map, sea and all */
+#define MAPH 288
+#define MAPLEFT (GRAPHLEFT+11) /* where the first square starts, so there's a little sea all around */
+#define MAPTOP (GRAPHTOP+8)
 #define LANDGREEN COLRGB(70,150,60)
 #define WILDGREEN COLRGB(40,100,45)
 #define SLAVEGREEN COLRGB(25,70,30)
+#define COASTGREEN COLRGB(20,55,25)
 #define NODATA COLRGB(48,48,48)
 
-/* what's in every square: a region, Canada, Mexico or the sea. The empty squares in the north are the Great Lakes */
+struct map_shape {
+    int grid[MAPROWS][MAPCOLS];     /* a region, Canada, Mexico or the sea */
+    int x[MAPROWS+1][MAPCOLS+1];    /* where every corner is drawn */
+    int y[MAPROWS+1][MAPCOLS+1];
+    int edge[MAPROWS+1][MAPCOLS+1]; /* 1 for a corner on the edge of the map next to Canada or Mexico, which go on past it */
+    int top_x[MAPROWS+1][MAPCOLS];  /* the middle of the side along the top of every square */
+    int top_y[MAPROWS+1][MAPCOLS];
+    int left_x[MAPROWS][MAPCOLS+1]; /* and of the side along its left */
+    int left_y[MAPROWS][MAPCOLS+1];
+};
+
+/* what's in every square. The empty squares in the north are the Great Lakes */
 void map_grid(int grid[MAPROWS][MAPCOLS]) {
     int row,col,n;
     for (row=0;row<MAPROWS;row++) { for (col=0;col<MAPCOLS;col++) { grid[row][col]=MAPSEA; } }
@@ -325,7 +345,154 @@ void map_grid(int grid[MAPROWS][MAPCOLS]) {
     for (n=0;n<REGIONS;n++) { grid[region_table[n].row][region_table[n].col]=n; }
 }
 
-/* a region that's still part of a state, like Maine, goes with that state */
+int map_square(struct map_shape* shape,int col,int row) {
+    if (col<0||row<0||col>=MAPCOLS||row>=MAPROWS) { return MAPSEA; }
+    return shape->grid[row][col];
+}
+
+int map_strip(int square) { return square==MAPCANADA||square==MAPMEXICO; }
+
+/* a/b rounded down, for b above 0 */
+int floor_div(int a,int b) {
+    return (a>=0)?a/b:-((-a+b-1)/b);
+}
+
+/* how far to move a corner toward a square's middle, in percent */
+void map_pull(struct map_shape* shape,int col,int row,int to_col,int to_row,int percent) {
+    shape->x[row][col]+=(MAPLEFT+to_col*CELLW+CELLW/2-shape->x[row][col])*percent/100;
+    shape->y[row][col]+=(MAPTOP+to_row*CELLH+CELLH/2-shape->y[row][col])*percent/100;
+}
+
+/* where every corner goes, from the 4 squares around it */
+void map_corners(struct map_shape* shape) {
+    int row,col,n,c,r,square,count,land[4],land_col=0,land_row=0,sea_col=0,sea_row=0,strip,hash;
+    for (row=0;row<=MAPROWS;row++) {
+        for (col=0;col<=MAPCOLS;col++) {
+            strip=0;
+            for (n=0;n<4;n++) { if (map_strip(map_square(shape,col-1+n%2,row-1+n/2))) { strip=1; } }
+            shape->edge[row][col]=strip&&(row==0||col==0||row==MAPROWS||col==MAPCOLS);
+            shape->x[row][col]=MAPLEFT+col*CELLW;
+            shape->y[row][col]=MAPTOP+row*CELLH;
+            /* past the edge of the map is land next to Canada and Mexico, and sea everywhere else */
+            count=0;
+            for (n=0;n<4;n++) {
+                c=col-1+n%2;r=row-1+n/2;
+                square=map_square(shape,c,r);
+                land[n]=(c<0||r<0||c>=MAPCOLS||r>=MAPROWS)?shape->edge[row][col]:(square!=MAPSEA);
+                if (land[n]) { count++;land_col=c;land_row=r; } else { sea_col=c;sea_row=r; }
+            }
+            hash=(col*73+row*151+col*row*17)%81;
+            if (count==1) { map_pull(shape,col,row,land_col,land_row,45); }      /* the land sticks out: cut the corner */
+            else if (count==3) { map_pull(shape,col,row,sea_col,sea_row,30); }  /* the sea dents in: fill some of it */
+            else if (count!=2||!((land[0]&&land[3])||(land[1]&&land[2]))) {     /* anything but two squares touching at a point */
+                shape->x[row][col]+=hash%9-4;
+                shape->y[row][col]+=hash/9-4;
+            }
+            /* Canada and Mexico go right to the edge of the map */
+            if (shape->edge[row][col]) {
+                if (row==0) { shape->y[row][col]=GRAPHTOP; }
+                if (row==MAPROWS) { shape->y[row][col]=GRAPHTOP+MAPH; }
+                if (col==0) { shape->x[row][col]=GRAPHLEFT; }
+                if (col==MAPCOLS) { shape->x[row][col]=GRAPHLEFT+MAPW; }
+            }
+            shape->x[row][col]=keep_between(shape->x[row][col],GRAPHLEFT,GRAPHLEFT+MAPW);
+            shape->y[row][col]=keep_between(shape->y[row][col],GRAPHTOP,GRAPHTOP+MAPH);
+        }
+    }
+}
+
+/* how far the middle of a side bends off the straight line: a lot on the coast, a little inside, none on the edge of the map */
+int map_bend(struct map_shape* shape,int square_1,int square_2,int edge,int hash) {
+    if (edge) { return 0; }
+    if ((square_1==MAPSEA)!=(square_2==MAPSEA)) { return hash%13-6; }
+    return hash%7-3;
+}
+
+/* the middle of every side */
+void map_mids(struct map_shape* shape) {
+    int row,col,bend;
+    for (row=0;row<=MAPROWS;row++) {
+        for (col=0;col<MAPCOLS;col++) {
+            bend=map_bend(shape,map_square(shape,col,row-1),map_square(shape,col,row),shape->edge[row][col]&&shape->edge[row][col+1],col*37+row*91+11);
+            shape->top_x[row][col]=(shape->x[row][col]+shape->x[row][col+1])/2;
+            shape->top_y[row][col]=keep_between((shape->y[row][col]+shape->y[row][col+1])/2+bend,GRAPHTOP,GRAPHTOP+MAPH);
+        }
+    }
+    for (row=0;row<MAPROWS;row++) {
+        for (col=0;col<=MAPCOLS;col++) {
+            bend=map_bend(shape,map_square(shape,col-1,row),map_square(shape,col,row),shape->edge[row][col]&&shape->edge[row+1][col],col*53+row*29+5);
+            shape->left_x[row][col]=keep_between((shape->x[row][col]+shape->x[row+1][col])/2+bend,GRAPHLEFT,GRAPHLEFT+MAPW);
+            shape->left_y[row][col]=(shape->y[row][col]+shape->y[row+1][col])/2;
+        }
+    }
+}
+
+void map_build(struct map_shape* shape) {
+    map_grid(shape->grid);
+    map_corners(shape);
+    map_mids(shape);
+}
+
+/* fills the shape inside some points joined by straight lines, one row of pixels at a time. A pixel gets filled when its
+middle is inside, the same way for every shape, so two shapes that share a side never leave a gap or overlap */
+void fill_shape(const int* xs,const int* ys,int count,unsigned int color,unsigned int stripes,int striped) {
+    int top=ys[0],bottom=ys[0],n,next,cut[8],cuts,i,j,x,y,x_0,y_0,x_1,y_1,swap;
+    for (n=1;n<count;n++) { top=smaller(top,ys[n]);bottom=bigger(bottom,ys[n]); }
+    for (y=top;y<bottom;y++) {
+        cuts=0;
+        for (n=0;n<count&&cuts<8;n++) {
+            next=(n+1)%count;
+            x_0=xs[n];y_0=ys[n];x_1=xs[next];y_1=ys[next];
+            if (y_0>y_1) { swap=x_0;x_0=x_1;x_1=swap;swap=y_0;y_0=y_1;y_1=swap; }
+            if (y<y_0||y>=y_1) { continue; }
+            /* the first pixel whose middle is right of where this side crosses the middle of the row */
+            cut[cuts++]=x_0+floor_div((x_1-x_0)*(2*(y-y_0)+1)+(y_1-y_0)-1,2*(y_1-y_0));
+        }
+        for (i=1;i<cuts;i++) { for (j=i;j>0&&cut[j-1]>cut[j];j--) { swap=cut[j];cut[j]=cut[j-1];cut[j-1]=swap; } }
+        for (i=0;i+1<cuts;i+=2) {
+            if (cut[i+1]>cut[i]) { gfx_rect_fill(cut[i],y,cut[i+1]-cut[i],1,color); }
+            if (striped) { for (x=cut[i];x<cut[i+1];x++) { if ((x+y)%6==0) { gfx_put_pixel(x,y,stripes); } } }
+        }
+    }
+}
+
+void dashed_line(int x_0,int y_0,int x_1,int y_1,unsigned int color) {
+    int n,count=bigger(abs_val(x_1-x_0),abs_val(y_1-y_0));
+    for (n=0;n<=count;n++) {
+        if ((n/4)%2==0) { gfx_put_pixel(x_0+(x_1-x_0)*n/bigger(count,1),y_0+(y_1-y_0)*n/bigger(count,1),color); }
+    }
+}
+
+/* a line a few pixels wide */
+void thick_line(int x_0,int y_0,int x_1,int y_1,int width,unsigned int color) {
+    int n,across=abs_val(x_1-x_0)<abs_val(y_1-y_0);
+    for (n=-(width/2);n<width-width/2;n++) {
+        if (across) { gfx_line(x_0+n,y_0,x_1+n,y_1,color); } else { gfx_line(x_0,y_0+n,x_1,y_1+n,color); }
+    }
+}
+
+/* the 3 points along one side of a square, corner, middle and corner: 0 the bottom, 1 the right, 2 the top, 3 the left */
+void map_side(struct map_shape* shape,int col,int row,int side,int* points) {
+    int col_0=col,row_0=row,col_1=col+1,row_1=row;
+    if (side==0) { row_0=row+1;row_1=row+1; }
+    if (side==1) { col_0=col+1;col_1=col+1;row_1=row+1; }
+    if (side==3) { col_1=col;row_1=row+1; }
+    points[0]=shape->x[row_0][col_0];points[1]=shape->y[row_0][col_0];
+    if (side==0||side==2) { points[2]=shape->top_x[row_0][col];points[3]=shape->top_y[row_0][col]; }
+    else { points[2]=shape->left_x[row][col_0];points[3]=shape->left_y[row][col_0]; }
+    points[4]=shape->x[row_1][col_1];points[5]=shape->y[row_1][col_1];
+}
+
+/* a side drawn as its 2 straight lines. kind 0 is a plain line, 1 dashed, and anything more is that many pixels wide */
+void map_stroke(const int* points,int kind,unsigned int color) {
+    int n;
+    for (n=0;n<4;n+=2) {
+        if (kind==0) { gfx_line(points[n],points[n+1],points[n+2],points[n+3],color); }
+        else if (kind==1) { dashed_line(points[n],points[n+1],points[n+2],points[n+3],color); }
+        else { thick_line(points[n],points[n+1],points[n+2],points[n+3],kind,color); }
+    }
+}
+
 int map_look(int region) {
     return (nation.part_of[region]!=NOREGION)?nation.part_of[region]:region;
 }
@@ -344,73 +511,46 @@ int map_fighting(int square) {
     return square>=0&&nation.fighting[square];
 }
 
-int map_x(int col) { return GRAPHLEFT+col*CELLW; }
-int map_y(int row) { return GRAPHTOP+row*CELLH; }
-
-/* stripes that line up from one square to the next */
-void map_stripes(int x,int y,unsigned int color) {
-    int i,j;
-    for (j=0;j<CELLH;j++) {
-        for (i=0;i<CELLW;i++) { if ((x+i+y+j)%6==0) { gfx_put_pixel(x+i,y+j,color); } }
-    }
-}
-
-void dashed_line(int x_0,int y_0,int x_1,int y_1,unsigned int color) {
-    int n,count=bigger(abs_val(x_1-x_0),abs_val(y_1-y_0));
-    for (n=0;n<=count;n++) {
-        if ((n/4)%2==0) { gfx_put_pixel(x_0+(x_1-x_0)*n/bigger(count,1),y_0+(y_1-y_0)*n/bigger(count,1),color); }
-    }
-}
-
-/* the line between two squares next to each other. right is 1 for the square to the right, 0 for the one below */
-void map_edge(int col,int row,int right,int kind,unsigned int color) {
-    int x=map_x(col+right),y=map_y(row+1-right),n;
-    if (kind==0) {
-        for (n=-1;n<=1;n++) {
-            if (right) { gfx_line(x+n,map_y(row),x+n,map_y(row+1),color); } else { gfx_line(map_x(col),y+n,map_x(col+1),y+n,color); }
-        }
-    } else if (kind==1) {
-        if (right) { dashed_line(x,map_y(row),x,map_y(row+1),color); } else { dashed_line(map_x(col),y,map_x(col+1),y,color); }
-    } else {
-        for (n=-1;n<=0;n++) {
-            if (right) { gfx_line(x+n,map_y(row),x+n,map_y(row+1),color); } else { gfx_line(map_x(col),y+n,map_x(col+1),y+n,color); }
-        }
-    }
-}
-
-/* every line on the map: countries, where the states end, and the fighting */
-void map_lines(int grid[MAPROWS][MAPCOLS],int year) {
-    int row,col,side,here,next,next_col,next_row;
-    for (row=0;row<MAPROWS;row++) {
-        for (col=0;col<MAPCOLS;col++) {
-            here=grid[row][col];
-            for (side=0;side<2;side++) {
-                next_col=col+side;next_row=row+1-side;
-                if (next_col>=MAPCOLS||next_row>=MAPROWS) { continue; }
-                next=grid[next_row][next_col];
-                if (here!=MAPSEA&&next!=MAPSEA) {
-                    if (map_owner(here,year)!=map_owner(next,year)) { map_edge(col,row,side,0,BLACK); }
-                    else if (here>=0&&next>=0&&map_state(here)!=map_state(next)) { map_edge(col,row,side,1,BLACK); }
+/* every line on the map: the coast, where the states end, countries, and then the fighting on top */
+void map_lines(struct map_shape* shape,int year) {
+    int row,col,side,pass,here,next,next_col,next_row,inside,ends[6];
+    for (pass=0;pass<2;pass++) {
+        for (row=0;row<MAPROWS;row++) {
+            for (col=0;col<MAPCOLS;col++) {
+                here=shape->grid[row][col];
+                for (side=0;side<4;side++) {
+                    next_col=col+((side==1)?1:0)-((side==3)?1:0);
+                    next_row=row+((side==0)?1:0)-((side==2)?1:0);
+                    inside=next_col>=0&&next_row>=0&&next_col<MAPCOLS&&next_row<MAPROWS;
+                    if (inside&&side>=2) { continue; } /* the square on the other side draws it */
+                    next=map_square(shape,next_col,next_row);
+                    map_side(shape,col,row,side,ends);
+                    if (pass==1) {
+                        if (map_fighting(here)!=map_fighting(next)) { map_stroke(ends,2,RED); }
+                        continue;
+                    }
+                    if (!inside&&map_strip(here)) { continue; } /* Canada and Mexico just go on past the edge */
+                    if ((here==MAPSEA)!=(next==MAPSEA)) { map_stroke(ends,0,COASTGREEN); }
+                    else if (here==MAPSEA) { continue; }
+                    else if (map_owner(here,year)!=map_owner(next,year)) { map_stroke(ends,3,BLACK); }
+                    else if (here>=0&&next>=0&&map_state(here)!=map_state(next)) { map_stroke(ends,1,BLACK); }
                 }
-                if (map_fighting(here)!=map_fighting(next)) { map_edge(col,row,side,2,RED); }
             }
         }
     }
-    /* fighting on the edge of the map */
-    for (row=0;row<MAPROWS;row++) {
-        for (col=0;col<MAPCOLS;col++) {
-            if (!map_fighting(grid[row][col])) { continue; }
-            if (row==0) { gfx_line(map_x(col),map_y(0),map_x(col+1),map_y(0),RED); }
-            if (col==0) { gfx_line(map_x(0),map_y(row),map_x(0),map_y(row+1),RED); }
-            if (col==MAPCOLS-1) { gfx_line(map_x(MAPCOLS)-1,map_y(row),map_x(MAPCOLS)-1,map_y(row+1),RED); }
-        }
-    }
+}
+
+/* the middle of a square, from its 4 corners */
+void map_center(struct map_shape* shape,int col,int row,int* x,int* y) {
+    *x=(shape->x[row][col]+shape->x[row][col+1]+shape->x[row+1][col]+shape->x[row+1][col+1])/4;
+    *y=(shape->y[row][col]+shape->y[row][col+1]+shape->y[row+1][col]+shape->y[row+1][col+1])/4;
 }
 
 /* text in the middle of a square, one word to a line, so long names stay near their land */
-void map_words(int col,int row,const char* text,unsigned int color) {
+void map_words(struct map_shape* shape,int col,int row,const char* text,unsigned int color) {
     char word[40];
-    int n=0,lines=1,length,line=0,x_mid=map_x(col)+CELLW/2,y_mid=map_y(row)+CELLH/2;
+    int n=0,lines=1,length,line=0,x_mid,y_mid;
+    map_center(shape,col,row,&x_mid,&y_mid);
     for (n=0;text[n]!='\0';n++) { if (text[n]==' ') { lines++; } }
     n=0;
     while (text[n]!='\0') {
@@ -418,24 +558,24 @@ void map_words(int col,int row,const char* text,unsigned int color) {
         while (text[n]!='\0'&&text[n]!=' '&&length<39) { word[length++]=text[n++]; }
         word[length]='\0';
         if (text[n]==' ') { n++; }
-        gfx_draw_raw(keep_between(x_mid-length*4,map_x(0)+2,map_x(MAPCOLS)-length*8-2),y_mid-lines*5+line*10+1,word,color);
+        gfx_draw_raw(keep_between(x_mid-length*4,GRAPHLEFT+2,GRAPHLEFT+MAPW-length*8-2),y_mid-lines*5+line*10+1,word,color);
         line++;
     }
 }
 
 /* the square of an owner closest to the middle of all its land, not counting your farm's */
-int map_middle(int grid[MAPROWS][MAPCOLS],int owner,int year,int* best_col,int* best_row) {
+int map_middle(struct map_shape* shape,int owner,int year,int* best_col,int* best_row) {
     int row,col,count=0,sum_col=0,sum_row=0,best=-1,far;
     for (row=0;row<MAPROWS;row++) {
         for (col=0;col<MAPCOLS;col++) {
-            if (grid[row][col]==MAPSEA||map_owner(grid[row][col],year)!=owner) { continue; }
+            if (shape->grid[row][col]==MAPSEA||map_owner(shape->grid[row][col],year)!=owner) { continue; }
             count++;sum_col+=col*10;sum_row+=row*10;
         }
     }
     if (count==0) { return 0; }
     for (row=0;row<MAPROWS;row++) {
         for (col=0;col<MAPCOLS;col++) {
-            if (grid[row][col]==MAPSEA||grid[row][col]==REGOH||map_owner(grid[row][col],year)!=owner) { continue; }
+            if (shape->grid[row][col]==MAPSEA||shape->grid[row][col]==REGOH||map_owner(shape->grid[row][col],year)!=owner) { continue; }
             far=abs_val(col*10-sum_col/count)+abs_val(row*10-sum_row/count);
             if (best<0||far<best) { best=far;*best_col=col;*best_row=row; }
         }
@@ -448,25 +588,31 @@ const char* map_owner_name(int owner) {
 }
 
 /* rain is 1 for the weather map, which shows this year's rain instead of what's settled */
-void map_draw(int grid[MAPROWS][MAPCOLS],int year,int rain) {
-    int row,col,square;
+void map_draw(struct map_shape* shape,int year,int rain) {
+    int row,col,square,xs[8],ys[8],x,y;
     unsigned int color;
-    gfx_rect_fill(GRAPHLEFT,GRAPHTOP,MAPCOLS*CELLW,MAPROWS*CELLH,NAVY);
+    gfx_rect_fill(GRAPHLEFT,GRAPHTOP,MAPW,MAPH,NAVY);
     for (row=0;row<MAPROWS;row++) {
         for (col=0;col<MAPCOLS;col++) {
-            square=grid[row][col];
+            square=shape->grid[row][col];
             if (square==MAPSEA) { continue; }
             if (rain) { color=(square>=0)?rain_color(region_table[square].section):NODATA; }
             else { color=(square>=0&&nation.status[map_look(square)]==STATUSNATIVE)?WILDGREEN:LANDGREEN; }
-            gfx_rect_fill(map_x(col),map_y(row),CELLW,CELLH,color);
-            if (!rain&&square>=0&&nation.slave[map_look(square)]&&nation.status[map_look(square)]!=STATUSNATIVE) {
-                map_stripes(map_x(col),map_y(row),SLAVEGREEN);
-            }
+            /* around the square: corner, middle of the top, corner, middle of the right, and so on */
+            xs[0]=shape->x[row][col];ys[0]=shape->y[row][col];
+            xs[1]=shape->top_x[row][col];ys[1]=shape->top_y[row][col];
+            xs[2]=shape->x[row][col+1];ys[2]=shape->y[row][col+1];
+            xs[3]=shape->left_x[row][col+1];ys[3]=shape->left_y[row][col+1];
+            xs[4]=shape->x[row+1][col+1];ys[4]=shape->y[row+1][col+1];
+            xs[5]=shape->top_x[row+1][col];ys[5]=shape->top_y[row+1][col];
+            xs[6]=shape->x[row+1][col];ys[6]=shape->y[row+1][col];
+            xs[7]=shape->left_x[row][col];ys[7]=shape->left_y[row][col];
+            fill_shape(xs,ys,8,color,SLAVEGREEN,!rain&&square>=0&&nation.slave[map_look(square)]&&nation.status[map_look(square)]!=STATUSNATIVE);
         }
     }
-    map_lines(grid,year);
-    col=region_table[REGOH].col;row=region_table[REGOH].row;
-    gfx_draw_raw(map_x(col)+CELLW/2-4,map_y(row)+CELLH/2-4,"*",rain?BLACK:GOLD);
+    map_lines(shape,year);
+    map_center(shape,region_table[REGOH].col,region_table[REGOH].row,&x,&y);
+    gfx_draw_raw(x-4,y-4,"*",rain?BLACK:GOLD);
 }
 
 /* the samples under the map */
@@ -485,19 +631,20 @@ int map_key_box(int x,int y,unsigned int color,int stripes,const char* label) {
 }
 
 int gui_nation_map(int year) {
-    int grid[MAPROWS][MAPCOLS],n,x,y,col=0,row=0,shown[OWNERS];
+    struct map_shape shape;
+    int n,x,y,col=0,row=0,shown[OWNERS];
     char text[300];
     gfx_draw_string(GRAPHLEFT,GRAPHTOP-15,"The country, and who has what",WHITE);
-    map_grid(grid);
-    map_draw(grid,year,0);
+    map_build(&shape);
+    map_draw(&shape,year,0);
     /* every country's name on its land */
     for (n=0;n<OWNERS;n++) { shown[n]=0; }
     for (n=0;n<REGIONS;n++) { shown[nation.owner[n]]=1; }
     shown[OWNERBRITAIN]=1;shown[(year>=1821)?OWNERMEXICO:OWNERSPAIN]=1;
     for (n=0;n<OWNERS;n++) {
-        if (shown[n]&&map_middle(grid,n,year,&col,&row)) { map_words(col,row,tr(map_owner_name(n)),BLACK); }
+        if (shown[n]&&map_middle(&shape,n,year,&col,&row)) { map_words(&shape,col,row,tr(map_owner_name(n)),BLACK); }
     }
-    y=GRAPHTOP+MAPROWS*CELLH+6;
+    y=GRAPHTOP+MAPH+6;
     x=map_key_line(GRAPHLEFT,y,0,"Country border");
     map_key_line(x,y,1,"Where the states end");
     y+=14;
@@ -514,12 +661,13 @@ int gui_nation_map(int year) {
 
 /* this year's rain over the same map, with the country lines on top */
 int gui_nation_weather(int year) {
-    int grid[MAPROWS][MAPCOLS],n,x,y,col,row,area,count,sum_col,sum_row,best,far,best_col=0,best_row=0;
+    struct map_shape shape;
+    int n,x,y,col,row,area,count,sum_col,sum_row,best,far,best_col=0,best_row=0;
     unsigned int color;
     char text[300];
     gfx_draw_string(GRAPHLEFT,GRAPHTOP-15,"The weather this year, and who has what",WHITE);
-    map_grid(grid);
-    map_draw(grid,year,1);
+    map_build(&shape);
+    map_draw(&shape,year,1);
     /* every area's rain in the middle of it */
     for (area=0;area<AREAS;area++) {
         count=0;sum_col=0;sum_row=0;best=-1;
@@ -534,14 +682,14 @@ int gui_nation_weather(int year) {
         }
         color=rain_color(area);
         text[0]='\0';text_add_int(text,weather.rain[area]);
-        map_words(best_col,best_row,text,light_color(color)?BLACK:WHITE);
+        map_words(&shape,best_col,best_row,text,light_color(color)?BLACK:WHITE);
     }
     /* Canada and Mexico, which nobody keeps the rain for */
     col=0;row=0;
-    if (map_middle(grid,OWNERBRITAIN,year,&col,&row)&&grid[row][col]==MAPCANADA) { map_words(col,row,tr(map_owner_name(OWNERBRITAIN)),GRAY); }
+    if (map_middle(&shape,OWNERBRITAIN,year,&col,&row)&&shape.grid[row][col]==MAPCANADA) { map_words(&shape,col,row,tr(map_owner_name(OWNERBRITAIN)),GRAY); }
     n=(year>=1821)?OWNERMEXICO:OWNERSPAIN;
-    if (map_middle(grid,n,year,&col,&row)&&grid[row][col]==MAPMEXICO) { map_words(col,row,tr(owner_names[n]),GRAY); }
-    x=GRAPHLEFT;y=GRAPHTOP+MAPROWS*CELLH+6;
+    if (map_middle(&shape,n,year,&col,&row)&&shape.grid[row][col]==MAPMEXICO) { map_words(&shape,col,row,tr(owner_names[n]),GRAY); }
+    x=GRAPHLEFT;y=GRAPHTOP+MAPH+6;
     for (n=0;n<6;n++) { legend_wrap(&x,&y,rain_colors[n],rain_words[n]); }
     y+=14;
     x=map_key_line(GRAPHLEFT,y,0,"Country border");
