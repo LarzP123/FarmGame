@@ -779,6 +779,7 @@ void read_nation(struct reader* reader) {
         nation.part_of[n]=keep_between(nation.part_of[n],NOREGION,REGIONS-1);
     }
     for (n=0;n<MAXCONFLICTS;n++) { nation.conflict_kind[n]=keep_between(nation.conflict_kind[n],0,CONFLICTKINDS-1); }
+    south_california_follows(); /* saves from before there was a South California */
 }
 
 void read_labor(struct reader* reader) {

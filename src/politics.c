@@ -1776,12 +1776,18 @@ void home_news() {
 }
 
 /* a year of the country, with nothing happening to the farm yet */
+/* South California goes wherever California goes while it's still part of it */
+void south_california_follows() {
+    if (nation.part_of[REGSO]==REGCA) { nation.owner[REGSO]=nation.owner[REGCA];nation.status[REGSO]=nation.status[REGCA]; }
+}
+
 void nation_step(struct effect** effects,int year,int cotton_pct) {
     tell_count=0;
     if (year==1800) { home_news(); }
     nation_abroad(year);
     nation_lands(year);
     nation_wars(year);
+    south_california_follows();
     nation_states(year);
     nation_removal(year);
     nation_tension(year,cotton_pct);
