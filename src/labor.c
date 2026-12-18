@@ -431,7 +431,7 @@ void family_year(struct game* game,int* ans) {
     /* Ohio made young kids go to school part of the year in 1877, give or take, and the rest of the Midwest about then */
     if (!labor.school_law&&game->year>=1870&&rand_range(1,100)<=15) {
         labor.school_law=game->year;
-        text[0]='\0';text_add(text,tr(my_home()->name));text_add(text," ");
+        text[0]='\0';text_add(text,tr(region_name(home_region())));text_add(text," ");
         text_add(text,tr("passed a law that young kids have to go to school part of every year. They'll help less on the farm, but they'll learn more."));
         kid_news(game,"School Law",WHITE,text,ans);
     }

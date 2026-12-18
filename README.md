@@ -202,21 +202,53 @@ The country around your farm changes every year. Everything for it is in `src/po
 screens are in `src/nationscreen.c`. What really happened is the likeliest way it goes, but every game rolls its own dice,
 so it usually stays close to history without being the same every time.
 
-- The map has a square for every state there is by 1912. Each one has an owner (the US, France, Spain, Mexico, Britain, the
+- The map has a square for every state there is by 1912, and one for South California, which stays part of California
+unless Congress cuts it off. Each one has an owner (the US, France, Spain, Mexico, Britain, the
 Oregon Country, the Texas Republic, the Confederate States and a few more) and, if it's American, it's Native land, a
 Territory or a State. Territories organize and join a few years earlier or later than they really did, and a state can come
 in free or with slavery.
 - On the screen the map has the real shape of the country, drawn like the graphs: points joined by straight lines, and
-the shapes filled in. It's one piece of green land on the sea, with the Great Lakes, Canada and Mexico. A thin black line
+the shapes filled in. It's one piece of green land on the sea, with the Great Lakes, Canada (in three parts that can have
+different owners: Ontario and the West, Quebec, and the Maritimes) and Mexico. A thin black line
 shows up only where one country meets another, so new lines appear when part of the country breaks off. A dashed line
 shows where the states end, Native land is darker green, slave land has stripes, and the fighting has a red line around
-it. The lines between the states are off to start; 8-State Lines on the Nation screen shows or hides them. The Oregon
+it. The lines between the states are off to start; 8-State Lines on the Nation screen shows or hides them, and the
+provinces of Canada and the states of Mexico too, whoever has them. The weather map colors those with the rain of the
+part of the US next door. The Oregon
 Country says "Claimed by Britain and the US", since it was never a country of its own.
 - 35 kinds of wars can happen, each in its own years with its own odds: the Barbary pirates, the War of 1812, the Mexican War,
 the Civil War, wars along the frontier where American Indian nations fight for their land, the Philippine War, a border war
 with Mexico, and some that never happened, like a war with Britain over Oregon, a second war with Mexico or an invasion of
 Canada while Britain is busy in Europe. Each one can go either way. In about 3 out of 4 games there's a
-War of 1812, and it can end with Britain keeping Michigan or giving up Oregon.
+War of 1812, and it can end with Britain keeping Michigan, giving up Oregon or, once in a long while, with the US keeping
+Canada.
+- The borders come out a little different every game, and each one hangs on the politics around it. Most of them you'd
+only notice with State Lines on:
+  - The Upper Peninsula goes to Michigan if Michigan lost Toledo to Ohio, and otherwise often to Wisconsin.
+  - Dakota comes in as one state or two. A Congress run by the North wants two, for two more free-state Senators, and the
+    South would rather have one.
+  - Which states join the Confederacy: the Deep South almost always, the upper South mostly once the war starts, and the
+    border states now and then. More go when tension and the tariff are high, when the North won the last election, and
+    when their neighbors already left, and a border state can still go over while the South is winning.
+  - West Virginia breaks off while the Union army holds it, or votes to stay if the South leaves in peace. Virginia's
+    Eastern Shore, across the bay, can end up in Maryland.
+  - Texas goes to the Rio Grande, unless the Mexican War ends in a draw and Mexico holds Texas south of the Nueces River.
+    Winning the war takes the whole Southwest, or just California and the trail to it if the North runs Congress. The
+    border runs along the Gila River until the US buys the desert south of it for a railroad, which the South pushes for.
+    Now and then the US takes Baja California too, and it goes in with California.
+  - In the Compromise of 1850 Texas can give New Mexico everything west of the Pecos River, and sometimes the Panhandle too,
+    for the US paying off its debts. The North pushes for it.
+  - When California comes in, a Congress run by the South can cut it in two at 36 30', the old Missouri Compromise line.
+    South California is a territory of its own that can vote on slavery, and later a state.
+  - Utah comes out a perfect rectangle if it keeps its northeast corner, which really went to Wyoming. Congress gives it
+    to Wyoming for sure if the Mormons gave it trouble.
+  - Very rarely the Mormon settlers around the Great Salt Lake start their own country, Deseret: if Mexico still has Utah,
+    if the Army loses the Utah War, or if the Union is losing the Civil War. It takes Nevada with it, about half the time
+    Arizona all the way down to Mexico, and once in a while South California out to the sea at San Diego. It can join the
+    US decades later.
+  - Quebec can win its rebellion in 1837, and then Britain might sell the rest of Canada to the US. Winning the War of 1812
+    or an invasion of Canada now and then means the US keeps it, sometimes all but Quebec, and Quebec can even leave the
+    US later.
 - Tension between the North and the South goes from 0 to 100. Slave states and free states coming in unevenly, new land in
 the West, a high tariff and elections push it up, and compromises like the Missouri Compromise bring it down. When it gets
 too high the South may leave the Union. Most of the time that's a Civil War the Union wins in 2 to 6 years, but sometimes
@@ -234,8 +266,12 @@ crash. Congress can also pass an income tax (the farm tax gets cut in half, and 
 but not always on it. The tariff gets voted on again in 1909, 1913 and 1921. Very rarely Quebec breaks away from Canada
 and puts a tiny tariff on American wheat.
 - How often things go which way, from 3000 runs of just the country from 1800 to 1921: a war in Europe 69%, the US in the
-World War 41%, an invasion of Canada 6%, Quebec breaking away 4%, a Civil War 70%, the South leaving in peace 11%, a
+World War 39%, an invasion of Canada 5%, Quebec breaking away 7%, a Civil War 70%, the South leaving in peace 12%, a
 last-minute deal 12%, the North leaving 4% (with a war about half the time), Prohibition 58% and the income tax 88%.
+The borders: the Upper Peninsula in Wisconsin 24%, one Dakota 36%, West Virginia 60%, the Eastern Shore in Maryland 8%,
+Maryland, Kentucky or Missouri joining the South about 20% each, Mexico keeping Arizona and New Mexico 6%, two Californias
+12%, Texas without the land west of the Pecos 7% (and without the Panhandle too 2%), Baja California in the US 7%, a
+square Utah 17%, Deseret 3% (down to Mexico 1%), and the US with Canada 7% (all of it 2%).
 - What it does to your farm:
   - Prices back east go up in a war and take years to come back down. The 1800 baseline in `src/bank.c` has no wars in it.
   - The armies buy food and farm hands leave to fight, so food sells for more and farms cost more to run.
