@@ -83,6 +83,11 @@
 			<Option compile="0" />
 			<Option link="0" />
 		</Unit>
+		<Unit filename="src/exchangescreen.c">
+			<Option compilerVar="CC" />
+			<Option compile="0" />
+			<Option link="0" />
+		</Unit>
 		<Unit filename="src/freight.c">
 			<Option compilerVar="CC" />
 			<Option compile="0" />
@@ -178,6 +183,11 @@
 			<Option link="0" />
 			<Option weight="70" />
 			<Option compiler="gcc" use="1" buildCommand="compilehelpers\wslbuild.bat $file obj/Debug/main $object" />
+		</Unit>
+		<Unit filename="src/stockmarket.c">
+			<Option compilerVar="CC" />
+			<Option compile="0" />
+			<Option link="0" />
 		</Unit>
 		<Unit filename="src/store.c">
 			<Option compilerVar="CC" />

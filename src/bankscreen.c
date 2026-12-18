@@ -12,6 +12,7 @@ The Bank screens: where the town's money is and what it's doing. The Town menu h
 - Interest: what everybody wanted to borrow and what the bank would lend at a dozen rates. The rate is where they cross.
 - Prices: prices in town and back east since you showed up.
 - Ledger: where every cent that came into town or left it went this year.
+Exchange goes to the Exchange screen, for shares and futures.
 */
 
 #define BANKVIEWS 6
@@ -21,9 +22,10 @@ The Bank screens: where the town's money is and what it's doing. The Town menu h
 #define BANKINTEREST 4
 #define BANKPRICES 5
 #define BANKLEDGER 6
-#define BANKOPTIONS (BANKVIEWS+1)
+#define BANKEXCHANGE (BANKVIEWS+1)
+#define BANKOPTIONS (BANKVIEWS+2)
 
-const char* bank_labels[BANKOPTIONS]={ "Back","MV = PQ","Money Supply","Inflation","Interest","Prices","Ledger" };
+const char* bank_labels[BANKOPTIONS]={ "Back","MV = PQ","Money Supply","Inflation","Interest","Prices","Ledger","Exchange" };
 const char* bank_abouts[BANKOPTIONS]={
     "Back to town",
     "Money x velocity = prices x output",
@@ -31,7 +33,8 @@ const char* bank_abouts[BANKOPTIONS]={
     "The Phillips curve: prices and drifters",
     "Interest rates and the loan curves",
     "Prices in town and back east",
-    "Where every cent came from and went"
+    "Where every cent came from and went",
+    "Shares and futures"
 };
 
 /* "2.9" for 29, "-0.4" for -4 */
@@ -601,6 +604,8 @@ void gui_bank(struct county* county,int view) {
     ui_hint("Every number here comes from everybody in town buying, selling, borrowing and paying back.");
 }
 
+void exchange_menu(struct game* game,int* ans); /* in exchangescreen.c, which comes after this */
+
 /* the Bank, from the Town menu. You stay until you pick Back */
 void bank_menu(struct game* game,int* ans) {
     struct county *county=&game->market->county;
@@ -620,7 +625,8 @@ void bank_menu(struct game* game,int* ans) {
         if (*ans<1||*ans>BANKOPTIONS) {
             feedback_update("Num too large.\n");
         } else {
-            view=*ans-1;
+            if (*ans-1==BANKEXCHANGE) { free_buttons();gui_basic_utils(game->money,game->year);exchange_menu(game,ans);say("\n=== ");say("Bank");say(" ===\n"); }
+            else { view=*ans-1; }
             print_bank_view(&county->bank,view);
             free_buttons();
             gui_basic_utils(game->money,game->year);

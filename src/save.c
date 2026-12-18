@@ -15,9 +15,9 @@ Saves are plain text with one thing per line, so you can open them up and look (
 The data file (datafile.c) goes along with every save the same way the log does.
 */
 
-#define SAVEVERSION 12 /* 2 added the History, 3 the County, 4 the Bank, 5 Steel and the machine makers, 6 the businesses, 7 the
+#define SAVEVERSION 13 /* 2 added the History, 3 the County, 4 the Bank, 5 Steel and the machine makers, 6 the businesses, 7 the
 country, 8 the workers and your kids, 9 shipping, 10 it all went in one .csv with the data, 11 the game goes to 1922, 12 the
-weather */
+weather, 13 the exchange */
 #define LABORNUMS 23
 #define FREIGHTNUMS 28
 #define OLDGOODS 26   /* goods before version 5 */
@@ -451,6 +451,39 @@ void write_weather(void* file,char* line) {
     write_ints(file,line,"PASTDUST",weather.past_dust,GAMEYEARS);
 }
 
+#define EXCHANGENUMS 8
+
+void exchange_nums(int* nums,int writing) {
+    int *fields[EXCHANGENUMS];
+    int n;
+    fields[0]=&exchange.steel_name;fields[1]=&exchange.oil_name;fields[2]=&exchange.crash_year;fields[3]=&exchange.dividends;
+    fields[4]=&exchange.futures_made;fields[5]=&exchange.pick_stock;fields[6]=&exchange.pick_crop;fields[7]=&exchange.market;
+    for (n=0;n<EXCHANGENUMS;n++) {
+        if (writing) { nums[n]=*fields[n]; } else { *fields[n]=nums[n]; }
+    }
+}
+
+const char* stock_tags[STOCKCOUNT]={ "PASTBANKSHARE","PASTRAILSHARE","PASTMAKER1SHARE","PASTMAKER2SHARE","PASTMAKER3SHARE","PASTSTEELSHARE","PASTOILSHARE","PASTMOTORSHARE" };
+
+void write_exchange(void* file,char* line) {
+    int nums[EXCHANGENUMS],n;
+    exchange_nums(nums,1);
+    text_add(line,"EXCHANGE");
+    write_line(file,line);
+    write_ints(file,line,"EXCHANGENUMS",nums,EXCHANGENUMS);
+    write_ints(file,line,"SHAREPRICE",exchange.price,STOCKCOUNT);
+    write_ints(file,line,"SHAREDIVIDEND",exchange.dividend,STOCKCOUNT);
+    write_ints(file,line,"SHAREMOOD",exchange.mood,STOCKCOUNT);
+    write_ints(file,line,"SHARESOWNED",exchange.owned,STOCKCOUNT);
+    write_ints(file,line,"SHARESPAID",exchange.paid,STOCKCOUNT);
+    write_ints(file,line,"SHAREOPEN",exchange.open,STOCKCOUNT);
+    write_ints(file,line,"FUTUREGOOD",exchange.fut_good,FUTURES);
+    write_ints(file,line,"FUTURELOADS",exchange.fut_loads,FUTURES);
+    write_ints(file,line,"FUTUREPRICE",exchange.fut_price,FUTURES);
+    write_ints(file,line,"FUTUREYEAR",exchange.fut_year,FUTURES);
+    for (n=0;n<STOCKCOUNT;n++) { write_ints(file,line,stock_tags[n],exchange.past_price[n],GAMEYEARS); }
+}
+
 void write_nation(void* file,char* line) {
     int nums[14];
     nums[0]=nation.tension;nums[1]=nation.britain;nums[2]=nation.mexico;nums[3]=nation.tariff;
@@ -578,6 +611,7 @@ int write_save(struct game* game,const char* path) {
     write_labor(file,line);
     write_freight(file,line);
     write_weather(file,line);
+    write_exchange(file,line);
     text_add(line,"END");
     write_line(file,line);
     save_marking=0;
@@ -808,6 +842,37 @@ void read_weather(struct reader* reader) {
     }
 }
 
+void read_exchange(struct reader* reader) {
+    int nums[EXCHANGENUMS],n;
+    exchange_nums(nums,1);
+    read_ints(reader,"EXCHANGENUMS",nums,EXCHANGENUMS);
+    exchange_nums(nums,0);
+    read_ints(reader,"SHAREPRICE",exchange.price,STOCKCOUNT);
+    read_ints(reader,"SHAREDIVIDEND",exchange.dividend,STOCKCOUNT);
+    read_ints(reader,"SHAREMOOD",exchange.mood,STOCKCOUNT);
+    read_ints(reader,"SHARESOWNED",exchange.owned,STOCKCOUNT);
+    read_ints(reader,"SHARESPAID",exchange.paid,STOCKCOUNT);
+    read_ints(reader,"SHAREOPEN",exchange.open,STOCKCOUNT);
+    read_ints(reader,"FUTUREGOOD",exchange.fut_good,FUTURES);
+    read_ints(reader,"FUTURELOADS",exchange.fut_loads,FUTURES);
+    read_ints(reader,"FUTUREPRICE",exchange.fut_price,FUTURES);
+    read_ints(reader,"FUTUREYEAR",exchange.fut_year,FUTURES);
+    for (n=0;n<STOCKCOUNT;n++) { read_ints(reader,stock_tags[n],exchange.past_price[n],GAMEYEARS); }
+    /* so a broken save can't point off the end of a table */
+    exchange.steel_name=keep_between(exchange.steel_name,0,STEELNAMES-1);
+    exchange.oil_name=keep_between(exchange.oil_name,0,OILNAMES-1);
+    exchange.pick_stock=keep_between(exchange.pick_stock,0,STOCKCOUNT-1);
+    exchange.market=keep_between(exchange.market,MOODMIN,MOODMAX);
+    for (n=0;n<STOCKCOUNT;n++) {
+        exchange.owned[n]=bigger(exchange.owned[n],0);
+        exchange.mood[n]=keep_between(exchange.mood[n],MOODMIN,MOODMAX);
+        exchange.price[n]=bigger(exchange.price[n],0);
+    }
+    for (n=0;n<FUTURES;n++) {
+        if (exchange.fut_good[n]<0||exchange.fut_good[n]>=GOODCOUNT||exchange.fut_loads[n]<=0) { exchange.fut_good[n]=NOGOOD;exchange.fut_loads[n]=0; }
+    }
+}
+
 /* version is the save's. Before version 5 there were fewer goods */
 void read_county(struct reader* reader,struct county* county,int version) {
     int n,goods=(version>=5)?GOODCOUNT:OLDGOODS;
@@ -922,6 +987,7 @@ int read_save(struct game* game,const char* path) {
     nation_prices(1799);
     labor_defaults(0);
     freight_history();
+    exchange_start();
     new_game(game);
     text=read_whole_file(path);
     if (text==NULL) { return 0; }
@@ -1124,6 +1190,11 @@ int read_save(struct game* game,const char* path) {
         weather_defaults();
         weather_plan();
         weather.plowed=plains_settled()*8;
+    }
+    /* saves from before version 13 didn't have the exchange, so you start out with no shares */
+    if (same_text(word,"EXCHANGE")) {
+        read_exchange(&reader);
+        read_word(&reader,word,sizeof(word));
     }
     nation_prices(game->year-1);
     if (!same_text(word,"END")) { reader.broken=1; }
