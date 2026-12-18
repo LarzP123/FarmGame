@@ -451,13 +451,13 @@ void write_weather(void* file,char* line) {
     write_ints(file,line,"PASTDUST",weather.past_dust,GAMEYEARS);
 }
 
-#define EXCHANGENUMS 8
+#define EXCHANGENUMS 9
 
 void exchange_nums(int* nums,int writing) {
     int *fields[EXCHANGENUMS];
     int n;
     fields[0]=&exchange.steel_name;fields[1]=&exchange.oil_name;fields[2]=&exchange.crash_year;fields[3]=&exchange.dividends;
-    fields[4]=&exchange.futures_made;fields[5]=&exchange.pick_stock;fields[6]=&exchange.pick_crop;fields[7]=&exchange.market;
+    fields[4]=&exchange.futures_made;fields[5]=&exchange.pick_stock;fields[6]=&exchange.pick_crop;fields[7]=&exchange.market;fields[8]=&exchange.long_rate;
     for (n=0;n<EXCHANGENUMS;n++) {
         if (writing) { nums[n]=*fields[n]; } else { *fields[n]=nums[n]; }
     }
@@ -473,6 +473,7 @@ void write_exchange(void* file,char* line) {
     write_ints(file,line,"EXCHANGENUMS",nums,EXCHANGENUMS);
     write_ints(file,line,"SHAREPRICE",exchange.price,STOCKCOUNT);
     write_ints(file,line,"SHAREDIVIDEND",exchange.dividend,STOCKCOUNT);
+    write_ints(file,line,"SHARESTEADY",exchange.steady,STOCKCOUNT);
     write_ints(file,line,"SHAREMOOD",exchange.mood,STOCKCOUNT);
     write_ints(file,line,"SHARESOWNED",exchange.owned,STOCKCOUNT);
     write_ints(file,line,"SHARESPAID",exchange.paid,STOCKCOUNT);
@@ -849,6 +850,7 @@ void read_exchange(struct reader* reader) {
     exchange_nums(nums,0);
     read_ints(reader,"SHAREPRICE",exchange.price,STOCKCOUNT);
     read_ints(reader,"SHAREDIVIDEND",exchange.dividend,STOCKCOUNT);
+    read_ints(reader,"SHARESTEADY",exchange.steady,STOCKCOUNT);
     read_ints(reader,"SHAREMOOD",exchange.mood,STOCKCOUNT);
     read_ints(reader,"SHARESOWNED",exchange.owned,STOCKCOUNT);
     read_ints(reader,"SHARESPAID",exchange.paid,STOCKCOUNT);

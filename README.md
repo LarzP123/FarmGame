@@ -171,8 +171,8 @@ The Bank screen has an Exchange button, for buying shares in companies and selli
   - The makers pay out of their profit and reputation.
   - Steel does better in a war in Europe, oil with the price of gasoline and the number of cars, and motor cars once the
     roads are paved.
-- **Share prices:** a share is worth its dividend over the bank rate, plus a bit for the risk, and more for a company that's
-  still growing.
+- **Share prices:** a share is worth its usual dividend over the bank rate of the last few years, plus a bit for the risk,
+  and more for a company that's still growing.
   - What people pay swings with their mood. A few good years make them pay more and more, until the bubble pops.
   - A bank panic knocks every share down. A bank that fails takes its own shares to $0.
   - When every share is way up at once, the whole exchange can crash and every share falls by half. A crash scares people,

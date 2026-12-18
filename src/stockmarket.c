@@ -13,8 +13,8 @@ The Exchange: shares in companies, and crops sold ahead of the harvest. The Bank
   - steel out of how big the business has gotten and the war in Europe,
   - oil out of the price of gasoline and how many people drive,
   - and motor cars out of how many people drive and the paved roads.
-- A share is worth its dividend over what the bank pays, plus a little for the risk, and more for a company that's
-  growing. What people pay swings above and below that with their mood. Every company has its own mood and they all
+- A share is worth its usual dividend over what the bank's charged the last few years, plus a little for the risk, and
+  more for a company that's growing. What people pay swings above and below that with their mood. Every company has its own mood and they all
   share the whole market's: a few good years make people pay more and more, until a bubble pops. A bank panic knocks
   every share down, and a bank that fails takes its shares to $0.
 - When everything is way up all at once, the whole exchange can crash. A crash scares people about the bank too, so the
@@ -72,6 +72,8 @@ struct exchange {
     int dividend[STOCKCOUNT];  /* cents a share it paid this year */
     int mood[STOCKCOUNT];      /* percent more (or less) than it's worth people will pay, on top of the whole market's */
     int market;                /* how the whole market feels. Good years feed on themselves until it crashes */
+    int long_rate;             /* tenths of a percent: the bank rate over about the last 5 years */
+    int steady[STOCKCOUNT];    /* cents a share: the dividend over the last few years, which is what people go by */
     int owned[STOCKCOUNT];     /* your shares */
     int paid[STOCKCOUNT];      /* dollars you paid for the ones you have */
     int open[STOCKCOUNT];      /* 1 once it's on the exchange */
@@ -152,13 +154,15 @@ int stock_dividend(struct game* game,int stock,int year) {
     return bigger(cents,0);
 }
 
-/* cents a share is worth, from its dividend and the bank rate. The bank in town is also worth what it has */
+/* cents a share is worth, from its steady dividend and the bank rate over the last few years, since nobody prices a
+company off one year. The bank in town is also worth what it has */
 int stock_value(struct game* game,int stock) {
     struct bank *bank=&game->market->county.bank;
-    int want=bigger(bank->rate+stock_table[stock].risk,30),value;
-    value=exchange.dividend[stock]*1000/want;
+    int want=keep_between(exchange.long_rate+stock_table[stock].risk,40,160),value;
+    value=exchange.steady[stock]*1000/want;
     value=value*(100+stock_table[stock].growth)/100;
-    if (stock==STOCKBANK) { value=(value+bigger(bank->capital,0)/BANKSHARES)/2; }
+    /* a bank's shares go for about what the bank has, since its dividends come in lumps */
+    if (stock==STOCKBANK) { value=(value+3*(bigger(bank->capital,0)/BANKSHARES))/4; }
     return bigger(value,5);
 }
 
@@ -233,6 +237,7 @@ void stock_year(struct game* game,int stock,int index) {
         if (year<stock_first(stock)) { return; }
         exchange.open[stock]=1;
         exchange.dividend[stock]=stock_dividend(game,stock,year);
+        exchange.steady[stock]=exchange.dividend[stock];
         exchange.mood[stock]=rand_range(0,20); /* everybody wants in on something new */
         exchange.price[stock]=stock_value(game,stock)*(100+stock_mood(stock))/100;
         exchange.past_price[stock][index]=exchange.price[stock];
@@ -240,6 +245,7 @@ void stock_year(struct game* game,int stock,int index) {
     }
     if (stock==STOCKBANK&&county->bank.failed) { stock_wiped(game,stock); }
     exchange.dividend[stock]=stock_dividend(game,stock,year);
+    exchange.steady[stock]=(exchange.steady[stock]*2+exchange.dividend[stock])/3;
     /* your dividend. The bank's comes out of what it paid the rich people in town */
     dollars=exchange.owned[stock]*exchange.dividend[stock]/100;
     if (dollars>0) {
@@ -366,7 +372,7 @@ void market_mood(struct game* game,int index) {
     int n,count=0,sum=0;
     for (n=0;n<STOCKCOUNT;n++) {
         if (!exchange.open[n]||index<2||exchange.past_price[n][index-2]<=0) { continue; }
-        sum+=(exchange.past_price[n][index-1]-exchange.past_price[n][index-2])*100/exchange.past_price[n][index-2];
+        sum+=keep_between((exchange.past_price[n][index-1]-exchange.past_price[n][index-2])*100/exchange.past_price[n][index-2],-40,40);
         count++;
     }
     exchange.market=exchange.market*8/10+((count>0)?sum/count:0)*45/100+rand_range(-16,16);
@@ -378,6 +384,8 @@ void market_mood(struct game* game,int index) {
 void exchange_year(struct game* game) {
     int n,index=keep_between(game->year-1800,0,GAMEYEARS-1);
     futures_settle(game);
+    if (exchange.long_rate<=0) { exchange.long_rate=game->market->county.bank.rate; }
+    exchange.long_rate=(exchange.long_rate*4+game->market->county.bank.rate)/5;
     market_mood(game,index);
     for (n=0;n<STOCKCOUNT;n++) { stock_year(game,n,index); }
     exchange_crash(game);
