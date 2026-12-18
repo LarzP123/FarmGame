@@ -197,9 +197,10 @@ so it usually stays close to history without being the same every time.
 Oregon Country, the Texas Republic, the Confederate States and a few more) and, if it's American, it's Native land, a
 Territory or a State. Territories organize and join a few years earlier or later than they really did, and a state can come
 in free or with slavery.
-- On the screen the map is one piece of green land on the sea. A thick line shows up only where one country meets another,
-so new lines appear when part of the country breaks off. A dashed line shows where the states end, Native land is darker
-green, slave land has stripes, and the fighting has a red line around it.
+- On the screen the map is drawn like the graphs: every region is a shape of points joined by straight lines and filled
+in, and neighbors share their points, so the land is one piece of green on the sea. A thick line shows up only where one
+country meets another, so new lines appear when part of the country breaks off. A dashed line shows where the states end,
+Native land is darker green, slave land has stripes, and the fighting has a red line around it.
 - 35 kinds of wars can happen, each in its own years with its own odds: the Barbary pirates, the War of 1812, the Mexican War,
 the Civil War, wars along the frontier where American Indian nations fight for their land, the Philippine War, a border war
 with Mexico, and some that never happened, like a war with Britain over Oregon, a second war with Mexico or an invasion of
