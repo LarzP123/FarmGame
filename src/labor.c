@@ -159,6 +159,11 @@ int hired_hands() {
 /* a big war takes hands from every farm. The frontier wars don't */
 int draft_war_going() {
     int n;
+    /* Canada sits out the wars that are only the US's, and it's in the one in Europe from the first day */
+    if (home_foreign()) {
+        for (n=0;n<nation.conflict_count;n++) { if (nation.conflict_end[n]==0&&war_up_north(nation.conflict_kind[n])&&conflict_table[nation.conflict_kind[n]].hands>=2) { return 1; } }
+        return europe_at_war();
+    }
     for (n=0;n<nation.conflict_count;n++) {
         if (nation.conflict_end[n]==0&&conflict_table[nation.conflict_kind[n]].hands>=2) { return 1; }
     }
@@ -168,6 +173,7 @@ int draft_war_going() {
 /* slavery is legal right across the river */
 int slavery_next_door() {
     int n,regions[2]={ REGKY,REGVA };
+    if (home_canada()&&!home_ontario()) { return 0; } /* nobody walks to Saskatchewan */
     for (n=0;n<2;n++) {
         if (nation.slave[regions[n]]&&(nation.owner[regions[n]]==OWNERUS||nation.owner[regions[n]]==OWNERSOUTH)) { return 1; }
     }
@@ -181,7 +187,7 @@ int south_abroad() {
 
 /* the Fugitive Slave Act makes helping anybody escape a crime here */
 int fugitive_act() {
-    return nation.happened[THINGCOMP1850]>0&&!south_abroad()&&!nation.happened[THINGFREEDOM];
+    return !home_foreign()&&nation.happened[THINGCOMP1850]>0&&!south_abroad()&&!nation.happened[THINGFREEDOM];
 }
 
 int slave_regions() {
@@ -363,13 +369,19 @@ void sick_child(struct game* game,struct kid* kid,int* ans) {
     kid_in_event=NULL;
 }
 
+#include "kinbook.c"
 #include "kinship.c"
+#include "townlife.c"
+#include "sickness.c"
+#include "townvote.c"
+#include "barnyear.c"
 
 /* one kid's year. Returns 1 if there was news */
 int kid_year(struct game* game,struct kid* kid,int* ans) {
     char text[EVENTTEXTLEN];
     int age=kid_age(kid,game->year),odds,amount;
     text[0]='\0';
+    if (kid->status==KIDWAR) { return 0; }
     if (kid->status==KIDCOLLEGE) {
         if (game->year-kid->left<4) { return 0; }
         kid->status=KIDHOME;kid->college=1;kid->left=game->year;
@@ -489,7 +501,7 @@ void family_year(struct game* game,int* ans) {
     /* The reminder leaves the player's family and individual plans intact. */
     if (!labor.school_year&&game->year>=1870&&rand_range(1,100)<=15) {
         labor.school_year=game->year;
-        text[0]='\0';text_add(text,tr(region_name(home_region())));text_add(text," ");
+        text[0]='\0';text_add(text,tr(home_name()));text_add(text," ");
         text_add(text,"teachers are encouraging school through age 13. Four school years help with farming later. Choose a family plan in Pay & school or set one child's plan in Workers.");
         kid_news(game,"School Board",WHITE,text,ans);
     }
@@ -498,25 +510,29 @@ void family_year(struct game* game,int* ans) {
 /* ─── slavery and freedom ───────────────────────────────────────── */
 
 const char* option_escape_safe[3]={ "Hide them and help them north","Offer two paid jobs","Stay out of it" };
+const char* option_escape_north[3]={ "Feed them and drive them to town","Offer two paid jobs","Stay out of it" };
 const char* option_escape_law[2]={ "Hide them and help them north","Stay out of it" };
 
 void ask_escape(struct game* game,int* ans) {
+    const char* choices[2];
     struct event_info shown;
     char text[EVENTTEXTLEN];
     int size=rand_range(2,6),fine=town_dollars(40),food=bigger(town_dollars(2),1),pick,law=fugitive_act();
     freedom_event(&shown,"Underground Railroad");
     text[0]='\0';
     text_add(text,tr("Late one night a family of"));text_add(text," ");text_add_int(text,size);text_add(text," ");
-    text_add(text,tr("escaping slavery came to your door. They are trying to reach Canada."));text_add(text," ");
+    text_add(text,tr("escaping slavery came to your door."));text_add(text," ");
+    text_add(text,home_foreign()?"They walked all the way to Canada, so nobody can take them back. They need supper and somewhere to go.":"They are trying to reach Canada.");text_add(text," ");
     if (law) {
         text_add(text,tr("Under the Fugitive Slave Act, anyone caught helping them can be fined $"));text_add_int(text,fine);text_add(text,".");
         pick=show_event(&shown,text,option_escape_law,2,ans);
         if (pick==2) { pick=3; }
     } else if (crew_space()<2) {
-        pick=show_event(&shown,text,option_escape_law,2,ans)==1?1:3;
+        choices[0]=home_foreign()?option_escape_north[0]:option_escape_law[0];choices[1]="Stay out of it";
+        pick=show_event(&shown,text,choices,2,ans)==1?1:3;
     } else {
         text_add(text,tr("Many people who make it this far north stay and work here."));
-        pick=show_event(&shown,text,option_escape_safe,3,ans);
+        pick=show_event(&shown,text,home_foreign()?option_escape_north:option_escape_safe,3,ans);
     }
     if (pick==3) { return; }
     labor.helped+=size;
@@ -573,7 +589,7 @@ void freedom_year(struct game* game,int* ans) {
         labor.once|=ONCESHARE;
         freedom_news(game,"Sharecropping","In the South, many freed families ended up sharecropping: farming a landowner's fields for a share of the crop, and often falling into debt to them.",ans);
     }
-    if (slave_regions()>0&&slavery_next_door()&&year>=1805&&year-labor.news_year>=15&&rand_range(1,100)<=25) {
+    if (!home_canada()&&slave_regions()>0&&slavery_next_door()&&year>=1805&&year-labor.news_year>=15&&rand_range(1,100)<=25) {
         labor.news_year=year;
         freedom_news(game,"Moving North","More families from Kentucky and Virginia moved north. Many said they couldn't earn a living where planters used the unpaid work of enslaved people.",ans);
     }
@@ -850,6 +866,7 @@ void run_crew_event(struct game* game,int n,int* ans) {
 int morale_target(int staffed,int year) {
     int n,target=50+(pay_steps[labor.pay]-100)*6/5+farmer_traits[labor.farmer].morale,charm=0;
     if (labor.bunkhouse) { target+=8; }
+    target+=law_morale();
     if (labor.union_deal) { target+=4; }
     for (n=0;n<labor.kid_count;n++) {
         if (labor.kids[n].status==KIDHOME&&labor.kids[n].trait==TRAITCHARMING&&kid_age(&labor.kids[n],year)>=13) { charm+=4; }
@@ -870,8 +887,12 @@ void labor_record(int year) {
 }
 
 void wellbeing_year(struct game* g,int* ans);
+void family_events(struct game* g,int* ans);
+void animal_fair(struct game* g,int* ans);
 
 #include "visitors.c"
+#include "wartime.c"
+#include "propane.c"
 
 void labor_year(struct game* game,int* ans) {
     struct county *county=&game->market->county;
@@ -881,6 +902,7 @@ void labor_year(struct game* game,int* ans) {
     this_year.helper=house.helper;
     this_year.visit=roster.visit_bonus;
     labor.bonus=planned_work_bonus()+roster.visit_bonus;
+    labor.bonus-=sick.lost;
     life.carry=life.season=0;
     roster.visit_bonus=0;
     house.evening=0;house.helper=0;
@@ -917,6 +939,22 @@ void labor_year(struct game* game,int* ans) {
     outcome_show(ans);
     native_visit(game,ans);
     outcome_show(ans);
+    war_year(game,ans);
+    outcome_show(ans);
+    propane_year(game,ans);
+    outcome_show(ans);
+    town_year(game,ans);
+    outcome_show(ans);
+    tales_year(game,ans);
+    outcome_show(ans);
+    if (life.line_ended) { return; }
+    family_events(game,ans);
+    outcome_show(ans);
+    animal_fair(game,ans);
+    outcome_show(ans);
+    land_fever(game,ans);
+    outcome_show(ans);
+    if (life.line_ended) { return; }
     needed=crew_needed(count_farms(game->farms));
     labor.wanted=bigger(needed-owner_work(game->year)-family_tenths(game->year),0);
     staffed=planned_coverage(needed,game->year,0);

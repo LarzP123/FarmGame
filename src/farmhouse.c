@@ -26,8 +26,20 @@ void season_line(char* t) {
 }
 
 /* A small version of the title barn. The field and sky follow this year's rain. */
+/* a barn looks like the town does, until 1900 when everybody's is red: walls, roof and trim */
+const unsigned int barn_colors[KINDS][3]={
+    { COLRGB(130,120,110),COLRGB(90,70,50),WHITE },
+    { COLRGB(170,60,50),COLRGB(110,110,120),COLRGB(240,200,80) },
+    { COLRGB(200,200,190),COLRGB(190,160,80),COLRGB(60,150,80) },
+    { COLRGB(180,160,120),COLRGB(80,90,120),COLRGB(80,110,200) },
+    { COLRGB(140,90,50),COLRGB(110,80,50),COLRGB(200,120,60) },
+    { COLRGB(120,90,70),COLRGB(80,60,50),COLRGB(100,160,190) },
+    { COLRGB(180,40,40),COLRGB(70,120,60),WHITE },
+    { COLRGB(130,90,50),COLRGB(190,150,70),COLRGB(220,70,70) }
+};
 void farmhouse_scene() {
-    int i,x;
+    int i,x,kind=is_native(life.self.origin)&&history_year<1860?KINDNATIVE:town_culture(history_year);
+    unsigned int wall=history_year>=1900?RED:barn_colors[kind][0],roof=history_year>=1900?BROWN:barn_colors[kind][1],trim=history_year>=1900?WHITE:barn_colors[kind][2];
     unsigned int field=home_drought()?BROWN:home_flood()?NAVY:GREEN;
     if (weather.rain[home_area()]>108) {
         gfx_rect_fill(109,77,36,5,GRAY);
@@ -42,13 +54,13 @@ void farmhouse_scene() {
     gfx_rect(36,91,24,49,WHITE);
     for (i=0;i<8;i++) { gfx_hline(47-i*3/2,48+i*3/2,83+i,GRAY); }
     gfx_rect_fill(56,106,52,34,BLACK);
-    gfx_rect_hatch(56,106,52,34,RED,3);
-    gfx_rect(56,106,52,34,RED);
-    for (i=0;i<22;i++) { gfx_hline(82-i*3/2,82+i*3/2,84+i,BROWN); }
-    gfx_line(49,106,82,84,WHITE);gfx_line(82,84,115,106,WHITE);
+    gfx_rect_hatch(56,106,52,34,wall,3);
+    gfx_rect(56,106,52,34,wall);
+    for (i=0;i<22;i++) { gfx_hline(82-i*3/2,82+i*3/2,84+i,roof); }
+    gfx_line(49,106,82,84,trim);gfx_line(82,84,115,106,trim);
     gfx_rect_fill(76,108,12,8,YELLOW);gfx_rect(76,108,12,8,WHITE);
-    gfx_rect_fill(72,120,20,20,BLACK);gfx_rect(72,120,20,20,WHITE);
-    gfx_line(72,120,91,139,WHITE);gfx_line(72,139,91,120,WHITE);
+    gfx_rect_fill(72,120,20,20,BLACK);gfx_rect(72,120,20,20,trim);
+    gfx_line(72,120,91,139,trim);gfx_line(72,139,91,120,trim);
     for (x=114;x<153;x+=12) { gfx_vline(x,124,139,WHITE); }
     gfx_hline(108,153,128,WHITE);gfx_hline(108,153,135,WHITE);
     gfx_rect_hatch(30,141,124,6,field,3);gfx_rect_hatch(30,149,124,5,GOLD,3);
@@ -101,7 +113,7 @@ void dashboard_harvest() {
     if (this_year.bonds) { text_add(t,"   Bonds +");text_add_int(t,this_year.bonds); }
     gfx_draw_raw(178,118,t,home_drought()||home_flood()?ORANGE:WHITE);
     t[0]='\0';
-    if (this_year.evening) { text_add(t,this_year.evening==1?"Tavern -8%   ":this_year.evening==4?"Trip -4%   ":this_year.evening==2?"Supper +2%   ":"Talked at home   "); }
+    if (this_year.evening) { text_add(t,this_year.evening==1?"Tavern -8%   ":this_year.evening>=4?"Trip -4%   ":this_year.evening==2?"Supper +2%   ":"Talked at home   "); }
     if (this_year.helper) { text_add(t,"Help +6%   "); }
     if (this_year.visit) { text_add(t,"Crop plan +3%   "); }
     if (this_year.raise) {
@@ -118,7 +130,7 @@ void dashboard_harvest() {
 void dashboard_prices(struct game* g) {
     struct crop *c;
     struct farm *f=g->farms;
-    int i,y,change,valid,amount,best=best_crop(&g->items,g->effects,f,f,g->crops);
+    int i,y,change,valid,amount,best=best_crop(&g->items,g->effects,count_farms(g->farms),f,f,g->crops);
     int spacing=smaller(30,154/count_crops(g->crops));
     char t[128];
     gfx_draw_big_string(410,184,"Crop prices",2,GOLD);
@@ -140,12 +152,12 @@ void dashboard_prices(struct game* g) {
         valid=can_plant(&g->items,g->effects,f,c,i);
         if (g->year==g->last_year) { gfx_draw_raw(678,y,"--",GRAY); }
         else if (valid) {
-            amount=crop_estimate(&g->items,g->effects,f,f,c,i);
+            amount=crop_estimate(&g->items,g->effects,count_farms(g->farms),f,f,c,i);
             t[0]='\0';text_add(t,"$");text_add_int(t,amount);
             gfx_draw_raw(678,y,t,i==best?GREEN:WHITE);
             if (i==best) { gfx_draw_raw(736,y,"best",GREEN); }
         } else {
-            t[0]='\0';text_add(t,"$");text_add_int(t,crop_estimate(&g->items,g->effects,f,f,c,i));
+            t[0]='\0';text_add(t,"$");text_add_int(t,crop_estimate(&g->items,g->effects,count_farms(g->farms),f,f,c,i));
             text_add(t,f->minerals[c->mineral_del]?" Bugs":" Empty");gfx_draw_raw(678,y,t,ORANGE);
         }
     }
@@ -157,6 +169,7 @@ void dashboard_prices(struct game* g) {
 int harvest_after(struct game* g,int evening);
 void harvest_parts(struct game* g,char* text);
 void portrait(int x,int y,int s,const struct person* p,int year,int bond);
+const char* social_name(int year);
 void dashboard_people(struct game* g) {
     int i,offer=-1,raise=house.request>labor.pay;
     char t[200];
@@ -179,20 +192,22 @@ void dashboard_people(struct game* g) {
         if (!labor.baby_due&&!house.evening&&crew_space()&&labor.more_kids) { text_add_int(t,life.trust);text_add(t,"/5"); }
     } else if (!house.evening) {
         if (farmer_age(g->year)<18) { text_add(t,"A caretaker helps until you turn 18."); }
-        else if (!house.bond) { text_add(t,"Visit the tavern to see who's in town."); }
+        else if (!house.bond) { text_add(t,"Go to Town to meet somebody."); }
         else if (house.bond>=3) { text_add(t,"You can propose tonight!"); }
         else { text_add(t,"Reach 3 bond to propose."); }
     }
     if (house.evening) {
         if (t[0]) { text_add(t,"  "); }
-        text_add(t,house.evening==1?"Tavern -8%":house.evening==4?"Trip -4%":house.evening==2?"Supper +2%":"Talked at home");
+        text_add(t,house.evening==1?"Tavern -8%":house.evening>=4?"Trip -4%":house.evening==2?"Supper +2%":"Talked at home");
     }
     gfx_draw_raw(UILEFT,232,t,house.evening==1?ORANGE:GOLD);
-    add_button(UILEFT,250,160,32,"You & family",1,0,!house.evening&&house.bond>=3&&!house.married);
+    add_button(UILEFT,250,124,32,"You & family",1,0,!house.evening&&house.bond>=3&&!house.married);
     if (!house.evening&&g->year<g->last_year&&farmer_age(g->year)>=18) {
-        copy_string(t,"Tavern $");text_add_int(t,bigger(1,town_dollars(2)));text_add(t," -8%");
-        add_button(198,250,182,32,t,11,0,0);
-    } else { gfx_draw_raw(212,263,farmer_age(g->year)<18?"Tavern at age 18":house.evening?"Evening spent":"Last harvest",GRAY); }
+        add_button(262,250,118,32,"Tavern -8%",11,0,0);
+    } else { gfx_draw_raw(262,263,farmer_age(g->year)<18?"Tavern at 18":house.evening?"Went out":"Last harvest",GRAY); }
+    add_button(160,250,96,32,"Town",15,0,!house.evening&&!house.bond&&farmer_age(g->year)>=18);
+    copy_string(t,"This season: ");text_add(t,social_name(g->year));text_add(t,". The mayor and the laws, everybody in town, your barn and seeds, land and loans.");
+    add_tip(160,250,96,32,"Town",t);
 
     gfx_draw_big_string(UILEFT,303,"Workers",2,GOLD);
     t[0]='\0';text_add_int(t,CREWCAP-crew_space());text_add(t,"/12");
@@ -243,7 +258,7 @@ void town_tips(struct game* g) {
     if (g->year==g->last_year) { return; }
     if (!house.evening) {
         if (farmer_age(g->year)>=18) {
-            trip_tip(g,198,250,182,1,"An evening at the tavern","Meet someone, cheer up the crew or play cards. You're tired the next day, so 8% of a full harvest doesn't get done.");
+            trip_tip(g,262,250,118,1,"An evening at the tavern","Poker, arm wrestling and drinks with the men in town, or cheer up the crew. It costs a few dollars. You're tired the next day, so 8% of a full harvest doesn't get done.");
         }
         trip_tip(g,UILEFT,448,124,4,"A day at the market","Buy tools and fertilizer or look for workers. Nobody does your work that day: 4% of a full harvest.");
         trip_tip(g,271,448,109,4,"A day fishing","Sell what you catch for a few dollars. Nobody does your work that day: 4% of a full harvest.");
@@ -320,6 +335,7 @@ int town_spend(struct game* g,int amount,int job) {
 #include "portraits.c"
 void earn(struct game* g,int amount,const char* what);
 #include "tavern.c"
+#include "kinevents.c"
 
 int seasonal_cost(void) {
     return bigger(1,(town_dollars(pay_rate())+99)/100);
@@ -374,6 +390,7 @@ struct crew_member {
 const char* child_status(struct kid* k,int year) {
     if (k==kid_in_event) { return "! In event"; }
     if (k->status==KIDCOLLEGE) { return "College"; }
+    if (k->status==KIDWAR) { return "At war"; }
     if (kid_in_school(k,year)) { return "School"; }
     if (!kid_tenths(k,year)) { return "At home"; }
     return kid_age(k,year)<8?"Chores":"Farm";
@@ -396,7 +413,7 @@ int crew_at(int row,int year,struct crew_member* m) {
     for (i=0;i<labor.kid_count;i++) {
         struct kid* k=&labor.kids[i];
         if (k->status==KIDGONE||row--!=0) { continue; }
-        m->kid=k;m->f=&k->friend;m->away=k->status==KIDCOLLEGE;m->person=&k->person;
+        m->kid=k;m->f=&k->friend;m->away=k->status==KIDCOLLEGE||k->status==KIDWAR;m->person=&k->person;
         text_add(m->name,kid_names[k->name]);
         text_add(m->role,k->kin?"Kin":k->person.female?"Daughter":"Son");
         if (k->suitor>0) { text_add(m->role," *"); }
@@ -425,7 +442,7 @@ int event_portrait(int x,int y) {
     if (hand_in_event<0&&!kid_in_event) { return 0; }
     while (crew_at(row,history_year,&m)) {
         if (row==hand_in_event||(kid_in_event&&m.kid==kid_in_event)) {
-            crew_face(x+25,y+6,6,&m);
+            portrait_stand(x+50,y+68,3,66,m.person,history_year,m.f->bond);
             gfx_draw_raw(x+50-4*(int)my_strlen(m.trait),y+71,m.trait,GOLD);
             bond_meter(x+21,y+85,m.f->bond);
             return 1;
@@ -743,7 +760,7 @@ void gui_roster(struct game* g,int managing,const char* note) {
     add_button(506,510,128,32,"Pay less",4,0,0);
     add_button(642,510,128,32,"Pay more",5,0,house.request>labor.pay);
     gfx_draw_raw(UILEFT,554,"Seasonal help adds 6% to one harvest. Pay changes apply to all hired workers.",GRAY);
-    gfx_draw_raw(UILEFT,574,note[0]?note:!roster.count&&!kids_at_home()?"Hiring is optional. You can also spend an evening at the tavern and start a family.":
+    gfx_draw_raw(UILEFT,574,note[0]?note:!roster.count&&!kids_at_home()?"Hiring is optional. You can also meet somebody in Town and start a family.":
         roster.visit_year==g->year?"Visit spent. You can still view each person's story.":
         "Select a row to visit someone, see their story or manage their job.",WHITE);
 }

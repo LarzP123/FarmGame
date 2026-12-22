@@ -43,7 +43,20 @@ Nothing here is just for show. If a trait does something, its box says how much.
 #define ICONMOON 30
 #define ICONFLAME 31
 #define ICONBUBBLE 32
-#define ICONCOUNT 33
+#define ICONMUSCLE 33
+#define ICONFEATHER 34
+#define ICONGLASS 35
+#define ICONHAND 36
+#define ICONSHORT 37
+#define ICONEAR 38
+#define ICONSPECS 39
+#define ICONCANE 40
+#define ICONLUNGS 41
+#define ICONDROP 42
+#define ICONBOLT 43
+#define ICONLEAFLESS 44
+#define ICONFACE 45
+#define ICONCOUNT 46
 
 /* 8x8, one byte a row */
 const unsigned char trait_icons[ICONCOUNT][8]={
@@ -79,7 +92,20 @@ const unsigned char trait_icons[ICONCOUNT][8]={
     /* cross */ { 24,24,126,126,24,24,24,24 },
     /* moon */ { 28,48,96,96,97,51,30,0 },
     /* flame */ { 8,24,56,60,126,110,70,60 },
-    /* bubble */ { 126,129,169,129,126,48,32,0 }
+    /* bubble */ { 126,129,169,129,126,48,32,0 },
+    /* arm */ { 96,112,48,48,54,127,126,60 },
+    /* feather */ { 3,14,30,60,56,80,64,128 },
+    /* hourglass */ { 255,126,60,24,24,60,126,255 },
+    /* hand */ { 84,84,85,253,255,126,60,60 },
+    /* short */ { 0,0,24,24,126,24,36,255 },
+    /* ear */ { 60,66,90,74,18,36,40,16 },
+    /* glasses */ { 0,0,102,153,255,153,102,0 },
+    /* cane */ { 56,68,68,4,4,4,4,4 },
+    /* lungs */ { 24,24,90,219,219,219,195,129 },
+    /* drop */ { 16,16,56,124,254,254,124,56 },
+    /* bolt */ { 14,28,56,126,28,24,48,64 },
+    /* bare tree */ { 145,82,52,24,24,24,24,60 },
+    /* eye patch */ { 60,66,255,241,241,129,90,60 }
 };
 
 #define QUIRKCOUNT 13
@@ -114,8 +140,9 @@ const struct quirk quirk_table[QUIRKCOUNT]={
 
 /* ─── being sick, and how people feel ───────────────────────────── */
 
-#define ILLNESSES 7
-#define ILLSHOT 6
+#define ILLNESSES 16
+#define ILLPICKS 7     /* the ones anybody can get any year. The rest need a reason */
+#define ILLSHOT 9
 struct illness {
     const char* name;
     int left;          /* percent of their work they still do */
@@ -124,13 +151,22 @@ struct illness {
     const char* about;
 };
 const struct illness illness_table[ILLNESSES]={
-    { "A bad cold",80,1,30,"Sneezing all over the corn." },
-    { "The ague",50,1,28,"Chills and fever from the swamp. Half the county has it." },
+    { "A bad cold",80,1,26,"Sneezing all over the corn." },
+    { "The ague",50,1,24,"Chills and fever from the swamp. Half the county has it." },
     { "A bad back",60,2,16,"They can walk, but not lift." },
     { "A broken arm",30,1,12,"It healed crooked last time." },
     { "Milk sickness",20,1,6,"A cow ate the wrong weeds." },
     { "Rheumatism",70,3,8,"Their knees know when it's going to rain." },
-    { "Shot",20,2,0,"The doctor got most of it out." }
+    { "Consumption",45,3,8,"A cough that won't quit. The doctor says to try the mountains." },
+    { "Cholera",30,1,0,"Bad water. Half the town has it." },
+    { "The flu",35,1,0,"Everybody's wearing a mask and nobody's shaking hands." },
+    { "Shot",20,2,0,"The doctor got most of it out." },
+    { "Smallpox",10,1,0,"Itching, and not allowed to." },
+    { "The measles",45,1,0,"More dots than person." },
+    { "Scarlet fever",35,1,0,"Red all over and mad about it." },
+    { "Typhoid",25,1,0,"Somebody's well was too close to somebody's outhouse." },
+    { "The strangles",30,1,0,"A sore throat that means it." },
+    { "The hiccups",85,1,0,"Nine weeks now. They've tried everything, including the pond." }
 };
 
 #define MOODLOW 30     /* under this they do less and think about leaving */

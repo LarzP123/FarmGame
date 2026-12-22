@@ -5,7 +5,7 @@
 
 /*
 Random events. Every year there's a good chance something happens, sometimes two things.
-Each event is a row in the events table: its name, the big letter drawn as its icon, its color,
+Each event is a row in the events table: its name, a letter for it, its color,
 how likely it is, what years it can happen in, if it can only happen once, what it needs, and
 the function that makes it happen. The function gets its own row so it can show itself.
 Events with a weight of 0 are history. They only happen in their years and they're pretty likely to.
@@ -13,7 +13,7 @@ To add an event: write an event_ function, add a row to the table, and bump EVEN
 */
 
 #define EVENTCOUNT 110
-#define EVENTTEXTLEN 300
+#define EVENTTEXTLEN 700
 
 /* what an event needs to be able to happen */
 #define NEEDNOTHING 0
@@ -33,6 +33,7 @@ To add an event: write an event_ function, add a row to the table, and bump EVEN
 #define NEEDITEM 100 /* NEEDITEM+ITEMMULE means you need a Mule */
 
 int homestead_ok=0; /* politics.c sets it */
+int homestead_north=0; /* 1 when your farm is in Canada, which had its own law about it */
 
 struct game {
     int year;
@@ -182,10 +183,16 @@ struct farm* farm_with_oil(struct game* game) {
 
 void event_brief(void);
 void portrait(int x,int y,int s,const struct person* p,int year,int bond);
+void portrait_tall(int x,int y,int s,const struct person* p,int year,int bond);
+void portrait_stand(int mid,int floor,int s,int most,const struct person* p,int year,int bond);
+/* who it's about. They stand under the picture, as tall as they are */
+const struct person* event_faces[2]={ NULL,NULL };
+const char* event_names[2]={ "","" };
 const struct person* event_speaker=NULL; /* somebody talking to you in an event, and what they say */
 const char* event_speech=NULL;
 #include "outcome.c"
 int event_portrait(int x,int y);
+#include "scenes.c"
 
 void gui_event(const struct event_info* event,const char* text,const char** options,int option_count) {
     int n,text_bottom,top=UITOP;
@@ -199,7 +206,7 @@ void gui_event(const struct event_info* event,const char* text,const char** opti
     if (event_speaker!=NULL) {
         /* they stand in the corner, and what they say comes out in a bubble */
         gfx_rect_fill(SCREENW-UILEFT-99,top+1,98,98,NAVY);
-        portrait(SCREENW-UILEFT-92,top+2,5,event_speaker,history_year,-1);
+        portrait_stand(SCREENW-UILEFT-50,top+99,4,96,event_speaker,history_year,-1);
         n=8*(int)my_strlen(event_speech)+28;
         gfx_rect_fill(SCREENW-UILEFT-124-n,top+22,n,34,WHITE);
         gfx_rect_fill(SCREENW-UILEFT-126-n,top+26,n+4,26,WHITE);
@@ -212,11 +219,21 @@ void gui_event(const struct event_info* event,const char* text,const char** opti
         return;
     }
     if (!event_portrait(SCREENW-UILEFT-100,top)) {
-        gfx_rect_hatch(SCREENW-UILEFT-99,top+1,98,98,event->color,6);
-        gfx_draw_big_char(SCREENW-UILEFT-90,top+10,event->icon,10,event->color);
+        draw_scene(scene_now!=NULL?scene_now:event->name,SCREENW-UILEFT-98,top+2,3);
     }
 
-    text_bottom=gfx_draw_wrapped(UILEFT,top,76,text,WHITE);
+    if (event_faces[0]!=NULL) {
+        int x=SCREENW-UILEFT-100,two=event_faces[1]!=NULL;
+        gfx_rect_fill(x,top+106,100,106,NAVY);gfx_rect(x,top+106,100,106,event->color);
+        for (n=0;n<=two;n++) {
+            portrait_stand(two?x+26+n*48:x+50,top+182,3,72,event_faces[n],history_year,-1);
+            gfx_draw_raw(two?(n?x+96-8*(int)my_strlen(event_names[1]):x+4):x+50-4*(int)my_strlen(event_names[0]),top+186+n*12,event_names[n],n?CYAN:GOLD);
+        }
+    }
+    /* the tab only fits so much of its name */
+    text_bottom=top;
+    if (scene_now!=NULL&&my_strlen(tr(event->name))>21) { gfx_draw_string(UILEFT,top,event->name,event->color);text_bottom+=18; }
+    text_bottom=gfx_draw_wrapped(UILEFT,text_bottom,76,text,WHITE);
     if (text_bottom<top+100) { text_bottom=top+100; }
     /* event choices can be long, so these buttons go most of the way across */
     for (n=0;n<option_count;n++) { add_button(UILEFT,text_bottom+10+n*UIROW,SCREENW-2*UILEFT-120,UIBUTTONH,(char*)options[n],n+1,0,0); }
@@ -277,7 +294,7 @@ int show_event(const struct event_info* event,const char* text,const char** opti
         text_add(prompt,tr(event->name));text_add(prompt,": ");text_add(prompt,tr(options[*ans-1]));
         history_add(event->color,prompt);
         remember_event_text(text);
-        outcome_start(tr(event->name),event->icon,event->color,tr(options[*ans-1]));
+        outcome_start(event->name,tr(event->name),event->icon,event->color,tr(options[*ans-1]));
     }
     return *ans;
 }
@@ -718,14 +735,15 @@ void event_railroad_right_of_way(struct game* game,const struct event_info* even
 }
 
 void event_homestead_act(struct game* game,const struct event_info* event,int* ans,char* text) {
+    const char* law=homestead_north?"Parliament passed the Dominion Lands Act. ":"Congress passed the Homestead Act. ";
     if (count_farms(game->farms)>=MAXFARMS) {
-        text_add(text,"Congress passed the Homestead Act. Your farm is already at its limit, so you sold the claim.");
+        text_add(text,law);text_add(text,"Your farm is already at its limit, so you sold the claim.");
         get_paid(game,text,50);
         tell_event(event,text,ans);
         return;
     }
     game->farms=add_farm(game->farms);
-    text_add(text,"Congress passed the Homestead Act. You got a free farm out west! Say hello to ");say_farm(text,game->farms);text_add(text,".");
+    text_add(text,law);text_add(text,"You got a free farm out west! Say hello to ");say_farm(text,game->farms);text_add(text,".");
     tell_event(event,text,ans);
 }
 
@@ -883,7 +901,7 @@ void event_immigrants(struct game* game,const struct event_info* event,int* ans,
 
 void event_cholera(struct game* game,const struct event_info* event,int* ans,char* text) {
     game->market->population-=game->market->population/10;
-    text_add(text,"Cholera is going around. The town lost a lot of good people this year.");
+    text_add(text,"Cholera went up and down the river this year, and every town on it lost people. Fewer of them buy crops now.");
     tell_event(event,text,ans);
 }
 

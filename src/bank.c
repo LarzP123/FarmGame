@@ -92,6 +92,10 @@ int world_level_for(int year) {
     return world_levels[WORLDPOINTS-1];
 }
 
+int mint_extra=0; /* how much higher prices are because of what a dollar is made of, out of 1000. mint.c sets it */
+/* with the wars and the money law on top */
+int east_level(int year) { return part_of(part_of(world_level_for(year),war_level,EASTWAR),1000+mint_extra,1000); }
+
 int money_total(struct county* county) {
     int n,total=0;
     for (n=0;n<JOBCOUNT;n++) { total+=county->bank.cash[n]; }
@@ -161,7 +165,7 @@ void bank_levels(struct county* county) {
 #define BANKWAYS 3
 const char* bank_pool[BANKPOOL]={
     "Farmers & Drovers Bank","Second National Bank","Golden Sheaf Savings","Thrifty Thaddeus Savings","Merchants & Millers Bank",
-    "The Copper Kettle Bank","Plowshare Savings & Loan","Old Stone Bank","Honest Dollar Savings","Mutual Haystack Bank"
+    "The Copper Kettle Bank","Plowshare Savings & Loan","Old Stone Bank","Honest Penny Savings","Mutual Haystack Bank"
 };
 
 struct bank_way {
@@ -204,7 +208,7 @@ void bank_settle(struct county* county,int year) {
     county->bank_pick=-1;
     bank_draw(county);
     bank->level=LEVELONE;
-    bank->world=part_of(world_level_for(year),war_level,EASTWAR);
+    bank->world=east_level(year);
     bank->confidence=100;
     bank->rate=60;
     bank->deposit_rate=bank->rate*DEPOSITPAY/100;
@@ -251,6 +255,22 @@ int loans_wanted(struct county* county,int rate) {
     return total;
 }
 
+/* ─── short and long loans ──────────────────────────────────────── */
+
+#define YIELDPOINTS 6
+const int yield_years[YIELDPOINTS]={ 1,2,3,5,10,20 };
+const int yield_now[YIELDPOINTS]={ 100,85,73,56,33,18 };  /* percent of it that goes by this year's rate. The rest goes by what it's been */
+const int yield_extra[YIELDPOINTS]={ 0,3,6,10,15,18 };      /* tenths of a percent more for waiting that long */
+
+/* What a loan costs a year by how long it is. The bank thinks the rate goes back to about what it's been, so a 10 year
+loan costs about what the short ones will cost on average, and a little more for the wait. When money is tight right now,
+a short one costs more than a long one. That's upside down, and then the bank gets careful */
+int yield_for(struct bank* bank,int point) {
+    return part_of(bank->rate,yield_now[point],100)+part_of(bank->eco.rate_trend/10,100-yield_now[point],100)+yield_extra[point];
+}
+int long_rate(struct bank* bank) { return bank->eco.rate_trend?yield_for(bank,4):bank->rate+15; }
+#define FLIPCUT 85 /* percent of what it would've lent that a bank lends the year after they flip */
+
 /* what the bank will lend this year at rate. Not more than it has in deposits, or than its own money can back.
 It's pickier after loans go bad, and a scared bank hardly lends at all */
 int loan_offer(struct county* county,int rate) {
@@ -258,6 +278,7 @@ int loan_offer(struct county* county,int rate) {
     int room=smaller(part_of(deposits(county),lend_share(county),100),bigger(bank->capital,0)*CAPITALTIMES)-bank->loans;
     int cost=20+bank->defaults;
     room=part_of(bigger(room,0),bank->confidence,100);
+    if (bank->eco.count&&bank->eco.flipped[0]) { room=part_of(room,FLIPCUT,100); }
     return part_of(room,keep_between((rate-cost)*1000/60,0,1000),1000);
 }
 
@@ -359,7 +380,7 @@ void bank_before(struct county* county,int year) {
     for (n=0;n<LEDGERLINES;n++) { bank->ledger[n]=0; }
     bank->failed=0;
     bank->start_money=money_total(county);
-    bank->world=part_of(world_level_for(year),war_level,EASTWAR);
+    bank->world=east_level(year);
     bank_levels(county);
     /* what you paid the town since the last harvest. When you paid with money you didn't have, the bank lent it to you,
     as far as it had room to. What it couldn't lend, the town never got */
@@ -420,9 +441,77 @@ void bank_fail(struct county* county) {
     bank->ledger[LEDGERNEWBANK]-=capital;
     bank->capital=capital;
     bank->panic=0;
-    county_news(county,bank_name(county)," failed! People got back 65 cents for every dollar they had in it.","","");
+    county_news(county,bank_name(county)," failed! People got back 65% of what they had in it.","","");
     bank_draw(county);
     county_news(county,bank_name(county)," opened up and took over its loans. It's ",bank_way_of(county)->name,".");
+}
+
+/* ─── the Economy charts ────────────────────────────────────────── */
+
+#define MACHINEWEAR 8 /* percent of the machines and buildings that wear out every year */
+
+/* every job in order from who has the least a person to who has the most */
+void line_up_jobs(const int* have,const int* people,int* order) {
+    int n,m,swap;
+    for (n=0;n<JOBCOUNT;n++) { order[n]=n; }
+    for (n=0;n<JOBCOUNT;n++) {
+        for (m=n+1;m<JOBCOUNT;m++) {
+            if (part_of(bigger(have[order[m]],0),100,bigger(people[order[m]],1))<part_of(bigger(have[order[n]],0),100,bigger(people[order[n]],1))) { swap=order[n];order[n]=order[m];order[m]=swap; }
+        }
+    }
+}
+
+/* The Lorenz curve: line everybody up from poor to rich. across is how many of them you've counted and up is how much they
+have, both out of 1000. Both have a 0 in front, so there's room for JOBCOUNT+1. Returns the Gini number, which is how far
+the curve hangs under a straight line. Everybody with the same job counts as having the same */
+int lorenz(const int* have,const int* people,int* across,int* up) {
+    int order[JOBCOUNT],n,total=0,heads=0,sum=0,head=0,under=0;
+    line_up_jobs(have,people,order);
+    for (n=0;n<JOBCOUNT;n++) { if (people[n]>0) { total+=bigger(have[n],0);heads+=people[n]; } }
+    across[0]=0;up[0]=0;
+    for (n=0;n<JOBCOUNT;n++) {
+        if (people[order[n]]>0) { sum+=bigger(have[order[n]],0);head+=people[order[n]]; }
+        across[n+1]=per_mille(head,bigger(heads,1));up[n+1]=per_mille(sum,bigger(total,1));
+        under+=(across[n+1]-across[n])*(up[n+1]+up[n]);
+    }
+    return keep_between(1000-under/1000,0,1000);
+}
+
+/* one more year for every chart */
+void economy_record(struct county* county,int year,int made) {
+    struct bank *bank=&county->bank;
+    struct economy *eco=&bank->eco;
+    int *lines[16],n,k,working=0,paid=0,built=0,across[JOBCOUNT+1],up[JOBCOUNT+1];
+    lines[0]=eco->year;lines[1]=eco->living;lines[2]=eco->pay;lines[3]=eco->gini;lines[4]=eco->gini_cash;lines[5]=eco->short_rate;
+    lines[6]=eco->long_rate;lines[7]=eco->flipped;lines[8]=eco->machines;lines[9]=eco->workers;lines[10]=eco->made;lines[11]=eco->usual;
+    lines[12]=eco->built;lines[13]=eco->bought;lines[14]=eco->level;lines[15]=eco->hoped;
+    for (k=0;k<16;k++) { for (n=ECONOMYYEARS-1;n>0;n--) { lines[k][n]=lines[k][n-1]; } }
+    for (n=0;n<JOBCOUNT;n++) {
+        eco->people[n]=county->people[n];eco->earned[n]=county->earned[n];eco->cash[n]=bank->cash[n];
+        built+=bigger(county->invest_spent[n],0);
+        if (n==JOBDRIFTERS||n==JOBRICHFOLKS) { continue; }
+        working+=county->people[n];paid+=bigger(county->earned[n],0);
+    }
+    eco->year[0]=year;
+    eco->living[0]=county->poor_need;
+    eco->pay[0]=part_of(paid,1000,bigger(working,1));
+    eco->gini[0]=lorenz(eco->earned,eco->people,across,up);
+    eco->gini_cash[0]=lorenz(eco->cash,eco->people,across,up);
+    eco->rate_trend=eco->rate_trend?eco->rate_trend+(bank->rate*10-eco->rate_trend)/8:bank->rate*10;
+    eco->short_rate[0]=bank->rate;
+    eco->long_rate[0]=long_rate(bank);
+    eco->flipped[0]=eco->short_rate[0]>eco->long_rate[0];
+    eco->workers[0]=working;
+    eco->made[0]=part_of(made/100,bank->output_price,1000);
+    eco->usual[0]=part_of(bank->real_trend/100,bank->output_price,1000);
+    eco->built[0]=part_of(built/100,LEVELONE,bigger(bank->level,1));
+    eco->machines[0]=eco->count?eco->machines[1]-part_of(eco->machines[1],MACHINEWEAR,100)+eco->built[0]:eco->made[0]/4;
+    eco->bought[0]=bank->output;
+    eco->level[0]=bank->level;
+    eco->hoped[0]=part_of(bank->level,1000,1000+bank->inflation);
+    eco->hoped[0]+=part_of(eco->hoped[0],bank->inflation-bank->surprise,1000);
+    eco->count=smaller(eco->count+1,ECONOMYYEARS);
+    if (eco->flipped[0]&&(eco->count<2||!eco->flipped[1])) { county_news(county,"A 1 year loan costs more than a 10 year one now. The bank is getting careful.","","",""); }
 }
 
 /* everything that happens after the harvest: everybody gets paid and pays, money comes and goes from back east, loans get
@@ -574,6 +663,7 @@ void bank_after(struct county* county,int year) {
     bank->past_m1[0]=(bank->coins+bank->checking)/100;
     bank->past_m2[0]=(bank->coins+bank->checking+bank->savings)/100;
     bank->past_count=smaller(bank->past_count+1,MONEYYEARS);
+    economy_record(county,year,real);
 }
 
 /* the ledger adds up to what the money supply did. 0 means every cent is counted */

@@ -176,7 +176,7 @@ void railroad_arrives(struct game* game,int* ans) {
 void milestone_news(struct game* game,int* ans) {
     int year=game->year;
     char text[EVENTTEXTLEN],name[60];
-    if (year==freight.road_year&&my_home()->far<=2) {
+    if (year==freight.road_year&&my_home()->far<=2&&!home_canada()) {
         ship_news("National Road",BROWN,tr("The National Road reached the county. Hauling a harvest back east by wagon costs a quarter less."),ans);
     } else if (year==freight.road_year) {
         ship_news("New Road",BROWN,tr("A graded wagon road reached the county from the river. Hauling a harvest back east by wagon costs a quarter less."),ans);
@@ -228,12 +228,12 @@ void milestone_news(struct game* game,int* ans) {
         freight.markup+=25;
     }
     if (year==freight.granger_year) {
-        text[0]='\0';text_add(text,tr("Farmers in the Grange got"));text_add(text," ");text_add(text,tr(region_name(home_region())));text_add(text," ");
+        text[0]='\0';text_add(text,tr("Farmers in the Grange got"));text_add(text," ");text_add(text,tr(home_name()));text_add(text," ");
         text_add(text,tr("to pass a law limiting what railroads charge."));
         ship_news("Granger Laws",GREEN,text,ans);
     }
     if (year==freight.icc_year) {
-        ship_news("Interstate Commerce",GREEN,tr("Congress passed a law that railroad rates have to be fair, and set up a commission to watch them."),ans);
+        ship_news("Interstate Commerce",GREEN,tr(home_foreign()?"Parliament passed a law that railroad rates have to be fair, and set up a commission to watch them.":"Congress passed a law that railroad rates have to be fair, and set up a commission to watch them."),ans);
     }
     if (year==freight.reefer_year&&freight.rail_year>0) {
         ship_news("Refrigerator Cars",CYAN,tr("Refrigerator cars packed with ice keep fruit and vegetables fresh on the train. Less spoils on the way."),ans);

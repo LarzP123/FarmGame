@@ -1,6 +1,8 @@
 #ifndef KINSHIP
 #define KINSHIP
 
+void mind_heir();
+
 /* The roll belongs to the household, not to a menu. Remember the parent
    at conception even if a worker later leaves, is drafted or retires. */
 void expect_baby(int year) {
@@ -13,48 +15,78 @@ void expect_baby(int year) {
     if (n&&rand_range(1,1000)<=(life.trust<=1?12:3)) {
         parent=&roster.people[possible[rand_range(0,n-1)]].person;
     }
+    life.other_man=parent==&life.self?0:year+1;
     life.other_parent[0]=parent->side[0];life.other_parent[1]=parent->side[1];
+    life.other_gene[0]=parent->gene[0];life.other_gene[1]=parent->gene[1];
+    life.other_hidden[0]=parent->hidden[0];life.other_hidden[1]=parent->hidden[1];
     labor.baby_due=year+1;
     add_early_news("A baby is on the way!");
 }
 
+void your_wedding(struct game* g,int* ans);
 void remember_home(const char* text,unsigned int color) {
     history_add(color,text);add_early_news(text);
 }
-void lose_wife(struct game* g,int childbirth,int* ans) {
+/* cause is a spot in cause_words, or 0 when she was just old */
+void lose_wife(struct game* g,int cause,int* ans) {
     int i=house.partner;
     char text[200];
     text[0]='\0';text_add(text,local_name(i));
-    text_add(text,childbirth?" died soon after the delivery. No one knows why.":" died in her sleep. The house feels very quiet.");
+    if (!cause||cause==CAUSEBIRTH) { text_add(text,cause?" died soon after the delivery. No one knows why.":" died in her sleep. The house feels very quiet."); }
+    else { text_add(text," died ");text_add(text,cause_words[cause]);text_add(text,". The house feels very quiet."); }
     remember_home(text,ORANGE);kid_news(g,"A death in the family",ORANGE,text,ans);
+    kin_dies(life.town[i].book,g->year,cause?cause:CAUSEAGE);
     life.widowed=1;life.trust=0;house.married=0;house.bond=0;labor.more_kids=0;
     labor.baby_due=0;
     new_contact(i,g->year,(life.town[i].name+3)%12);
 }
 
+/* one baby for your house. twin is the one that came first, or -1. Returns its spot, or -1 if it didn't make it */
+int born_at_home(struct game* g,struct person* father,struct person* mother,int twin) {
+    int slot=add_kid(g->year);
+    struct kid* kid;
+    if (slot<0) { return -1; }
+    kid=&labor.kids[slot];
+    /* a third of twins are the same baby twice */
+    if (twin>=0&&labor.kids[twin].name%2==kid->name%2&&rand_range(1,3)==1) { kid->person=labor.kids[twin].person;kid->person.mark=roll_mark(); }
+    else { inherit_person(&kid->person,father,mother,g->year,kid->name%2); }
+    kid->person.origin=life.self.origin; /* they get your name, whoever's they are */
+    kid->trait=born_personality(&kid->person);
+    if (pregnancy_loss(mother,&kid->person)) { labor.kid_count--;return -1; }
+    return slot;
+}
+
 void welcome_baby(struct game* g,int* ans) {
     struct person* mother=&life.town[house.partner].person;
     struct person parent=life.self;
-    char text[200];
-    int slot;
+    char text[260];
+    int slot,second=-1,twins=rand_range(1,1000)<=twin_odds(mother);
     labor.baby_due=0;
-    slot=add_kid(g->year);
-    if (slot<0) { return; }
+    if (!crew_space()||labor.kid_count>=MAXKIDS) { return; }
+    if (crew_space()<2||labor.kid_count+1>=MAXKIDS) { twins=0; } /* only when there's room for both */
     if (life.other_parent[0]||life.other_parent[1]) {
         parent.side[0]=life.other_parent[0];parent.side[1]=life.other_parent[1];
-        inherit_person(&labor.kids[slot].person,&parent,mother,g->year,labor.kids[slot].name%2);
+        parent.gene[0]=life.other_gene[0];parent.gene[1]=life.other_gene[1];
+        parent.hidden[0]=life.other_hidden[0];parent.hidden[1]=life.other_hidden[1];
     }
     life.other_parent[0]=life.other_parent[1]=0;
-    if (pregnancy_loss(mother,&labor.kids[slot].person)) {
-        labor.kid_count--;
+    slot=born_at_home(g,&parent,mother,-1);
+    if (twins) { second=born_at_home(g,&parent,mother,slot); }
+    if (slot<0) { slot=second;second=-1; }
+    if (slot<0) {
         copy_string(text,"The baby did not survive the night. Nobody could tell the family why.");
         remember_home(text,ORANGE);kid_news(g,"A loss at home",ORANGE,text,ans);
+    } else if (second>=0) {
+        copy_string(text,"Twins! You named them ");text_add(text,kid_names[labor.kids[slot].name]);text_add(text," and ");text_add(text,kid_names[labor.kids[second].name]);
+        text_add(text,labor.kids[slot].person.hidden[0]==labor.kids[second].person.hidden[0]&&labor.kids[slot].person.side[1]==labor.kids[second].person.side[1]?". Nobody can tell them apart, and they know it.":". They don't look alike at all.");
+        remember_home(text,GOLD);kid_news(g,"New Baby",GOLD,text,ans);
     } else {
         copy_string(text,labor.kids[slot].person.female?"A daughter was born! You named her ":"A son was born! You named him ");
         text_add(text,kid_names[labor.kids[slot].name]);text_add(text,".");
+        if (twins) { text_add(text," There were two. The other one didn't live."); }
         remember_home(text,GOLD);kid_news(g,"New Baby",GOLD,text,ans);
     }
-    if (rand_range(1,1000)<=(mother_age(g->year)>=38?18:7)) { lose_wife(g,1,ans); }
+    if (rand_range(1,1000)<=(mother_age(g->year)>=38?18:7)) { lose_wife(g,CAUSEBIRTH,ans); }
 }
 
 /* Resolve a duel as a simultaneous three-way choice. A tell is usually
@@ -93,6 +125,7 @@ void tavern_baby(struct game* g,int* ans) {
     }
     c->child_name=family_name(c->person.origin);
     inherit_person(&c->child,&life.self,&c->person,g->year,c->child_name%2);
+    c->child.origin=c->person.origin; /* this one grows up at her house */
     if (pregnancy_loss(&c->person,&c->child)) {
         kid_news(g,"A letter from town",ORANGE,"The baby did not survive. Nobody knows why.",ans);return;
     }
@@ -110,8 +143,8 @@ void tavern_baby(struct game* g,int* ans) {
     pick=show_event(&event,text,options,can_marry?3:2,ans);
     if (pick==3) {
         int slot=add_kid(g->year);
-        labor.kids[slot].name=c->child_name;labor.kids[slot].person=c->child;
-        marry_contact(i);remember_home("A hurried wedding. Mother and baby moved to the farm.",GOLD);
+        labor.kids[slot].name=c->child_name;labor.kids[slot].person=c->child;labor.kids[slot].trait=born_personality(&c->child);
+        marry_contact(i);remember_home("A hurried wedding. Mother and baby moved to the farm.",GOLD);your_wedding(g,ans);
     } else {
         c->support_start=g->year;c->pay_support=pick==1||showdown(g,ans);
         if (!house.married&&house.partner==i) { house.bond=0;c->bond=0; }
@@ -141,6 +174,7 @@ int courtship(struct game* g,struct kid* k,int* ans) {
         text[0]='\0';add_kid_name(text,k);
         if (rand_range(1,100)<=55) {
             k->status=KIDGONE;k->left=g->year;k->place=1;
+            kin_moves_out(k->book,g->year,suitors[k->suitor-1],(k->suitor-1)/6);
             text_add(text,"married ");text_add(text,suitors[k->suitor-1]);text_add(text," and moved down the road.");
         } else { text_add(text,"called off the match and came home for harvest."); }
         k->suitor=-1;remember_home(text,GOLD);kid_news(g,"News of your daughter",GOLD,text,ans);return 1;
@@ -161,7 +195,8 @@ int courtship(struct game* g,struct kid* k,int* ans) {
 struct heir_option { int name,index;struct person* person; };
 int select_heir(struct game* g,struct heir_option* sons,int count,int* ans);
 
-int final_year_of_life(int age) {
+int final_year_of_life(const struct person* p,int year) {
+    int age=body_age(p,year);
     if (age<55) { return 0; }
     return age>=90||rand_range(1,1000)<=(age<65?12:age<75?42:age<83?110:240);
 }
@@ -182,21 +217,29 @@ int list_sons(struct heir_option* sons) {
     for (i=0;i<LOCALS;i++) {
         struct contact* c=&life.town[i];
         if (!c->support_start||c->child.female) { continue; }
-        sons[n].index=-1;sons[n].person=&c->child;sons[n++].name=c->child_name;
+        sons[n].index=-1-i;sons[n].person=&c->child;sons[n++].name=c->child_name;
     }
     return n;
 }
 
 void inherit_farm(struct game* g,int* ans) {
     struct heir_option sons[CREWCAP+LOCALS];
-    int count=list_sons(sons),i,pick;
+    struct person old=life.self,mother;
+    int count=list_sons(sons),i,pick,was=kin.self;
     char text[160];
     text[0]='\0';text_add(text,life.heir<0?"The first farmer":farmer_name());
     text_add(text," died at age ");text_add_int(text,farmer_age(g->year));text_add(text,".");
     remember_home(text,ORANGE);
+    kin_sync(g->year);kin_dies(was,g->year,life.died_of?life.died_of:CAUSEAGE);life.died_of=0;
     if (!count) { life.line_ended=1;return; }
     pick=select_heir(g,sons,count,ans);
-    life.self=*sons[pick].person;life.heir=sons[pick].name;life.generation++;
+    /* everybody moves up a spot on the tree. Your brothers and sisters are the new farmer's aunts and uncles */
+    mother=sons[pick].index>=0?life.wife:life.town[-1-sons[pick].index].person;
+    inherit_person(&life.uncle,&life.parent[0],&life.parent[1],old.born+2,0);
+    if (kin.funeral) { kin_divide(kin.funeral,g->year); }
+    kin.self=sons[pick].index>=0?labor.kids[sons[pick].index].book:life.town[-1-sons[pick].index].child_book;
+    kin.funeral=life.farm_from=was;
+    life.self=*sons[pick].person;life.parent[0]=old;life.parent[1]=mother;life.wife=mother;life.heir=sons[pick].name;life.generation++;mind_heir();
     if (sons[pick].index>=0) { remove_child(sons[pick].index); }
     for (i=labor.kid_count-1;i>=0;i--) {
         struct kid* k=&labor.kids[i];
@@ -206,9 +249,12 @@ void inherit_farm(struct game* g,int* ans) {
     for (i=0;i<LOCALS;i++) { new_contact(i,g->year,(life.town[i].name+3)%12); }
     life.last_outing=0;life.trust=3;life.widowed=0;life.pending=NOPERSON;
     life.dad=0;
-    /* their cousins are other people. The ones who work here stay as workers */
-    for (i=0;i<COUSINS;i++) { new_cousin(i,g->year); }
     house.partner=house.married=house.bond=0;
+    /* their cousins are other people. The ones who work here stay as workers */
+    kin_sync(g->year);
+    for (i=0;i<COUSINS;i++) { if (hand_index(life.cousins[i].id)<0) { kin_at(life.cousins[i].book)->live=LIVEFAR; } }
+    for (i=0;i<COUSINS;i++) { life.cousins[i].id=-1; }
+    for (i=0;i<COUSINS;i++) { new_cousin(i,g->year); }
     labor.baby_due=labor.more_kids=0;labor.farmer=rand_range(0,FARMERTRAITS-1);
     text[0]='\0';text_add(text,farmer_name());text_add(text," inherited the farm.");
     if (farmer_age(g->year)<18) { text_add(text," A caretaker helps until age 18."); }
@@ -235,6 +281,7 @@ void cousins_year(struct game* g) {
 void people_year(struct game* g,int* ans) {
     int i,age,rested=1;
     char text[170];
+    kin_year(g->year);
     for (i=roster.count-1;i>=0;i--) {
         struct hand* h=&roster.people[i];
         if (h->away) { continue; }
@@ -260,20 +307,20 @@ void people_year(struct game* g,int* ans) {
     }
     for (i=0;i<LOCALS;i++) {
         struct contact* c=&life.town[i];
-        if (c->support_start&&final_year_of_life(g->year-c->child.born)) {
+        if (c->support_start&&final_year_of_life(&c->child,g->year)) {
             text[0]='\0';text_add(text,kid_names[c->child_name]);text_add(text," died in town.");
-            remember_home(text,ORANGE);c->support_start=0;c->pay_support=0;
+            remember_home(text,ORANGE);kin_dies(c->child_book,g->year,CAUSEAGE);c->support_start=0;c->pay_support=0;
         }
         if (c->support_start||life.pending==i||(house.bond&&house.partner==i)) { continue; }
         if (g->year-c->person.born>=50) { new_contact(i,g->year,(c->name+3)%12); }
     }
     for (i=labor.kid_count-1;i>=0;i--) {
-        if (final_year_of_life(kid_age(&labor.kids[i],g->year))) {
+        if (final_year_of_life(&labor.kids[i].person,g->year)) {
             text[0]='\0';add_kid_name(text,&labor.kids[i]);text_add(text,"passed away.");
-            remember_home(text,ORANGE);remove_child(i);
+            remember_home(text,ORANGE);kin_dies(labor.kids[i].book,g->year,CAUSEAGE);remove_child(i);
         }
     }
-    if (house.bond&&final_year_of_life(mother_age(g->year))) {
+    if (house.bond&&final_year_of_life(&life.town[house.partner].person,g->year)) {
         if (house.married) { lose_wife(g,0,ans); }
         else {
             i=house.partner;house.bond=0;
@@ -284,6 +331,6 @@ void people_year(struct game* g,int* ans) {
     cousins_year(g);
     age=farmer_age(g->year);
     if (age==18&&life.generation) { remember_home("You turned 18. The farm is yours to run.",GOLD); }
-    if (final_year_of_life(age)) { inherit_farm(g,ans); }
+    if (final_year_of_life(&life.self,g->year)) { inherit_farm(g,ans); }
 }
 #endif

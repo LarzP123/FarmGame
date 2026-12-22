@@ -16,7 +16,7 @@ are what it took to run them. It all gets emptied at the start of every year.
 */
 
 #define NEWSMAX 8
-#define NEWSTEXTLEN 300
+#define NEWSTEXTLEN 700 /* as long as an event's text can get */
 #define HARVESTMAX 26
 #define COSTMAX 24
 #define COSTNAMELEN 32

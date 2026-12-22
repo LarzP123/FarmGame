@@ -289,6 +289,38 @@ int need_for(int need,int folk_class) {
     return want;
 }
 
+/* What the Economy charts need: a number a year for 60 years, newest first, and what every job had this year.
+economy numbers get worked out by economy_record in bank.c. It's all ints, and save.c counts on that */
+#define ECONOMYYEARS 60
+struct economy {
+    int count;
+    int year[ECONOMYYEARS];
+    int living[ECONOMYYEARS];   /* cents for 100 poor people to live a year */
+    int pay[ECONOMYYEARS];      /* cents 100 people with a job made */
+    int gini[ECONOMYYEARS];     /* thousandths: 0 is everybody makes the same, 1000 is one person makes it all */
+    int gini_cash[ECONOMYYEARS]; /* the same for what they have saved up */
+    int short_rate[ECONOMYYEARS]; /* tenths of a percent, for a loan of a year */
+    int long_rate[ECONOMYYEARS];  /* and of 10 years */
+    int flipped[ECONOMYYEARS];  /* 1 when the short one cost more */
+    int machines[ECONOMYYEARS]; /* dollars at 1800 prices: every building, tool and machine that isn't worn out yet */
+    int workers[ECONOMYYEARS];  /* tenths of a person with a job */
+    int made[ECONOMYYEARS];     /* dollars at 1800 prices of everything grown and made */
+    int usual[ECONOMYYEARS];    /* and what the town makes most years */
+    int built[ECONOMYYEARS];    /* dollars at 1800 prices that went into new machines and buildings */
+    int bought[ECONOMYYEARS];   /* dollars at 1800 prices of everything people bought */
+    int level[ECONOMYYEARS];    /* the price level */
+    int hoped[ECONOMYYEARS];    /* and what everybody thought it'd be */
+    int people[JOBCOUNT];       /* tenths of a person, when everybody got paid */
+    int earned[JOBCOUNT];       /* cents */
+    int cash[JOBCOUNT];
+    int rate_trend;             /* hundredths of a percent: about what the short rate has been */
+    int cob_good;               /* the crop going around in circles, or the last one that did. 0 is Corn, so look at cob_start */
+    int cob_start;              /* the year it started, or 0 */
+    int cob_left;               /* years to go */
+    int cob_farms;              /* how many farms grew it before */
+    int cob_count;              /* times it's happened */
+};
+
 /* The town's money and its bank. Money is in cents, rates are in tenths of a percent, and price levels have LEVELONE
 as what things cost in 1800. bank.c runs it */
 struct bank {
@@ -347,6 +379,7 @@ struct bank {
     int past_m0[MONEYYEARS];       /* dollars of coins, in pockets and in the vault */
     int past_m1[MONEYYEARS];       /* dollars of coins in pockets and checking */
     int past_m2[MONEYYEARS];       /* and savings. All of it with certificates is M3, which is past_money */
+    struct economy eco;
 };
 
 struct county {
@@ -385,6 +418,7 @@ struct county {
     int past_year[PASTYEARS];               /* newest first */
     int past_price[PASTYEARS][GOODCOUNT];
     int past_sold[PASTYEARS][GOODCOUNT];
+    int past_east[PASTYEARS][GOODCOUNT];    /* what it cost back east */
     int news_count;
     char news[TOWNNEWS][NEWSLEN];
     int budget[JOBCOUNT];       /* cents 100 of them spend this year. The bank works it out from their money */
@@ -494,11 +528,13 @@ int price_response(int normal,int price,int give) {
 }
 
 /* what merchants from the city ship in when it's pricey, out of what people want. Pricey means pricey next to back east */
-int ship_in(int good,int price,int wanted) {
+int ship_in_at(int good,int price,int wanted,int freight,int tariff) {
     int pct=price*100/world_price(good);
-    if (pct<=ship_in_pct+(good_table[good].is_crop?0:tariff_pct)) { return 0; }
-    return part_of(wanted,smaller(pct-ship_in_pct,120),240);
+    if (pct<=freight+(good_table[good].is_crop?0:tariff)) { return 0; }
+    /* the tariff comes out of what the merchants make, so they bring less when it's high */
+    return part_of(wanted,smaller(pct-freight-(good_table[good].is_crop?0:tariff),120),240);
 }
+int ship_in(int good,int price,int wanted) { return ship_in_at(good,price,wanted,ship_in_pct,tariff_pct); }
 
 int county_total(struct county* county) {
     int n,total=0;
@@ -1091,12 +1127,14 @@ void county_year(struct county* county,struct crop* crops,const int* grown,const
         county->past_year[n]=county->past_year[n-1];
         for (good=0;good<GOODCOUNT;good++) {
             county->past_price[n][good]=county->past_price[n-1][good];
+            county->past_east[n][good]=county->past_east[n-1][good];
             county->past_sold[n][good]=county->past_sold[n-1][good];
         }
     }
     county->past_year[0]=year;
     for (good=0;good<GOODCOUNT;good++) {
         county->past_price[0][good]=county->have[good]?price[good]:0;
+        county->past_east[0][good]=world_price(good);
         county->past_sold[0][good]=supply[good]+((shipped[good]>0)?shipped[good]:0);
     }
     county->past_count=smaller(county->past_count+1,PASTYEARS);

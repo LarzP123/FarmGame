@@ -105,7 +105,8 @@ void print_crop_prices(struct crop* crops) {
 }
 
 int farm_growth_effects(int growing,struct farm* farms,struct crop* crops,struct effect* effects,struct items* items) {
-    int i,money_increase,profit,soil,ruined,shipped_of[MAXCROPS];
+    int i,money_increase,profit,soil,ruined,shipped_of[MAXCROPS],full,kept=0;
+    char text[120];
     struct farm *farm_iter=farms;
     struct crop *crop_iter;
 
@@ -133,7 +134,9 @@ int farm_growth_effects(int growing,struct farm* farms,struct crop* crops,struct
         profit=farm_profit(items,effects,farm_iter,crop_iter,growing,work_percent);
         ships_before=0;
         ruined=effect_active(effects,EFFECTDROUGHT,farm_iter->name)||effect_active(effects,EFFECTNOWATER,farm_iter->name)||effect_active(effects,EFFECTBLIGHT,farm_iter->current_crop);
-        if (ruined) { profit=0; }
+        /* tough seeds bring in something even then, unless there's no water at all */
+        if (ruined) { profit=(crop_seed(crop_iter)!=NULL&&effect_active(effects,EFFECTBLIGHT,farm_iter->current_crop))?part_of(profit,seed_tough(crop_seed(crop_iter)),100):0; }
+        full=profit;profit=barn_fill(crop_iter,profit);kept+=full-profit;
         if (sold_by!=NOROUTE&&profit>0) {
             freight.shipped[sold_by]+=profit;
             if (farm_iter->current_crop<MAXCROPS) { shipped_of[farm_iter->current_crop]++; }
@@ -145,6 +148,7 @@ int farm_growth_effects(int growing,struct farm* farms,struct crop* crops,struct
         feed_soil(items,farm_iter);
         farm_iter=farm_iter->next_farm;
     }
+    if (kept>0) { text[0]='\0';text_add(text,"You put $");text_add_int(text,kept);text_add(text," worth of crops in the barn.");history_add(CYAN,text); }
     return money_increase;
 }
 
@@ -234,13 +238,15 @@ int planted_before(struct farm* farms,struct farm* farm,int crop_n) {
     return count;
 }
 
-/* about what the crop would make on this farm next year. Every farm you put on a crop makes it sell for less */
-int crop_estimate(struct items* items,struct effect* effects,struct farm* farms,struct farm* farm,struct crop* crop,int crop_n) {
+/* about what the crop would make on this farm next year. Every farm you put on a crop makes it sell for less.
+farm_count is all the farms your crew has to get to. farms is where to start counting who already picked the crop,
+so passing the farm itself is what it'd make if this was the only farm growing it */
+int crop_estimate(struct items* items,struct effect* effects,int farm_count,struct farm* farms,struct farm* farm,struct crop* crop,int crop_n) {
     int profit,price_now=crop->price,old_route=sold_by,old_ships=ships_before;
     crop->price=next_price(crop,planted_before(farms,farm,crop_n)+1);
     ships_before=planted_before(farms,farm,crop_n);
     /* Replace last season's one-off bonuses with the ones booked for next year. */
-    profit=farm_profit(items,effects,farm,crop,100,forecast_work(items,count_farms(farms),history_year+1,0));
+    profit=farm_profit(items,effects,farm,crop,100,forecast_work(items,farm_count,history_year+1,0));
     ships_before=old_ships;
     sold_by=old_route;
     crop->price=price_now;
@@ -249,11 +255,11 @@ int crop_estimate(struct items* items,struct effect* effects,struct farm* farms,
 
 /* what Plant for Me picks: whatever should make the most on this farm. It stays away from using up the last of a
 mineral when there's something else that pays. Returns the crop's spot in the list, or FARMRESTING */
-int best_crop(struct items* items,struct effect* effects,struct farm* farms,struct farm* farm,struct crop* crops) {
+int best_crop(struct items* items,struct effect* effects,int farm_count,struct farm* farms,struct farm* farm,struct crop* crops) {
     int n,score,best=FARMRESTING,best_score=0;
     for (n=0;crops!=NULL;crops=crops->next_crop,n++) {
         if (!can_plant(items,effects,farm,crops,n)) { continue; }
-        score=crop_estimate(items,effects,farms,farm,crops,n)+1;
+        score=crop_estimate(items,effects,farm_count,farms,farm,crops,n)+1;
         if (score>best_score) { best_score=score;best=n; }
     }
     return best;
@@ -305,7 +311,7 @@ void gui_plant(struct farm* farms,struct crop* crops,struct effect* effects,stru
     row_h=(UIHINTY-8-PLANTTOP)/(count_crops(crops)+(planting?2:0));
     if (row_h>UIROW) { row_h=UIROW; }
     button_h=row_h-8;
-    best=best_crop(items,effects,farms,view,crops);
+    best=best_crop(items,effects,count_farms(farms),farms,view,crops);
     for (crop_iter=crops,n=0;crop_iter!=NULL;crop_iter=crop_iter->next_crop,n++) {
         y=PLANTTOP+n*row_h;
         if (planting) {
@@ -315,11 +321,11 @@ void gui_plant(struct farm* farms,struct crop* crops,struct effect* effects,stru
             add_button(UILEFT,y,UIBUTTONW,button_h,label,n+1,0,0);
         } else { gfx_draw_string(UILEFT+10,y+10,crop_iter->name,crop_iter->color); }
         if (!can_plant(items,effects,view,crop_iter,n)) {
-            int_to_str(crop_estimate(items,effects,farms,view,crop_iter,n),num_buf);
+            int_to_str(crop_estimate(items,effects,count_farms(farms),farms,view,crop_iter,n),num_buf);
             gfx_draw_raw(gfx_draw_raw(column,y+10,"$",RED),y+10,num_buf,RED);
             gfx_draw_raw(column+48,y+10,view->minerals[crop_iter->mineral_del]?"Bugs":"Empty",RED);
         } else {
-            int_to_str(crop_estimate(items,effects,farms,view,crop_iter,n),num_buf);
+            int_to_str(crop_estimate(items,effects,count_farms(farms),farms,view,crop_iter,n),num_buf);
             gfx_draw_raw(gfx_draw_raw(column,y+10,"$",(n==best)?GREEN:WHITE),y+10,num_buf,(n==best)?GREEN:WHITE);
             if (n==best) { gfx_draw_string(column+48,y+10,"best",GREEN); }
         }
@@ -369,7 +375,7 @@ void print_plant_options(struct farm* farms,struct farm* farm,struct crop* crops
         if (!can_plant(items,effects,farm,crops,n)) {
             say((farm->minerals[crops->mineral_del]==0)?"no minerals":"bugs");
         } else {
-            say("$");print_int(crop_estimate(items,effects,farms,farm,crops,n));
+            say("$");print_int(crop_estimate(items,effects,count_farms(farms),farms,farm,crops,n));
         }
     }
     say(". ");print_int(n+1);say("-");say("Rest");say(", ");print_int(n+2);say("-");say("Plant for Me");say("\n");
@@ -407,7 +413,7 @@ void plant_the_rest(struct farm* farms,struct farm* farm_iter,struct crop* crops
     int n;
     say("Planted for you");say(": ");
     for (;farm_iter!=NULL;farm_iter=farm_iter->next_farm) {
-        farm_iter->current_crop=best_crop(items,effects,farms,farm_iter,crops);
+        farm_iter->current_crop=best_crop(items,effects,count_farms(farms),farms,farm_iter,crops);
         print_char(&farm_iter->name);say(" ");
         if (farm_iter->current_crop==FARMRESTING) {
             say("Rest");
@@ -578,14 +584,14 @@ int expenses_effects(struct farm* farms,struct effect* effects,struct crop* crop
 /* what the next farm costs. Every farm you own makes the next one $10 more, since folks know you can pay.
 Selling one gets you what it would cost to buy it back */
 int farm_price(struct effect* effects,int farm_count) {
-    int price=town_dollars(40+10*farm_count)+effect_total(effects,EFFECTLANDPRICE,ALLTARGETS);
+    int price=part_of(town_dollars(40+10*farm_count),barn.land,100)+effect_total(effects,EFFECTLANDPRICE,ALLTARGETS);
     return (price<10)?10:price;
 }
 
 /* ─── town ──────────────────────────────────────────────────────── */
 
-#define TOWNOPTIONS 14
-const char* town_labels[TOWNOPTIONS]={ "You & family","Workers","Pay & school","Market (-4% harvest)","Next season","Buy Farm","Sell Farm","More","Save Game","Quit to Menu","Tavern (-8% harvest)","Animals","Fish (-4% harvest)","Income & costs" };
+#define TOWNOPTIONS 15
+const char* town_labels[TOWNOPTIONS]={ "You & family","Workers","Pay & school","Market (-4% harvest)","Next season","Buy Farm","Sell Farm","More","Save Game","Quit to Menu","Tavern (-8% harvest)","Animals","Fish (-4% harvest)","Income & costs","Town" };
 char town_note[100]=""; /* what just happened, like "Bought Farm B". It shows once */
 
 /* "Farm price: $80 ($50 + Land Boom $30)". The part in () only shows when something is changing land prices */
@@ -640,8 +646,8 @@ int purchase_items(struct farm** farms,int* money,int* ans,struct effect** effec
             case 5: { break; }
             case 2: { break; }
             case 3: { break; }
-            case TOWNREPORT: case TOWNBANK: case TOWNNATION: case TOWNSHIP: case TOWNTRADE: { break; }
-            case 12: case 13: case 14: case 11: case 9: { break; }
+            case TOWNREPORT: case TOWNBANK: case TOWNNATION: case TOWNSHIP: case TOWNTRADE: case TOWNECONOMY: { break; }
+            case 12: case 13: case 14: case 15: case 11: case 9: { break; }
             case 10: { break; }
             case 6: {
                 if(*money<price) {

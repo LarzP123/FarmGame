@@ -5,7 +5,7 @@ This makes the bitmaps for the different chars more distinct in code editors */
 #define BITTOBYTE(a,b,c,d,e,f,g,h) ((unsigned char) \
     (((a)<<7)|((b)<<6)|((c)<<5)|((d)<<4)|((e)<<3)|((f)<<2)|((g)<<1)|(h)))
 
-static const unsigned char gfx_font[96][8]={
+static const unsigned char gfx_font[98][8]={
     /* Begin comma spacing override to allow for easily visible characters */
     { /* 32 space */
         BITTOBYTE(0  ,0  ,0  ,0  ,0  ,0  ,0  ,0  ),
@@ -966,6 +966,26 @@ static const unsigned char gfx_font[96][8]={
         BITTOBYTE(X(),X(),X(),X(),X(),X(),X(),X()),
         BITTOBYTE(X(),X(),X(),X(),X(),X(),X(),X()),
         BITTOBYTE(X(),X(),X(),X(),X(),X(),X(),X())
+    },
+    { /* 128 francs */
+        BITTOBYTE(0  ,X(),X(),X(),X(),X(),X(),0  ),
+        BITTOBYTE(0  ,X(),X(),0  ,0  ,0  ,0  ,0  ),
+        BITTOBYTE(0  ,X(),X(),X(),X(),X(),0  ,0  ),
+        BITTOBYTE(0  ,X(),X(),0  ,0  ,0  ,0  ,0  ),
+        BITTOBYTE(X(),X(),X(),X(),X(),0  ,0  ,0  ),
+        BITTOBYTE(0  ,X(),X(),0  ,0  ,0  ,0  ,0  ),
+        BITTOBYTE(0  ,X(),X(),0  ,0  ,0  ,0  ,0  ),
+        BITTOBYTE(0  ,0  ,0  ,0  ,0  ,0  ,0  ,0  )
+    },
+    { /* 129 pounds */
+        BITTOBYTE(0  ,0  ,X(),X(),X(),0  ,0  ,0  ),
+        BITTOBYTE(0  ,X(),X(),0  ,X(),X(),0  ,0  ),
+        BITTOBYTE(0  ,X(),X(),0  ,0  ,0  ,0  ,0  ),
+        BITTOBYTE(X(),X(),X(),X(),0  ,0  ,0  ,0  ),
+        BITTOBYTE(0  ,X(),X(),0  ,0  ,0  ,0  ,0  ),
+        BITTOBYTE(0  ,X(),X(),0  ,0  ,X(),0  ,0  ),
+        BITTOBYTE(X(),X(),X(),X(),X(),X(),0  ,0  ),
+        BITTOBYTE(0  ,0  ,0  ,0  ,0  ,0  ,0  ,0  )
     }
     /* End comma spacing override */
 };

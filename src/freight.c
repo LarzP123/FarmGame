@@ -35,6 +35,7 @@ shipping.c runs the year and the events, and shipscreen.c has the Shipping scree
 #define TEAMMULES 2
 #define TEAMSTEAM 3
 #define TEAMMOTOR 4
+#define PROPANEODDS 3 /* out of 1000 games, how many have a jug that starts hissing */
 #define FUELS 4
 #define FUELCORN 0
 #define FUELTIMBER 1
@@ -210,10 +211,16 @@ int team_efficiency(int team,int year) {
     return bigger(info->start-info->better*bigger(year-first,0),60);
 }
 
+/* the car that runs on propane. propane.c has how it goes */
+struct propane_car { int step,when,skill,tries,works,kits; };
+struct propane_car propane;
+
 /* your team hauling one harvest to the landing */
 int team_haul(int team,int year) {
     const struct team_info *info=&team_table[team];
-    int cost=with_fuel(info->haul,info->fuel_pct,info->fuel)*team_efficiency(team,year)/100;
+    int cost=with_fuel(info->haul,info->fuel_pct,info->fuel);
+    if (team==TEAMMOTOR&&propane.works) { cost-=part_of(cost,info->fuel_pct/2,100); }
+    cost=cost*team_efficiency(team,year)/100;
     return part_of(cost,100+freight.team_extra,100);
 }
 
@@ -352,6 +359,8 @@ the railroad get there, and only states on the way to the lakes dig a canal */
 void freight_start() {
     int far=my_home()->far;
     freight_defaults();
+    mem_set(&propane,0,sizeof(propane));
+    if (rand_range(1,1000)<=PROPANEODDS) { propane.step=1;propane.when=rand_range(1908,1912); } /* most games it never comes up */
     freight.road_year=rand_range(1828,1838)+far*3;
     freight.erie_year=roll_pct(95)?rand_range(1823,1827):0;
     freight.canal_vote=(my_home()->canal&&roll_pct(90))?rand_range(1822,1828)+far*4:0;

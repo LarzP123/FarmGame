@@ -13,6 +13,7 @@ extern unsigned long my_strlen(const char* s);
 #include "thisyear.c"
 #include "history.c"
 #include "weather.c"
+#include "barn.c"
 
 /*
 How the market works:
@@ -241,9 +242,10 @@ void market_harvest(struct market* market,struct farm* farms,struct crop* crops,
         rival_supply=effect_percent(effects,EFFECTRIVALS,crop_n,crop_iter->rival_farms*(market->weather+rand_range(-10,10)));
         if (effect_active(effects,EFFECTBUGS,crop_n)||effect_active(effects,EFFECTBLIGHT,crop_n)) { rival_supply/=2; }
         rival_grown[good]=rival_supply;
-        grown[good]=rival_supply+player_farms_growing(farms,crop_n,effects)*100;
+        grown[good]=rival_supply+player_farms_growing(farms,crop_n,effects)*(100-barn.keep)+barn.sold[good];
         demand_pct[good]=effect_percent(effects,EFFECTDEMAND,crop_n,100);
     }
+    mem_set(barn.sold,0,sizeof(barn.sold));
     county->bessemer=(year>=BESSEMERYEAR);
     bank_before(county,year);
     county_year(county,crops,grown,rival_grown,demand_pct,market->population,year);
@@ -279,6 +281,42 @@ void market_harvest(struct market* market,struct farm* farms,struct crop* crops,
     }
     market->food_index=index_acc/crop_n;
     add_county_news(market,0);
+}
+
+/* ─── the cobweb ────────────────────────────────────────────────── */
+
+#define COBODDS 3     /* out of 100 years one starts, when some crop is pricey enough */
+#define COBYEARS 7
+#define COBPRICEY 112 /* percent of normal it has to cost to get everybody going */
+const int cob_most[COBYEARS]={ 8,14,21,27,32,36,40 }; /* the most percent the farms swing with this many years to go, so it calms down */
+
+/* Every now and then all the rival farmers plant whatever was pricey last year, all at once. Then there's way too much of
+it and the price drops, so next year nobody plants it and it's pricey again. On the supply and demand graph it goes around
+like a spider web. It's only ever one crop, it can only swing so far, and it stops after a few years */
+void cobweb_year(struct market* market,struct crop* crops) {
+    struct economy *eco=&market->county.bank.eco;
+    struct crop *crop,*picked=NULL;
+    int good,pct,found=0,most;
+    if (!market->county.past_count) { return; }
+    if (!eco->cob_left) {
+        if (rand_range(1,100)>COBODDS) { return; }
+        for (crop=crops;crop!=NULL;crop=crop->next_crop) {
+            good=good_for_crop(crop);
+            if (good==NOGOOD||crop->rival_farms<4||market->county.price[good]*100/normal_price(good)<COBPRICEY) { continue; }
+            if (rand_range(1,++found)==1) { picked=crop; }
+        }
+        if (picked==NULL) { return; }
+        eco->cob_good=good_for_crop(picked);eco->cob_start=market->county.past_year[0];eco->cob_left=COBYEARS;
+        eco->cob_farms=picked->rival_farms;eco->cob_count++;
+        add_news(market,"Everybody saw what ",picked->name," sells for, and now everybody is planting it.");
+    }
+    for (crop=crops;crop!=NULL&&good_for_crop(crop)!=eco->cob_good;crop=crop->next_crop) { }
+    if (crop==NULL) { eco->cob_left=0;return; }
+    eco->cob_left--;
+    most=cob_most[eco->cob_left];
+    pct=market->county.price[eco->cob_good]*100/normal_price(eco->cob_good);
+    crop->rival_farms=bigger(part_of(eco->cob_farms,100+keep_between((pct-100)*2,-most,most),100),1);
+    if (!eco->cob_left) { add_news(market,"The farmers growing ",crop->name," finally stopped guessing. It should calm down."); }
 }
 
 /* People move in or out and switch jobs, rival farmers decide what to plant next year, and tastes change */
@@ -335,6 +373,7 @@ void market_plan_next_year(struct market* market,struct crop* crops) {
         if (crop_iter->taste>20) { crop_iter->taste=20; }
     }
     county_tastes(county,crops);
+    cobweb_year(market,crops);
 
     if (market->population/1000!=old_population/1000) {
         add_news(market,market->population>old_population?"The town grew past another 1000 people!":"The town shrank below another 1000 people.","","");
@@ -582,6 +621,7 @@ int curve_good=GOODCORN; /* the page the Curves screen is on, a good or GOODCOUN
 /* the goods page is in goods.c, after the machines */
 void print_curve_table(struct county* county);
 int gui_curve_graph(struct county* county);
+int curve_spot_pick(int code);
 
 
 /* moves the Curves screen to the next good in town, or the one before with step -1 */
@@ -591,17 +631,17 @@ const char* give_about(int good) {
     return give_text[good_table[good].give];
 }
 
+void print_crop_land(struct crop* crops,int year);
 void print_market_graph(struct market* market,struct crop* crops,int graph) {
     int values[MAXCROPS*GRAPHYEARS];
     char symbols[MAXCROPS+1];
     struct crop *crop_iter;
-    int series=0,count=0,max_val=1,total=0;
+    int series=0,count=0,max_val=1;
 
     for (crop_iter=crops;crop_iter!=NULL&&series<MAXCROPS;crop_iter=crop_iter->next_crop) {
         symbols[series]=crop_iter->name[0];
         if (crop_iter->supply>max_val) { max_val=crop_iter->supply; }
         if (crop_iter->demand>max_val) { max_val=crop_iter->demand; }
-        total+=crop_iter->rival_farms;
         series++;
     }
 
@@ -614,10 +654,7 @@ void print_market_graph(struct market* market,struct crop* crops,int graph) {
         }
         case 3: { print_curve_table(&market->county);break; }
         case 4: {
-            say("\nRival farms planting next year\n");
-            for (crop_iter=crops;crop_iter!=NULL;crop_iter=crop_iter->next_crop) {
-                print_ascii_bars(crop_iter->name,crop_iter->rival_farms,total,'@');
-            }
+            print_crop_land(crops,history_year);
             break;
         }
         case 5: {
@@ -754,33 +791,12 @@ void gui_crop_legend(struct crop* crops,int y) {
 }
 
 
-void gui_rival_pie(struct crop* crops) {
-    struct crop *crop_iter;
-    int values[MAXCROPS];
-    unsigned int colors[MAXCROPS];
-    int n=0,total=0,y=GRAPHTOP+40,x;
-    char num_buf[12];
-
-    for (crop_iter=crops;crop_iter!=NULL&&n<MAXCROPS;crop_iter=crop_iter->next_crop) {
-        values[n]=crop_iter->rival_farms;
-        colors[n]=crop_iter->color;
-        total+=values[n];
-        n++;
-    }
-    gfx_draw_string(GRAPHLEFT,GRAPHTOP-15,"What rival farmers are planting next year",WHITE);
-    if (!n||total<=0) { gfx_draw_string(GRAPHLEFT,GRAPHTOP+24,"No rival plantings",GRAY);return; }
-    gfx_pie(GRAPHLEFT+110,GRAPHTOP+GRAPHH/2,110,values,n,colors);
-    for (crop_iter=crops;crop_iter!=NULL;crop_iter=crop_iter->next_crop) {
-        gfx_rect_fill(GRAPHLEFT+235,y,8,8,crop_iter->color);
-        x=gfx_draw_string(GRAPHLEFT+247,y,crop_iter->name,crop_iter->color);
-        int_to_str(crop_iter->rival_farms,num_buf);
-        x=gfx_draw_string(x+8,y,num_buf,WHITE);
-        x=gfx_draw_string(x,y," farms ",WHITE);
-        int_to_str(crop_iter->rival_farms*100/total,num_buf);
-        gfx_draw_char(gfx_draw_string(x,y,num_buf,WHITE),y,'%',WHITE);
-        y+=30;
-    }
-}
+/* the pies of what's planted where, in cropland.c */
+void gui_crop_land(struct crop* crops,int year);
+/* and these are in charts.c */
+void gui_population(struct market* market);
+void gui_your_money(struct market* market);
+void gui_food_prices(struct market* market,struct crop* crops);
 
 /* the Year Report has these views. This Year is the summary, and the rest are graphs */
 #define REPORTVIEWS 10
@@ -788,8 +804,9 @@ void gui_rival_pie(struct crop* crops) {
 int watch_report_view=VIEWTHISYEAR;
 #define VIEWGOODS 9
 #define VIEWTOWNSFOLK 10
+#define VIEWLAND 5
 #define VIEWCURVES 4 /* Supply & Demand, in goods.c */
-const char* report_labels[REPORTVIEWS]={ "Continue","This Year","Crop Prices","Supply & Demand","Rival Plans","Population","Your Money","Food Prices","Goods","Jobs" };
+const char* report_labels[REPORTVIEWS]={ "Continue","This Year","Crop Prices","Supply & Demand","Crop Land","Population","Your Money","Food Prices","Goods","Jobs" };
 
 /* headlines and ongoing effects, wrapped to fit. Returns the y under them */
 int gui_headlines(struct market* market,struct crop* crops,struct effect* effects,int x,int y,int chars,int max_y) {
@@ -799,7 +816,7 @@ int gui_headlines(struct market* market,struct crop* crops,struct effect* effect
     for (n=0;n<market->news_count&&y<max_y;n++) {
         y=gfx_draw_wrapped(x+8,y,chars,market->news[n],YELLOW);
     }
-    if (effects!=NULL&&y<max_y) { y+=4;gfx_draw_string(x,y,"Ongoing",WHITE);y+=14; }
+    if (effects!=NULL&&y<max_y-16) { y+=4;gfx_draw_string(x,y,"Ongoing",WHITE);y+=14; }
     for (;effects!=NULL&&y<max_y;effects=effects->next_effect) {
         effect_description(effect_text,effects,crops);
         y=gfx_draw_wrapped(x+8,y,chars,effect_text,CYAN);
@@ -945,7 +962,6 @@ void gui_market_graph(struct market* market,struct crop* crops,struct effect* ef
     unsigned int colors[MAXCROPS];
     struct crop *crop_iter;
     int n,count=0,series=0,news_y=GRAPHTOP+GRAPHH+40;
-    unsigned int line_color[1];
 
     switch (view) {
         case 3: {
@@ -955,28 +971,13 @@ void gui_market_graph(struct market* market,struct crop* crops,struct effect* ef
             gui_crop_legend(crops,GRAPHTOP+GRAPHH+20);
             break;
         }
-        case 5: { gui_rival_pie(crops);break; }
-        case 6: {
-            count=market_history(market,FIELDPOPULATION,values);
-            line_color[0]=CYAN;
-            gui_line_graph(values,1,count,line_color,"Town Population","",first_graph_year(market,count));
-            break;
-        }
-        case 7: {
-            count=market_history(market,FIELDMONEY,values);
-            line_color[0]=GREEN;
-            gui_line_graph(values,1,count,line_color,"Your Money","$",first_graph_year(market,count));
-            break;
-        }
+        case VIEWLAND: { gui_crop_land(crops,history_year);return; }
+        case 6: { gui_population(market);return; }
+        case 7: { gui_your_money(market);return; }
         case VIEWGOODS: { news_y=bigger(news_y,gui_goods_table(&market->county)+8);break; }
         case VIEWTOWNSFOLK: { news_y=bigger(news_y,gui_townsfolk_table(&market->county)+8);break; }
         case VIEWCURVES: { shown_crops=crops;gui_curve_graph(&market->county);return; } /* takes up the whole side */
-        default: {
-            count=market_history(market,FIELDFOOD,values);
-            line_color[0]=RED;
-            gui_line_graph(values,1,count,line_color,"Food Price Index (100 is normal)","",first_graph_year(market,count));
-            break;
-        }
+        default: { gui_food_prices(market,crops);return; }
     }
     /* to the right of the buttons, since there can be a lot of buttons */
     gui_headlines(market,crops,effects,TABLEX,news_y,61,UIHINTY-8);
@@ -1049,6 +1050,7 @@ void market_report_menu(struct market* market,struct crop* crops,struct effect* 
         if (*ans==ANSMENU) { watch_quit=1;break; }
         /* a good's picture, or its number typed in */
         if (*ans>=ICONCODE&&*ans<ICONCODE+THINGCOUNT) { curve_good=*ans-ICONCODE;*ans=VIEWCURVES; }
+        if (curve_spot_pick(*ans)) { *ans=view==VIEWLAND?VIEWLAND:VIEWCURVES; }
         if (*ans>REPORTVIEWS||*ans<0||(watching&&*ans==7)) {
             feedback_update("Num too large.\n");
         } else {

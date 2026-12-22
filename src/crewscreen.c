@@ -21,7 +21,7 @@ int full_harvest_sales(struct game* g) {
     struct crop *c;
     int base=0,n;
     for (f=g->farms;f!=NULL;f=f->next_farm) {
-        n=best_crop(&g->items,g->effects,g->farms,f,g->crops);
+        n=best_crop(&g->items,g->effects,count_farms(g->farms),g->farms,f,g->crops);
         if (n<0) { continue; }
         c=crop_at(g->crops,n);
         if (c!=NULL) { base+=c->price*soil_percent(f,c)/100; }
@@ -53,9 +53,14 @@ void harvest_parts(struct game* g,char* text) {
     int covered=planned_coverage(needed,year,0),sum=covered,part,total;
     text[0]='\0';
     text_add(text,"Jobs ");text_add_int(text,covered);text_add(text,"%");
-    part=ui_step==0?labor.bonus:planned_work_bonus()-house.helper*6;sum+=part;add_part(text,ui_step==0?"This year":"Trips",part);
+    part=ui_step==0?labor.bonus:planned_work_bonus()-house.helper*6-law_harvest()-neighbor_help()-tool_help()-wild_harvest()+wild_chores()-mind_harvest();sum+=part;add_part(text,ui_step==0?"This year":"Trips",part);
     if (ui_step!=0) {
         part=house.helper*6;sum+=part;add_part(text,"Seasonal help",part);
+        part=law_harvest();sum+=part;add_part(text,"Town laws",part);
+        part=neighbor_help();sum+=part;add_part(text,"Neighbors",part);
+        part=tool_help();sum+=part;add_part(text,"Named tools",part);
+        part=wild_harvest()-wild_chores();sum+=part;add_part(text,"Wild animals",part);
+        part=mind_harvest();sum+=part;add_part(text,"You, inside",part);
         part=roster.visit_bonus;sum+=part;add_part(text,"Crop plan",part);
     }
     part=crew_bonds(year);sum+=part;add_part(text,"Bonds",part);

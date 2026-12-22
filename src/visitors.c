@@ -26,7 +26,7 @@ void native_visit(struct game* game,int* ans) {
     const char* options[3];
     char text[EVENTTEXTLEN],hire[60];
     int cost=bigger(1,town_dollars(TRANSLATORCOST)),pick,which,understood=0;
-    if (nation.status[home_region()]!=STATUSNATIVE||life.ad||!crew_space()||rand_range(1,100)>14) { return; }
+    if (!home_wild(game->year)||life.ad||!crew_space()||rand_range(1,100)>14) { return; }
     new_applicant(roster.next,game->year);
     life.applicant.origin=native_origin();
     life.applicant.style|=1;

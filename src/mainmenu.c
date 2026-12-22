@@ -170,7 +170,7 @@ const char* howto_pages[HOWTOPAGES]={
     "2. Your farms harvest and you get paid for whatever they grew.\n"
     "3. You pay to run your farms. Income & costs at the Farmhouse shows every dollar in and out.\n"
     "4. At the Farmhouse, compare your harvest with costs and see how prices changed.\n"
-    "5. Post a flier in Workers. Spend each season at home, fishing, at Market or in the Tavern.\n"
+    "5. Post a flier in Workers. Spend each season at home, in Town, fishing, at Market or in the Tavern.\n"
     "6. You pick what every farm plants next year, or hit Plant for Me and it picks the best crop for you.\n\n"
     "Your 12 places are shared by kids and hired workers. Click someone to visit or set a child's school and work plan. "
     "You can buy up to seven farms. Get a reaper and a tractor to save two jobs per farm. "
@@ -190,7 +190,7 @@ const char* howto_pages[HOWTOPAGES]={
     "Crop prices come from supply and demand. Everybody in town eats, and rival farmers grow crops too. "
     "Your farms count, so if every farm you have grows Corn you will crash the Corn price yourself.\n\n"
     "Rival farmers chase last year's prices. Whatever paid great this year will have lots of farmers next year, "
-    "and then the price drops. Check Rival Plans in the Year Report to see what they're planting.\n\n"
+    "and then the price drops. Check Crop Land in the Year Report to see what they're planting.\n\n"
     "Every farm you own makes the next one cost $10 more.",
 
     "Lots of things can happen: droughts, locusts, card games, snake oil, new crops showing up, "
@@ -368,12 +368,16 @@ void warm_up(struct game* game) {
     int year;
     market->population=WARMPOPULATION;
     market_settle(market,game->crops);
+    barn_start();mem_set(&money_past,0,sizeof(money_past));
+    town_start(1800-WARMYEARS);sick_start();
     for (year=1800-WARMYEARS;year<1800;year++) {
         weather_turn(year);
         market_harvest(market,NULL,game->crops,NULL,year);
         market_plan_next_year(market,game->crops);
         market_record_year(market,game->money,year);
+        town_turn(NULL,year,NULL);land_year(market,year);
     }
+    barn.land=keep_between(barn.land,85,120);
     market->news_count=0;market->county.news_count=0;
 }
 
@@ -460,7 +464,7 @@ void before_you_came(struct game* game,int* ans) {
 
 void new_game_setup(struct game* game,int* ans) {
     int pick,n;
-    home_pick=rand_range(0,HOMES-1); /* somewhere out in the Midwest, Ohio to the Dakotas */
+    home_pick=roll_home();
     nation_start();
     nation_prices(1799);
     labor_start();
@@ -475,6 +479,7 @@ void new_game_setup(struct game* game,int* ans) {
     game->money=rand_range(35,65);
     for (n=0;n<MINERALCOUNT;n++) { game->farms->minerals[n]=rand_range(1,3); }
     warm_up(game);
+    coin=watching?COINDOLLARS:home_coin(1800);
     /* Interactive games go straight to the first season. Market keeps the history. */
     if (watching) { before_you_came(game,ans); }
 }
@@ -495,7 +500,8 @@ const int rank_worth[RANKCOUNT]={ 0,300,1500,6000,20000,50000,0 }; /* for a whol
 
 /* war bonds the government hasn't paid back yet count too */
 int net_worth(struct game* game) {
-    return game->money+50*count_farms(game->farms)+nation.bonds+shares_worth()+margins_held();
+    int parts[WORTHPARTS];
+    return worth_parts(game,parts);
 }
 
 int game_rank(struct game* game) {

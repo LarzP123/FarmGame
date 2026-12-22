@@ -9,7 +9,31 @@ Start at 18 on one farm with no employees. After harvest you have four turns, fr
 Spend one outing each season. Advance using the lower right button and plant at the end of summer.
 Autosaves and manual save slots replay the year from its start.
 
-- **Tavern** costs the posted fee and 8 work points on entry. Meet someone or ask Henry about local opportunities.
+- **Town** has something on every season, like a dance, a picnic or skating. That's where you meet someone. It also has:
+  - The town hall. Laws get voted on, there's an election every 4 years, and you can run for mayor.
+  - About 35 people with their own families, jobs, friends and feuds, and a book of everything they did.
+  - Who lives here: a chart of where the town's families are from since 1750.
+  - Your barn. Hold crops back to sell later, and pick which plants to save seeds from.
+  - Land prices, a mortgage and crop insurance.
+- **Tavern** costs the posted fee and 8 work points on entry. Play poker, arm wrestle or drink with the men in town, or ask
+  Henry about local opportunities.
+- **Population**, **Your Money** and **Food Prices** in the Year Report break down who works where, what you're worth and
+  which crops are pushing food prices. **Farms** compares what every crop would pay on every farm.
+- **Crop Land** in the Year Report shows a pie of what's planted in your town and around the country.
+- Traits, hair, beards, figures and illnesses run in the family through genes. Who you marry matters.
+- The people in town have names, faces and clothes from where their families came from, and the mix shifts as the area does.
+  Clothes and hats go with the year too, and every year more families dress like everybody else.
+- Everybody has two copies of every gene and passes on one. Some traits take both copies and some add up from a few genes.
+  Some of them never show on any page.
+- Twins, the shape of a face, and who hardly ever catches cholera, the ague, the flu or consumption are in there too. A mother's
+  body can fight a baby whose blood isn't like hers. In some families it fights harder.
+- Every face is a little different, and a few people have an eye patch, a rash, one big eyebrow or something else.
+- Every event has its own little picture.
+- On the supply and demand curves, dotted lines show supply without the tariff and with free shipping. The bar on the right
+  is what shipping and the tariff add to the price back east.
+- Hit Tariff over the icons to see who really pays it. The colors show what goes to makers here, what buyers and merchants
+  pay the government, and what's wasted. If your town doesn't get any from back east, it shows the whole country.
+- In a war your sons might get called up, and soldiers might come by for supplies.
 - **You & family** lets you propose at 3 bond, check a bride price, talk about children or have supper together.
   Output declines with age. When the farmer dies, choose a living son to inherit. A caretaker works until a young
   heir turns 18. Without a son the campaign ends.
@@ -124,6 +148,23 @@ a year, more when rates are high. A loan puts new money in checking without any 
 law won't let it go over 12%. When you spend money you don't have, the bank lends it to you only as far as it has room.
 - If you owe the bank more than 80% of what your land would sell for, it forecloses: it sells your newest farm, and the
 next one, until you owe less than that. It always leaves you one farm, and writes off what that one can't cover.
+- More > Economy has ten charts, in `src/econscreen.c` and `src/mintscreen.c`. bank.c writes the numbers down every year:
+  - Cost of Living: what it costs to get by, what people make, and what that pay really buys.
+  - Rich & Poor: the Lorenz curve and the Gini number, for pay and for savings.
+  - Tax Curve: what the country's tariff would bring in at every rate. That's the Laffer curve.
+  - Short & Long Loans: what a loan costs by how many years it's for. When short ones cost more than 10 year ones it's
+    upside down. Then the bank lends 15% less the next year, and people often lose their jobs. Mortgages go by the 10 year rate.
+  - Whole Economy: supply and demand for everything in town at once, this year and last year.
+  - Interest & Output: the IS and LM curves, which cross at the interest rate and how much the town buys.
+  - Why It Grew: how much of every 10 years came from more workers, more machines or better ways, and the Solow model.
+  - Cobweb: now and then farmers all plant one crop because it was pricey last year, and its price goes up and down in
+    circles for about 7 years. It's only one crop at a time, so the rest stay about where they were.
+  - Gold & Paper: what a dollar is made of. The country votes on gold only, gold and silver, or paper, and it moves every
+    price in the game (`src/mint.c`). Silver above 16 to 1 pushes gold out, and paper loses value every year.
+  - Trade Abroad: what the country sells and buys, gold going over the ocean, what a pound costs, and the tax six other
+    countries put on American crops when the tariff makes them mad.
+- Town > Land & loans shows what land goes for next to what the crops on it say it's worth. When land only goes up because
+  it went up, people borrow to buy it, and when that ends the bank loses the loans (`src/barnyear.c`).
 - More > Bank & Exchange shows MV = PQ drawn as two boxes with the same area (the money times how many
 times it got spent, and prices times how much got bought), M0 to M3 and velocity every year, the
 Phillips curve with a dot for every year, the loan supply and demand curves at 12 interest rates with every past year
@@ -221,11 +262,15 @@ The Bank screen has an Exchange button, for buying shares in companies and selli
 # The Nation
 
 Every game your farm starts somewhere new out in the Midwest: Ohio, Indiana, Illinois, Michigan, Wisconsin, Minnesota, Iowa,
-Kansas, Nebraska or the Dakotas. The first news of the game tells you where. Where it is matters (`src/home.c`):
+Kansas, Nebraska or the Dakotas. One game in ten starts up in Canada instead,
+in Ontario, Manitoba or Saskatchewan, with Canada's taxes, wars and laws. The first news of the game tells you where. Where it is
+matters (`src/home.c`):
+- Money goes by whose land you're on: francs in Louisiana while France or Louisiana has it, pounds in British Canada and
+  dollars everywhere else (`home_coin` in `src/politics.c`). Text always says $, and `coin_text` in `src/gfx.c` changes it.
 - Your harvest goes with the rain in your part of the country, the Northwest or the Plains. Out on the Plains the dust
   storms are your own dirt blowing away.
 - The farther out you are, the more it costs to ship a harvest back east, and the later the road, the steamboats and the
-  railroad get there. Only Ohio, Indiana and Illinois dig a canal to the lakes.
+  railroad get there. Only Ohio, Indiana, Illinois and Ontario dig a canal to the lakes.
 - Out past the Mississippi it's France's land in 1800, and nobody collects federal taxes until the US owns it.
 - Your state comes in about when it really did, and always free. It never leaves the Union. The gold * on the map is your farm.
 
@@ -346,6 +391,55 @@ Every year each of the 8 parts of the country gets its own rain, and the Pacific
   - **Rain** graphs the rain here and on the Plains every year, with the El Nino and La Nina years along the bottom and dust
     storm years along the top.
 - **Old saves** start out with normal weather and the Plains plowed as far as they're settled.
+
+# The Family
+
+- **You & family > Family book** has everybody you were ever related to: who they married, what they do, who they can't
+  stand, their secrets and what they left behind. `src/kinbook.c` runs all of them every year, `src/kinscreen.c` draws it.
+- Your family is German 80% of the time, and French, English, Polish or Irish 5% each (`family_start` in `src/people.c`).
+- About one game in 25, your parents were already related, so the family tree closes into a circle and you probably
+  got two bad copies of something (`circle_start` in `src/people.c`). Family book > Roots draws it.
+- People dress like they did when most of their life was going on, so anybody from the 1700s has a cocked hat, a wig or a
+  lace cap, and a name like Obadiah or Kunigunde (`old_clothes` in `src/portraits.c`, `old_names` in `src/people.c`).
+- Everybody in town has something going on inside (`src/souls.c`, `src/soulyear.c`): 8 things they're like, 10 skills, 6 needs,
+  stress, wounds, memories, one thing they want out of life and an opinion of every other person. They fall out, steal, go to
+  jail for things somebody else did, start clubs and lock the barn to make things with names. It starts in 1750, and
+  Town > Legends has everybody who ever lived there. Some of it ends up on your porch (`src/soulvisits.c`).
+- The woods run on their own from 1750 (`src/wilds.c`): 16 kinds of plants and animals, and they eat each other. People plow and hunt,
+  and most games the buffalo, the wolves and the pigeons are gone by 1900. What's left changes your harvest, your fishing and which
+  animals get a name. Town > Woods & river.
+- You can dig under the barn (`src/digging.c`). There's water, coal, old bones, bad air and holes with something in them, and the
+  roof comes down if you don't use timber. A dry cellar keeps crops from rotting and a hole full of water is a well.
+- There are up to 7 other towns in the county (`src/nearby.c`). They grow, flood, find lead, steal bells, fight over the county seat
+  and sometimes everybody leaves. People who come to your town are from one of them. Land is worth more by a real road and the
+  county seat. Town > The county.
+- Every building in town belongs to somebody (`src/plots.c`). Houses get passed down, shops go broke, and fire goes from wood to
+  wood but mostly stops at brick. Town > The streets.
+- People start churches with three rules, and walk out over one of them (`src/beliefs.c`). Songs and holidays are about things that
+  really happened in that game. Fights are written down hit by hit (`src/fights.c`). It's all in Town > Legends.
+- You have insides too (`src/mind.c`): 10 skills, 6 needs, stress and one thing you always wanted. Your kid starts with half of
+  what you knew. Town > You, inside.
+- Town > Go somewhere takes a wagon and up to three friends to another town, an empty one, or wherever an animal with a name lives
+  (`src/trips.c`). Whoever's best at something tries it, and they can really get hurt.
+- Town > The paper prints what really happened each year (`src/paper.c`), but the editor is somebody in town and it shows.
+  It's called something else when the town talks something else, and every old one is on the shelf.
+- Some people die with something unfinished and stay in the house (`src/ghosts.c`). Greedy people make plans that take years, and the
+  town slowly finds out (`src/schemes.c`). Town > The graveyard and Town > Secrets.
+- Buildings look like the town did the year they went up (`src/culture.c`, `src/buildings.c`): French posts, German timber, Polish log
+  houses, bark lodges, and a catalog bungalow for everybody by 1920. So do the churches, the shop signs, the flags and what's on this
+  season. Shops have a name and an owner, and a broke one has a FOR SALE sign on it until somebody buys it.
+- Churches are Catholic, Lutheran, Anglican, Presbyterian, Baptist or made up here (`src/beliefs.c`). If your wife is done with you, the
+  judge can end it, unless your church says there's no such thing (`src/divorce.c`).
+- Stories go on for years (`src/tales.c`). Every step is a row in `src/talebook1.c` to `src/talebook9.c`, with real people and shops in it,
+  and what you pick decides which one comes back later. The town has them without you too, starting in 1750.
+- Votes on the council follow what people are like, and kids can get a feud from their parents.
+- Some men have a mustache worth looking at, by year and where they're from (`stache_of` in `src/portraits.c`).
+- Once in a while you get to invent a car that runs on propane (`src/propane.c`).
+- Weddings and funerals are places to go. Everybody there knows something. `src/kinevents.c` has those and 48 kinds of
+  family trouble, and what you pick can come back years later.
+- Sickness goes from house to house, week by week (`src/sickness.c`). Town > Sickness has the map, the curve, and how many
+  people have to be safe from each one before it can't spread.
+- Farm animals and seeds have two strands of genes, one from each parent, like people do.
 
 # Workers
 
@@ -582,7 +676,7 @@ Each played campaign writes `farmgame_data.csv` next to the game with one row a 
 - the bank: rates, inflation, the price level, M0 to M3, velocity and loans;
 - the country: tension, free and slave states, territories, wars, war prices, the tariff and taxes;
 - your workers: the going wage, what you pay, morale, workers hired, how much your family works, and the town's farmhands;
-- shipping: what a harvest costs every way at 1800 prices (0 when it wasn't running), how you ship (0 the best way, 1 sell
+- shipping: what a harvest costs every way with price changes taken out (0 when it wasn't running), how you ship (0 the best way, 1 sell
   in town, 2 to 6 always by wagon road, flatboat, steamboat, canal or railroad), your team (0 Horses, 1
   Oxen, 2 Mules, 3 Steam Wagon, 4 Motor Wagon), the percents the merchants ship in over and out under, and what you shipped
   and lost on the way;

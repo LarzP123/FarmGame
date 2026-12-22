@@ -188,7 +188,8 @@ const struct region_info region_table[REGIONS]={
 };
 
 /* the regions in home_table, in the same order */
-const int home_regions[HOMES]={ REGOH,REGIN,REGIL,REGMI,REGWI,REGMN,REGIA,REGKS,REGNE,REGSD,REGND };
+const int home_regions[HOMES]={ REGOH,REGIN,REGIL,REGMI,REGWI,REGMN,REGIA,REGKS,REGNE,REGSD,REGND,NOREGION,NOREGION,NOREGION };
+/* NOREGION when your farm is in Canada */
 int home_region() { return home_regions[home_pick]; }
 
 const char* owner_names[OWNERS]={
@@ -546,8 +547,23 @@ struct nation {
 struct nation nation;
 
 int french_land(int region) { return nation.owner[region]==OWNERFRANCE||nation.owner[region]==OWNERLOUISIANA; }
-int french_territory(void) { return french_land(home_region()); }
+int french_territory(void) { return !home_canada()&&french_land(home_region()); }
 int american_canada(void) { return nation.canada==CANADAALL||nation.canada==CANADAWEST; }
+/* your farm is in Canada, and the US hasn't taken it */
+int home_foreign(void) { return home_canada()&&!american_canada(); }
+/* it's still mostly the tribes' land around your farm */
+int home_wild(int year) { return home_canada()?year<(home_ontario()?1830:1885):nation.status[home_region()]==STATUSNATIVE; }
+/* francs on French land and pounds in British Canada, which goes over to dollars once it's its own country in 1867 */
+int home_coin(int year) {
+    int owner=home_canada()?(american_canada()?OWNERUS:nation.canada==CANADABRITISH&&year<1867?OWNERBRITAIN:OWNERCANADA):nation.owner[home_region()];
+    return owner==OWNERFRANCE||owner==OWNERLOUISIANA?COINFRANCS:owner==OWNERBRITAIN?COINPOUNDS:COINDOLLARS;
+}
+/* what a farm like yours pays a year in tenths of a dollar at 1800 prices. Nobody collects taxes out past the
+Mississippi, or on the prairies before there's a Manitoba. Canada runs a cheaper government */
+int home_tax(int year) {
+    if (home_foreign()) { return !home_ontario()&&year<1870?0:year<1867?5:year<1914?8:16; }
+    return home_canada()||nation.owner[home_region()]==OWNERUS?nation.tax:0;
+}
 /* Illinois is the closest available location on the state-level map. */
 int near_chicago(int year) { return home_region()==REGIL&&year>=1835; }
 int nation_history=0; /* 1: everything happens the year it really did */
@@ -645,6 +661,11 @@ void quebec_free(int year) {
     nation_say("Quebec",CYAN,1,"Quebec broke away from Canada and is its own country now. The first thing it did was put a tiny tariff on American wheat. Wheat sells for 1% less back east.",NULL,NULL,NULL);
 }
 
+/* your farm was in Canada, and now it's in the US without going anywhere */
+void new_flag(void) {
+    if (home_canada()&&!watching) { nation_say("A new flag",YELLOW,1,"Your farm is in the US now. A man came by with a flag, a tax form and a lot of questions about tea.",NULL,NULL,NULL); }
+}
+
 /* the US keeps the Canada it took. Quebec mostly speaks French and wants no part of it, so a lot of the time it's let go.
 All that land up north will be free states someday, so the South is furious */
 void take_canada(int year,int all) {
@@ -655,10 +676,12 @@ void take_canada(int year,int all) {
     nation.tension+=15;nation.britain=60;
     if (all) {
         nation_say("Canada",GOLD,1,"The US kept all of Canada! It's American land now, from the Great Lakes to the Arctic. The South is furious, since all of it will be free states someday.",NULL,NULL,NULL);
+        new_flag();
         return;
     }
     if (!nation.happened[THINGQUEBEC]) { nation.happened[THINGQUEBEC]=year; }
     nation_say("Canada",GOLD,1,"The US kept Canada except for independent Quebec. Southern leaders fear the new territory will become free states.",NULL,NULL,NULL);
+    new_flag();
 }
 
 /* Britain sells the rest of Canada once Quebec has split it in two */
@@ -668,6 +691,7 @@ void canada_purchase() {
     for (n=0;n<REGIONS;n++) { if (nation.owner[n]==OWNERBRITAIN||(nation.owner[n]==OWNEROREGON&&!french_land(REGIA))) { change_owner(n,OWNERUS); } }
     nation.debt+=40;nation.tension+=8;nation.britain=20;
     nation_say("Canada Purchase",GOLD,1,"With Quebec gone, the rest of British North America was cut in two, so Britain sold all of it to the US. The South is grumpy, since it'll all be free states someday.",NULL,NULL,NULL);
+    new_flag();
 }
 
 /* the Mormon settlers around the Great Salt Lake start their own country. It's rare */
@@ -725,10 +749,15 @@ const char* region_name(int region) {
     return region_table[region].name;
 }
 
+const char* home_name() { return home_canada()?my_home()->name:region_name(home_region()); }
+
 /* ─── a new game ────────────────────────────────────────────────── */
 
+void mint_start(void);
+void mint_prices(void);
 void nation_start() {
     int n;
+    mint_start();
     mem_set(&nation,0,sizeof(struct nation));
     for (n=0;n<REGIONS;n++) {
         nation.owner[n]=region_table[n].owner;
@@ -743,7 +772,7 @@ void nation_start() {
     nation.part_of[REGWV]=REGVA;nation.joined[REGWV]=0;
     nation.part_of[REGSO]=REGCA;nation.joined[REGSO]=0; /* and South California part of California */
     nation.up_to=REGMI;nation.shore_to=REGVA;nation.gila_mexico=1;nation.notch_to=NOREGION;
-    nation.slip[home_region()]=0; /* your farm's state comes in about when it really did */
+    if (!home_canada()) { nation.slip[home_region()]=0; } /* your farm's state comes in about when it really did */
     nation.tension=15;
     nation.britain=40;
     nation.mexico=20;
@@ -1889,7 +1918,9 @@ void nation_prices(int year) {
     reserve_on=nation.happened[THINGRESERVE]>0;
     if (war_going(CCIVIL)>=0) { east_extra[GOODCOTTON]+=100;east_extra[GOODTOBACCO]+=60; }
     else if (count_owned(OWNERSOUTH)>0) { east_extra[GOODCOTTON]+=30;east_extra[GOODTOBACCO]+=20; }
-    homestead_ok=nation.happened[THINGHOMESTEAD];
+    coin=watching?COINDOLLARS:home_coin(year);
+    homestead_ok=home_foreign()?year>=1872:nation.happened[THINGHOMESTEAD];homestead_north=home_foreign();
+    mint_prices();
     weather_prices();
 }
 
@@ -1927,14 +1958,23 @@ void nation_reforms(int year) {
 /* the first year: whose land your farm is on */
 void home_news() {
     int home=home_region();
-    const char* name=region_table[home].name;
-    if (home==REGOH) { nation_say(name,YELLOW,0,"Ohio is still part of the Northwest Territory. It could be a state any year now.",NULL,NULL,NULL); }
+    const char* name=home_canada()?my_home()->name:region_table[home].name;
+    if (home_ontario()) { nation_say(name,YELLOW,0,"Your farm is in Upper Canada, which is what they call Ontario. It belongs to Britain. Half the neighbors left the US so they could keep the King.",NULL,NULL,NULL); }
+    else if (home_canada()) { nation_say(name,YELLOW,0,"Your farm is in ",name,", on what Britain calls Rupert's Land. The fur traders run the store, the tribes live on it, and nobody collects taxes this far out.",NULL); }
+    else if (home==REGOH) { nation_say(name,YELLOW,0,"Ohio is still part of the Northwest Territory. It could be a state any year now.",NULL,NULL,NULL); }
     else if (nation.owner[home]!=OWNERUS) {
         nation_say(name,YELLOW,0,"Your farm is in ",name,", out past the Mississippi. France claims it, the tribes live on it, and nobody collects taxes this far out.",NULL);
     } else if (nation.status[home]==STATUSTERRITORY) {
         nation_say(name,YELLOW,0,"Your farm is in ",name,". It's a territory for now, and it could be a state in a few years.",NULL);
     } else {
         nation_say(name,YELLOW,0,"Your farm is in ",name,". It's still the tribes' land at the far edge of the country. It'll be a territory first, then a state.",NULL);
+    }
+    if (circle) {
+        char had[120];
+        int n,count=0;
+        had[0]='\0';
+        for (n=BORNDEAF;n<=BORNFRAIL;n++) { if (born_with(&life.self,n)) { text_add(had,count++?", ":"");text_add(had,born_table[n].name); } }
+if (count) { nation_say("The family Bible",ORANGE,0,"What you were born with: ",had,".",NULL); }
     }
 }
 
@@ -1944,9 +1984,30 @@ void south_california_follows() {
     if (nation.part_of[REGSO]==REGCA) { nation.owner[REGSO]=nation.owner[REGCA];nation.status[REGSO]=nation.status[REGCA]; }
 }
 
+/* what's going on up north, for when your farm is there */
+void canada_news(int year) {
+    const char* name=my_home()->name;
+    if (!home_foreign()) { return; }
+    switch (year) {
+        case 1841: { if (home_ontario()) { nation_say("Canada West",CYAN,0,"Upper Canada is called Canada West now. Nothing moved.",NULL,NULL,NULL); } break; }
+        case 1867: { nation_say("Dominion of Canada",GOLD,1,"The provinces joined up into one country called Canada. ",home_ontario()?"Canada West is Ontario now, and your farm gets to vote for Parliament.":"It wants the prairies next, and your farm is on them.",NULL,NULL); break; }
+        case 1870: { if (!home_ontario()) { nation_say("Rupert's Land",GOLD,1,"Canada bought the prairies from the fur company. ",same_text(name,"Manitoba")?"Manitoba is a province now, about the size of a stamp.":"Saskatchewan is part of the Northwest Territories now."," There are taxes.",NULL); } break; }
+        case 1873: { if (!home_ontario()) { nation_say("Mounted Police",RED,0,"Canada sent police on horses out to the prairies. Their coats are very red.",NULL,NULL,NULL); } break; }
+        case 1885: { nation_say("Railroad to the Pacific",GREEN,0,"Canada finished a railroad all the way across. Somebody important hit the last spike and bent it.",NULL,NULL,NULL); break; }
+        case 1905: { if (same_text(name,"Saskatchewan")) { nation_say(name,GOLD,1,"Saskatchewan is a province now! Your farm gets to vote for Parliament.",NULL,NULL,NULL); } break; }
+        case 1912: { if (same_text(name,"Manitoba")) { nation_say(name,CYAN,0,"Manitoba got a lot bigger and goes all the way up to Hudson Bay. It's mostly bears.",NULL,NULL,NULL); } break; }
+        case 1917: { nation_say("Income Tax",ORANGE,1,"Canada has an income tax now to pay for the war in Europe. They say it's only for a little while.",NULL,NULL,NULL); break; }
+    }
+}
+
+#include "mint.c"
+
 void nation_step(struct effect** effects,int year,int cotton_pct) {
+    const char* coins[3]={ "US dollars","francs","pounds" };
+    int old=coin;
     tell_count=0;
     if (year==1800&&!watching) { home_news(); }
+    if (!watching) { canada_news(year); }
     if (year==1846&&!nation_history) {
         int route=rand_range(1,100);
         if (route<=14) {
@@ -1971,8 +2032,12 @@ void nation_step(struct effect** effects,int year,int cotton_pct) {
     nation_borders(effects,year);
     if (!nation.happened[THINGHOMESTEAD]&&year>=1868&&nation_roll(20,0)) { nation.happened[THINGHOMESTEAD]=year; }
     nation_money(year);
+    mint_year(year);
     weather_plow(plains_settled(),europe_at_war());
     nation_prices(year);
+    if (coin!=old&&year>1800&&!watching) {
+        nation_say("New money",GOLD,1,"The store takes ",home_foreign()&&coin==COINDOLLARS?"Canadian money":coins[coin]," now. You swapped everything you had, coin for coin. The old ones are good for checkers.",NULL);
+    }
 }
 
 /* ─── what it does to the farm ──────────────────────────────────── */
@@ -2122,6 +2187,9 @@ void ask_smugglers(struct game* game,int* ans) {
     tell_event(&shown,text,ans);
 }
 
+/* the wars the US had with Britain, so they're Canada's too */
+int war_up_north(int kind) { return kind==CBRITAIN||kind==CMAINE||kind==COREGON||kind==CTRENT||kind==CCANADA; }
+
 /* one choice a year at most, from the wars that are going */
 void war_choices(struct game* game,int* ans) {
     struct event_info shown;
@@ -2137,7 +2205,7 @@ void war_choices(struct game* game,int* ans) {
         nation.bonds=0;nation.bond_war=0;
         tell_event(&shown,text,ans);
     }
-    if (nation.embargo>0&&!nation.happened[THINGSMUGGLERS]&&rand_range(1,100)<=60) {
+    if (!home_foreign()&&nation.embargo>0&&!nation.happened[THINGSMUGGLERS]&&rand_range(1,100)<=60) {
         nation.happened[THINGSMUGGLERS]=game->year;
         ask_smugglers(game,ans);
         return;
@@ -2145,7 +2213,7 @@ void war_choices(struct game* game,int* ans) {
     for (n=0;n<nation.conflict_count;n++) {
         if (nation.conflict_end[n]!=0) { continue; }
         info=&conflict_table[nation.conflict_kind[n]];
-        if (info->kind==CONFLICTNATIVE) { continue; }
+        if (info->kind==CONFLICTNATIVE||(home_foreign()&&!war_up_north(nation.conflict_kind[n]))) { continue; }
         if (!(nation.asked[n]&ASKBONDS)&&info->cost>=60&&rand_range(1,100)<=50) {
             nation.asked[n]|=ASKBONDS;ask_bonds(game,n,ans);return;
         }
@@ -2159,12 +2227,35 @@ void war_choices(struct game* game,int* ans) {
 }
 
 /* the year's politics: the country changes, then you hear about it */
+void remember_home(const char* text,unsigned int color);
+/* the country votes on what a dollar is, and you can stand on a stump about it */
+void money_vote(struct game* game,int rate,int* ans) {
+    struct event_info shown;
+    const char* options[4]={ "Speak for gold","Speak for silver","Speak for paper","Stay out of it" };
+    char text[EVENTTEXTLEN],name[24];
+    int side[3],n,pick,push=town.mayor==TOWNYOU?14:town.standing>=55?9:5;
+    nation_event(&shown,"The money vote",GOLD);
+    money_sides(rate,side);
+    copy_string(text,"The whole country is voting on what a dollar should be. ");
+    for (n=0;n<3;n++) { name[0]='\0';text_add_int(name,side[n]);text_add(text,name);text_add(text,n==0?"% want only gold, which pulls prices down. ":n==1?"% want silver too, which means more money. ":"% want paper, which pushes prices up every year. "); }
+    text_add(text,barn.debt>0||game->money<0?"You owe money, so higher prices would help you.":"You don't owe anybody, so higher prices would eat what you saved.");
+    pick=show_event(&shown,text,options,4,ans);
+    if (pick<4) {
+        const char* said[3]={ "You stood on a crate and yelled about gold. Somebody threw a turnip.","You gave a speech about silver. The jeweler clapped.","You waved a paper dollar around and it blew away. People liked that." };
+        remember_home(said[pick-1],CYAN);life.self.mood=smaller(100,life.self.mood+3);
+    }
+    money_vote_count(game->year,rate,pick<4?pick-1:-1,push);
+}
+
 void nation_year(struct game* game,int* ans) {
     struct event_info shown;
     struct county *county=&game->market->county;
     int n;
     nation_step(&game->effects,game->year,county->price[GOODCOTTON]*100/bigger(normal_price(GOODCOTTON),1));
     war_effects(game);
+    n=keep_between(county->bank.inflation/10,-15,15);
+    if (money_vote_due(game->year,n)) { if (watching||home_foreign()||coin!=COINDOLLARS) { money_vote_count(game->year,n,-1,0); } else { money_vote(game,n,ans); } }
+    if (mint.scare) { county->bank.confidence=bigger(county->bank.confidence-12,40); }
     for (n=0;n<tell_count;n++) {
         if (watching) { add_early_news(tells[n].text);history_add(tells[n].color,tells[n].name);remember_event_text(tells[n].text); }
         else if (tells[n].big) {
@@ -2183,9 +2274,9 @@ INCOMEFREE dollars at 1800 prices */
 #define INCOMERATE 2
 #define INCOMEFREE 100
 int nation_taxes(struct game* game) {
-    int tax=town_dollars(nation.tax*count_farms(game->farms))/10,income=0;
-    if (nation.owner[home_region()]!=OWNERUS) { return 0; } /* nobody collects taxes out past the Mississippi */
-    if (nation.happened[THINGINCOME]) {
+    int tax=town_dollars(home_tax(game->year)*count_farms(game->farms))/10,income=0;
+    if (!home_canada()&&nation.owner[home_region()]!=OWNERUS) { return 0; }
+    if (home_foreign()?game->year>=1917:nation.happened[THINGINCOME]) {
         income=bigger(part_of(this_year.income-this_year.expenses-tax-town_dollars(INCOMEFREE),INCOMERATE,100),0);
     }
     if (tax>0) { year_cost_add("Taxes",tax); }

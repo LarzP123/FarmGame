@@ -4,7 +4,7 @@
 #include "shipscreen.c"
 
 /*
-The tabs you can look at from any screen in a game: This Year, Farms, Market, Bank, Nation and History.
+The tabs you can look at from any screen in a game: This Year, Farms, Market, Bank, Economy, Nation and History.
 They only look. Nothing you click in them changes the game, so the screen you came from is
 right where you left it when you click its tab again. gfx.c does the clicking, this draws them.
 */
@@ -15,6 +15,9 @@ right where you left it when you click its tab again. gfx.c does the clicking, t
 #define FARMCOLBUILT 590
 
 struct game* tab_game=NULL; /* the game the tabs are showing. play_game sets it */
+#include "cropland.c"
+#include "charts.c"
+#include "econscreen.c"
 int tab_market_view=3;      /* which graph the Market tab shows. Same numbers as the Year Report's buttons */
 int tab_history_page=0;     /* 0 is the newest page */
 int detail_spot=-1;
@@ -145,8 +148,9 @@ void tab_farms(struct game* game) {
         /* only as many lines as there's room for */
         n=(SCREENW-UILEFT-x)/8*((UIHINTY-6-y)/12);
         if ((int)my_strlen(text)>n&&n>3) { text[n-3]='\0';text_add(text,"..."); }
-        gfx_draw_wrapped(x,y,(SCREENW-UILEFT-x)/8,text,GRAY);
+        y=gfx_draw_wrapped(x,y,(SCREENW-UILEFT-x)/8,text,GRAY);
     }
+    gui_farm_choices(game,y+18);
 }
 
 /* the graphs, with a button for each one down the left */
@@ -193,6 +197,16 @@ void tab_bank(struct game* game) {
         add_plain_button(UILEFT,UITOP+(view-1)*UIROW,UIBUTTONW,UIBUTTONH,bank_labels[view],VIEWCODE-view,view==tab_bank_view);
     }
     gui_bank_view(&game->market->county,tab_bank_view);
+}
+
+/* the Economy screens, with a button for each one down the left */
+void tab_economy(struct game* game) {
+    int view;
+    for (view=1;view<=ECONVIEWS;view++) {
+        add_plain_button(UILEFT,UITOP+(view-1)*UIROW,UIBUTTONW,UIBUTTONH,econ_labels[view],VIEWCODE-view,view==econ_view);
+    }
+    gui_econ_view(&game->market->county,econ_view);
+    gui_econ_numbers(&game->market->county,UITOP+ECONVIEWS*UIROW+8);
 }
 
 /* the Nation screens, with a button for each one down the left */
@@ -275,6 +289,8 @@ void draw_tab(int tab,int click) {
     if (tab==TABMARKET&&click<=CURVEICONCODE&&click>CURVEICONCODE-THINGCOUNT) {
         curve_good=CURVEICONCODE-click; /* a good's picture */
         tab_market_view=VIEWCURVES;
+    } else if (tab==TABMARKET&&curve_spot_pick(click)) {
+        if (tab_market_view!=VIEWLAND) { tab_market_view=VIEWCURVES; }
     } else if (tab==TABMARKET&&click!=0) {
         tab_market_view=VIEWCODE-click;
     }
@@ -283,6 +299,7 @@ void draw_tab(int tab,int click) {
     else if (tab==TABTRADE&&click<=VIEWCODE-10) { exchange.pick_stock=keep_between(VIEWCODE-10-click,0,STOCKCOUNT-1);tab_trade_view=EXCHSHARES; }
     else if (tab==TABTRADE&&click!=0) { tab_trade_view=VIEWCODE-click; }
     if (tab==TABBANK&&click!=0) { tab_bank_view=VIEWCODE-click; }
+    if (tab==TABECONOMY&&click!=0) { econ_view=keep_between(VIEWCODE-click,1,ECONVIEWS); }
     if (tab==TABNATION&&click<=CURVEICONCODE&&click>CURVEICONCODE-THINGCOUNT) { map_good=CURVEICONCODE-click;tab_nation_view=NATIONGOODS; }
     else if (tab==TABNATION&&!watch_refreshing) { tab_nation_view=click?VIEWCODE-click:NATIONWEATHER; }
     if (tab==TABLABOR&&click!=0) { tab_workers_view=VIEWCODE-click; }
@@ -300,6 +317,7 @@ void draw_tab(int tab,int click) {
         case TABMARKET: { tab_market(tab_game);break; }
         case TABTRADE: { tab_trade(tab_game);break; }
         case TABBANK: { tab_bank(tab_game);break; }
+        case TABECONOMY: { tab_economy(tab_game);break; }
         case TABNATION: { tab_nation(tab_game);break; }
         case TABLABOR: { tab_workers(tab_game);break; }
         case TABSHIPPING: { tab_shipping(tab_game);break; }

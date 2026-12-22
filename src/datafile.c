@@ -90,6 +90,13 @@ void data_columns(char* line,struct game* game,int names) {
     data_column(line,names,"Loans Gone Bad","",DATATENTHS,bank->defaults);
     data_column(line,names,"Bank Failures","",DATAINT,bank->failures);
     data_column(line,names,"Confidence","",DATAINT,bank->confidence);
+    data_column(line,names,"Long Rate","",DATATENTHS,newest?bank->eco.long_rate[0]:0);
+    data_column(line,names,"Cost of Living","",DATAHUNDREDTHS,newest?bank->eco.living[0]/100:0);
+    data_column(line,names,"Worker Pay","",DATAHUNDREDTHS,newest?bank->eco.pay[0]/100:0);
+    data_column(line,names,"Gini Pay","",DATATENTHS,newest?bank->eco.gini[0]:0);
+    data_column(line,names,"Gini Savings","",DATATENTHS,newest?bank->eco.gini_cash[0]:0);
+    data_column(line,names,"Machines","",DATAINT,newest?bank->eco.machines[0]:0);
+    data_column(line,names,"Cobweb Years Left","",DATAINT,bank->eco.cob_left);
     data_column(line,names,"Tension","",DATAINT,nation.tension);
     data_column(line,names,"Free States","",DATAINT,count_states(0));
     data_column(line,names,"Slave States","",DATAINT,count_states(1));
@@ -156,6 +163,21 @@ void data_columns(char* line,struct game* game,int names) {
     }
     /* the weather around the country. El Nino is above 0, La Nina under. Rain is percent of a usual year */
     data_column(line,names,"El Nino","",DATAINT,weather.enso);
+    data_column(line,names,"Money","Law",DATAINT,mint.law);
+    data_column(line,names,"Money","Price Change From It",DATAINT,mint_extra);
+    data_column(line,names,"Money","Gold Backing",DATAINT,mint.backing);
+    data_column(line,names,"Money","Pound",DATAHUNDREDTHS,mint.pound);
+    data_column(line,names,"Trade","Sold Abroad",DATAINT,mint.sold);
+    data_column(line,names,"Trade","Bought Abroad",DATAINT,mint.bought);
+    data_column(line,names,"Trade","Tax On Our Crops",DATAINT,duty_total());
+    data_column(line,names,"Land","Price",DATAINT,barn.land);
+    data_column(line,names,"Land","Worth",DATAINT,barn.worth);
+    data_column(line,names,"Land","Speculators",DATAINT,barn.crowd);
+    data_column(line,names,"Sickness","Cases",DATAINT,sick.count&&sick.log[sick.count-1].year==game->year?sick.log[sick.count-1].cases:0);
+    data_column(line,names,"Sickness","Died",DATAINT,sick.count&&sick.log[sick.count-1].year==game->year?sick.log[sick.count-1].dead:0);
+    data_column(line,names,"Family","Alive",DATAINT,kin.alive[keep_between(game->year-KINSTART,0,KINYEARS-1)]);
+    data_column(line,names,"Family","Not Speaking",DATAINT,kin_feuds());
+    data_column(line,names,"Family","Secrets Out",DATAINT,kin.secrets_told);
     for (n=0;n<AREAS;n++) { data_column(line,names,area_names[n],"Rain",DATAINT,weather.rain[n]); }
     data_column(line,names,"Plains Plowed","",DATAINT,weather.plowed);
     data_column(line,names,"Dust Storms","",DATAINT,weather.dust>0);

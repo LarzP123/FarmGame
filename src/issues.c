@@ -75,7 +75,7 @@ int public_issues(int year,struct issue* list) {
         take_sides(&list[count],34+(year-1800)/4,48-(year-1800)/4);count++;
     }
     name_issue(&list[count],"Money and banks","Gold only","Silver too","More paper",9+smaller(abs_val(price_change_rate())*2,24)+(year>=1873&&year<=1900?12:0));
-    take_sides(&list[count],38+price_change_rate()*2,30);count++;
+    money_sides(price_change_rate(),list[count].share);count++;
     if (year>=1826) {
         n=nation.happened[THINGDRY];
         name_issue(&list[count],"Whiskey","Ban it","Let towns pick","Leave it be",n?18:7+(year-1826)/7);

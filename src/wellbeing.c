@@ -10,7 +10,7 @@ whole year to do something about it: call the doctor, visit somebody, pay more, 
 */
 
 /* the parts of somebody's mood goal, so the hover box can list them. Returns the goal */
-#define MOODPARTS 7
+#define MOODPARTS 12
 struct mood_part { const char* name;int value; };
 
 int mood_goal(const struct crew_member* m,struct game* g,struct mood_part* parts,int* count) {
@@ -24,6 +24,7 @@ int mood_goal(const struct crew_member* m,struct game* g,struct mood_part* parts
         for (i=0;i<labor.kid_count;i++) { if (labor.kids[i].status==KIDHOME) { home++; } }
         PART("Marriage",house.married?(life.trust-2)*8:0);
         PART("Kids at home",smaller(home*4,12));
+        PART("Things from the family",smaller(heirlooms_of(kin.self)*2,8));
         PART("Money trouble",g->money<0?-20:0);
         PART("Money in the bank",g->money>=town_dollars(300)?8:0);
     } else if (m->hand) {
@@ -59,16 +60,20 @@ void mood_text(char* text,const struct crew_member* m,struct game* g) {
     if (p->mood>=MOODHIGH) { text_add(text,"Does 10% more work."); }
 }
 
-int doctor_cost() { return bigger(1,town_dollars(3)); }
+int doctor_cost() { return bigger(1,town_dollars(law_on(LAWDOCTOR)||friend_doctor()?1:3)); }
 
 /* somebody new might get sick. Clumsy people break things, and some of those are arms */
 void maybe_sick(struct person* p,const char* name,int year) {
     int pick,n;
     char text[180];
-    if (is_sick(p,year+1)||rand_range(1,100)>7+(year-p->born>50?5:0)) { return; }
+    const int helps[ILLPICKS]={ HIDFLU,HIDAGUE,NOGENE,NOGENE,NOGENE,NOGENE,HIDLUNGS };
+    if (is_sick(p,year+1)) { return; }
+    if (rand_range(1,100)>bigger(7+(year-p->born>50?5:0)+born_sick(p)-(law_on(LAWDOCTOR)?2:0),2)) { return; }
     pick=rand_range(1,100);
-    for (n=0;n<ILLNESSES-2&&pick>illness_table[n].odds;n++) { pick-=illness_table[n].odds; }
+    for (n=0;n<ILLPICKS-1&&pick>illness_table[n].odds;n++) { pick-=illness_table[n].odds; }
     if (n==5&&year-p->born<40) { n=0; }
+    /* some families hardly ever catch some things */
+    if (rand_range(1,100)>catches(p,helps[n])) { return; }
     p->illness=n;p->sick_until=year+illness_table[n].years;
     text[0]='\0';text_add(text,name);text_add(text,": ");text_add(text,illness_table[n].name);text_add(text,". ");
     text_add(text,same_text(name,"You")?"You do ":"They do ");text_add_int(text,illness_table[n].left);text_add(text,"% of their usual work next harvest. Open Workers to call the doctor.");
@@ -102,7 +107,7 @@ void gun_event(struct game* g,int index,int* ans) {
     release_hand(index);labor.quit+=10;
     if (rand_range(1,100)<=12) {
         copy_string(text,name);text_add(text," shot you and ran. You didn't make it through the night.");
-        remember_home(text,RED);history_add(RED,text);inherit_farm(g,ans);return;
+        remember_home(text,RED);history_add(RED,text);life.died_of=CAUSEGUN;inherit_farm(g,ans);return;
     }
     life.self.illness=ILLSHOT;life.self.sick_until=g->year+illness_table[ILLSHOT].years;
     copy_string(text,name);text_add(text," shot you in the leg and ran. You'll do 20% of your usual work for two harvests.");
@@ -115,12 +120,12 @@ void wellbeing_year(struct game* g,int* ans) {
     int row,count,n,old,mood_sum=0,hands=0;
     char text[200];
     maybe_sick(&life.self,"You",g->year);
-    life.self.mood=(life.self.mood+mood_goal(NULL,g,parts,&count))/2;
+    life.self.mood=keep_between((life.self.mood+mood_goal(NULL,g,parts,&count)+hidden_mood(&life.self))/2,0,100);
     for (row=0;crew_at(row,g->year,&m);row++) {
         if (m.away) { continue; }
         if (m.hand||kid_age(m.kid,g->year)>=5) { maybe_sick(m.person,m.name,g->year); }
         old=m.person->mood;
-        m.person->mood=keep_between((old+mood_goal(&m,g,parts,&count))/2,0,100);
+        m.person->mood=keep_between((old+mood_goal(&m,g,parts,&count)+hidden_mood(m.person))/2,0,100);
         if (old>=MOODAWFUL&&m.person->mood<MOODAWFUL&&m.hand) {
             text[0]='\0';text_add(text,m.name);text_add(text," is furious. Visit them or raise the pay before somebody does something stupid.");
             remember_home(text,RED);

@@ -15,8 +15,8 @@ Saves are plain text with one thing per line, so you can open them up and look (
 The data file (datafile.c) goes along with every save the same way the log does.
 */
 
-#define OLDESTSAVE 21 /* saves from before the family tree don't load anymore */
-#define SAVEVERSION 21 /* 2 added the History, 3 the County, 4 the Bank, 5 Steel and the machine makers, 6 the businesses, 7 the
+#define OLDESTSAVE 23 /* saves from before the genes, the town's people and what's on their faces don't load anymore */
+#define SAVEVERSION 23 /* 2 added the History, 3 the County, 4 the Bank, 5 Steel and the machine makers, 6 the businesses, 7 the
 country, 8 the workers and your kids, 9 shipping, 10 it all went in one .csv with the data, 11 the game goes to 1922, 12 the
 weather, 13 the exchange, 14 where your farm is, 15 the borders that can change and Canada, 16 household choices, 17 crew and bonds, 18 family history, 19 seasons and event details, 20 quirks, the worker
 supply curves and trading any good on the exchange */
@@ -24,6 +24,8 @@ supply curves and trading any good on the exchange */
 #define FREIGHTNUMS 28
 #define OLDGOODS 26   /* goods before version 5 */
 #define BANKNUMBERS 35
+#define ECONOMYINTS ((int)(sizeof(struct economy)/sizeof(int)))
+#define ECONOMYLINE 50
 #define SAVESLOTS 3
 #define SAVELINELEN 1024
 /* a save is one .csv: every year so far, one row a year like farmgame_data.csv, and the game itself under it on lines
@@ -285,6 +287,7 @@ void write_county(void* file,char* line,struct county* county) {
     for (n=0;n<PASTYEARS;n++) {
         write_ints(file,line,"PASTPRICE",county->past_price[n],GOODCOUNT);
         write_ints(file,line,"PASTSOLD",county->past_sold[n],GOODCOUNT);
+        write_ints(file,line,"PASTEAST",county->past_east[n],GOODCOUNT);
     }
 }
 
@@ -327,6 +330,8 @@ void write_bank(void* file,char* line,struct bank* bank) {
     write_ints(file,line,"BANKM0",bank->past_m0,MONEYYEARS);
     write_ints(file,line,"BANKM1",bank->past_m1,MONEYYEARS);
     write_ints(file,line,"BANKM2",bank->past_m2,MONEYYEARS);
+    /* the Economy charts, 50 numbers a line */
+    for (n=0;n<ECONOMYINTS;n+=ECONOMYLINE) { write_ints(file,line,"ECONOMY",(int*)&bank->eco+n,smaller(ECONOMYLINE,ECONOMYINTS-n)); }
 }
 
 /* who makes the machines, and who made yours */
@@ -541,7 +546,161 @@ void write_person(char* line,const struct person* p) {
     line_int(line,p->born);line_int(line,p->female);line_int(line,p->side[0]);line_int(line,p->side[1]);
     line_int(line,p->style);line_int(line,p->scar);line_int(line,p->sensitized);
     line_int(line,p->origin);line_int(line,p->quirks[0]);line_int(line,p->quirks[1]);
-    line_int(line,p->illness);line_int(line,p->sick_until);line_int(line,p->mood);
+    line_int(line,p->illness);line_int(line,p->sick_until);line_int(line,p->mood);line_int(line,p->gene[0]);line_int(line,p->gene[1]);
+    line_int(line,p->hidden[0]);line_int(line,p->hidden[1]);line_int(line,p->mark);line_int(line,p->immune);
+}
+
+#define BARNNUMBERS 17
+
+/* the barn's numbers that aren't lists, in the order they're saved */
+void barn_numbers(int** at) {
+    at[0]=&barn.keep;at[1]=&barn.land;at[2]=&barn.land_push;at[3]=&barn.debt;at[4]=&barn.rate;
+    at[5]=&barn.years;at[6]=&barn.missed;at[7]=&barn.insured;at[8]=&barn.insurer;at[9]=&barn.bred;
+    at[10]=&barn.worth;at[11]=&barn.crowd;at[12]=&barn.boom;at[13]=&barn.lots;at[14]=&barn.lot_paid;at[15]=&barn.coins;at[16]=&barn.coin_paid;
+}
+
+void write_world(void* file,char* line);
+void write_town(void* file,char* line) {
+    int n,*at[BARNNUMBERS];
+    struct resident *r;
+    barn_numbers(at);
+    text_add(line,"BARN");for (n=0;n<BARNNUMBERS;n++) { line_int(line,*at[n]); } write_line(file,line);
+    write_ints(file,line,"BARNLOADS",barn.loads,GOODCOUNT);write_ints(file,line,"BARNSOLD",barn.sold,GOODCOUNT);
+    write_ints(file,line,"LANDPRICE",barn.past_land,LANDYEARS);write_ints(file,line,"LANDWORTH",barn.past_worth,LANDYEARS);
+    write_ints(file,line,"PASTIN",money_past.in,GAMEYEARS);write_ints(file,line,"PASTOUT",money_past.out,GAMEYEARS);write_ints(file,line,"PASTWORTH",money_past.worth,GAMEYEARS);
+    text_add(line,"SEEDS");for (n=0;n<GOODCOUNT;n++) { line_int(line,barn.seeds[n].side[0]);line_int(line,barn.seeds[n].side[1]); } write_line(file,line);
+    write_ints(file,line,"PEOPLES",peoples.share,KINDS);write_ints(file,line,"PEOPLEWAVE",peoples.wave,KINDS);
+    text_add(line,"PEOPLETOP");line_int(line,peoples.top);write_line(file,line);
+    for (n=0;n<PEOPLEYEARS;n++) {
+        int i;
+        text_add(line,"PEOPLEPAST");for (i=0;i<KINDS;i++) { line_int(line,peoples.past[i][n]); } write_line(file,line);
+    }
+    for (n=0;n<TOWNSPOTS;n++) {
+        r=&town.who[n];
+        text_add(line,"RESIDENT");line_int(line,r->used);
+        if (r->used) {
+            line_int(line,r->name);line_int(line,r->family);line_int(line,r->job);line_int(line,r->party);line_int(line,r->spouse);
+            line_int(line,r->father);line_int(line,r->mother);line_int(line,r->foe);line_int(line,r->pal);line_int(line,r->bond);
+            line_int(line,r->money);line_int(line,r->owes);line_int(line,r->due);write_person(line,&r->person);
+        }
+        write_line(file,line);
+    }
+    write_ints(file,line,"COUNCIL",town.council,COUNCIL);write_ints(file,line,"LAWS",town.laws,LAWCOUNT);
+    text_add(line,"TOWNHALL");line_int(line,town.mayor);line_int(line,town.standing);line_int(line,town.running);line_int(line,town.party);
+    line_int(line,town.spent);line_int(line,town.terms);line_int(line,town.log_count);write_line(file,line);
+    for (n=0;n<town.log_count;n++) {
+        struct town_line *said=&town.log[(town.log_first+n)%TOWNLOG];
+        text_add(line,"SAID");line_int(line,said->year);line_int(line,(int)said->color);text_add(line," ");text_add(line,said->text);write_line(file,line);
+    }
+    write_world(file,line);
+}
+
+/* a table where every row is only ints. The empty rows (where the first number is 0) get left out */
+/* a row with nothing in it at all doesn't need saving */
+int row_empty(const int* row,int wide) { int k;for (k=0;k<wide;k++) { if (row[k]) { return 0; } } return 1; }
+void write_rows(void* file,char* line,const char* tag,const int* rows,int wide,int count) {
+    int n,k,used=0;
+    for (n=0;n<count;n++) { used+=!row_empty(rows+n*wide,wide); }
+    text_add(line,tag);line_int(line,used);write_line(file,line);
+    for (n=0;n<count;n++) {
+        if (row_empty(rows+n*wide,wide)) { continue; }
+        text_add(line,"R");line_int(line,n);for (k=0;k<wide;k++) { line_int(line,rows[n*wide+k]); } write_line(file,line);
+    }
+}
+#define DEEDROW 10
+void write_world(void* file,char* line) {
+    int n,k,row[TOWNSPOTS],first=bigger(world.deeds-DEEDS,0);
+    text_add(line,"WORLD");line_int(line,world.deeds);line_int(line,world.your_club);line_int(line,world.contest);line_int(line,world.now);line_int(line,world.loud);write_line(file,line);
+    write_rows(file,line,"SOULS",(const int*)world.soul,SOULINTS,TOWNSPOTS);
+    for (n=0;n<TOWNSPOTS;n++) { for (k=0;k<TOWNSPOTS;k++) { row[k]=world.feel[n][k]; } write_ints(file,line,"FEEL",row,TOWNSPOTS); }
+    write_rows(file,line,"RECORDS",(const int*)world.rec,RECORDINTS,RECORDS);
+    for (n=first;n<world.deeds;n+=DEEDROW) {
+        text_add(line,"DEEDS");
+        for (k=n;k<n+DEEDROW&&k<world.deeds;k++) { const struct deed *d=&world.deed[k%DEEDS];line_int(line,d->year);line_int(line,d->kind);line_int(line,d->a);line_int(line,d->b);line_int(line,d->thing); }
+        write_line(file,line);
+    }
+    write_rows(file,line,"THINGS",(const int*)world.thing,sizeof(struct thing)/sizeof(int),RELICS);
+    write_rows(file,line,"BEASTS",(const int*)world.beast,sizeof(struct beast)/sizeof(int),BEASTS);
+    write_rows(file,line,"CRIMES",(const int*)world.crime,sizeof(struct crime)/sizeof(int),CRIMES);
+    write_rows(file,line,"RUMORS",(const int*)world.rumor,sizeof(struct rumor)/sizeof(int),RUMORS);
+    write_rows(file,line,"CLUBS",(const int*)world.club,sizeof(struct club)/sizeof(int),CLUBS);
+    write_ints(file,line,"WILDNOW",world.wild.now,WILDS);write_ints(file,line,"WILDRULE",world.wild.rule,WILDS);write_ints(file,line,"WILDGONE",world.wild.gone,WILDS);
+    for (n=0;n<WILDS;n++) { write_ints(file,line,"WILDPAST",world.wild.past[n],WILDYEARS); }
+    for (n=0;n<DIGROWS;n++) { write_ints(file,line,"GROUNDROW",world.digs.ground[n],DIGCOLS); }
+    text_add(line,"DIGS");line_int(line,world.digs.picks);line_int(line,world.digs.bird);line_int(line,world.digs.found);line_int(line,world.digs.caved);line_int(line,world.digs.deepest);line_int(line,world.digs.door);write_line(file,line);
+    write_rows(file,line,"NEARS",(const int*)world.near,NEARINTS,NEARS);write_rows(file,line,"NEARNEWS",(const int*)world.near_log,4,NEARNEWS);
+    write_ints(file,line,"BENDS",world.bends,NEARBENDS);write_rows(file,line,"PLOTS",(const int*)world.plot,PLOTINTS,PLOTS);
+    write_rows(file,line,"SECTS",(const int*)world.sect,SECTINTS,SECTS);write_rows(file,line,"SONGS",(const int*)world.song,SONGINTS,SONGS);
+    write_rows(file,line,"FEASTS",(const int*)world.feast,FEASTINTS,FEASTS);write_rows(file,line,"FIGHTS",(const int*)world.fight,FIGHTINTS,FIGHTLOG);
+    text_add(line,"BELIEFS");line_int(line,world.your_sect);line_int(line,world.fights);write_line(file,line);
+    write_rows(file,line,"GHOSTS",(const int*)world.ghost,GHOSTINTS,GHOSTS);write_rows(file,line,"SCHEMES",(const int*)world.scheme,SCHEMEINTS,SCHEMES);
+    write_rows(file,line,"PAPERS",(const int*)world.issue,ISSUEINTS,PAPERYEARS);
+    write_rows(file,line,"TALES",(const int*)world.tale,TALEINTS,TALES);
+    write_rows(file,line,"TOLD",world.told,30,TALEMOST/30);
+    write_ints(file,line,"MIND",(const int*)&world.mind,MINDINTS);
+    text_add(line,"COUNTYSEAT");line_int(line,world.near_told);line_int(line,world.seat);line_int(line,world.bell);line_int(line,world.great_fire);line_int(line,world.great_size);line_int(line,world.left_church);line_int(line,world.paper_title);write_line(file,line);
+}
+
+#define KINNUMBERS 11
+/* the numbers about somebody in the family book, in the order they're saved */
+void kin_numbers_at(struct relative* r,int** at) {
+    at[0]=&r->hand;at[1]=&r->last;at[2]=&r->father;at[3]=&r->mother;at[4]=&r->spouse;at[5]=&r->wed;
+    at[6]=&r->died;at[7]=&r->cause;at[8]=&r->live;at[9]=&r->job;at[10]=&r->place;
+}
+#define KINFEELINGS 9
+void kin_feelings_at(struct relative* r,int** at) {
+    at[0]=&r->money;at[1]=&r->bond;at[2]=&r->mood;at[3]=&r->grudge;at[4]=&r->why;at[5]=&r->mad;at[6]=&r->secret;at[7]=&r->known;at[8]=&r->kids;
+}
+
+#define MINTNUMBERS 18
+void mint_numbers(int** at) {
+    at[0]=&mint.law;at[1]=&mint.since;at[2]=&mint.extra;at[3]=&mint.gold;at[4]=&mint.silver;at[5]=&mint.backing;
+    at[6]=&mint.pound;at[7]=&mint.sold;at[8]=&mint.bought;at[9]=&mint.corn_law;at[10]=&mint.scare;at[11]=&mint_extra;
+    at[12]=&propane.step;at[13]=&propane.when;at[14]=&propane.skill;at[15]=&propane.tries;at[16]=&propane.works;at[17]=&propane.kits;
+}
+#define MINTPASTS 8
+const char* mint_tags[MINTPASTS]={ "MINTEXTRA","MINTPOUND","MINTSILVER","MINTLAW","MINTSOLD","MINTBOUGHT","MINTDUTY","MINTGOLD" };
+void mint_pasts(int** at) {
+    at[0]=mint.past_extra;at[1]=mint.past_pound;at[2]=mint.past_silver;at[3]=mint.past_law;at[4]=mint.past_sold;at[5]=mint.past_bought;at[6]=mint.past_duty;at[7]=mint.past_gold;
+}
+void write_mint(void* file,char* line) {
+    int n,*at[MINTNUMBERS];
+    mint_numbers(at);text_add(line,"MINT");for (n=0;n<MINTNUMBERS;n++) { line_int(line,*at[n]); } write_line(file,line);
+    write_ints(file,line,"DUTIES",mint.duty,PARTNERS);write_ints(file,line,"MADAT",mint.mad,PARTNERS);
+    mint_pasts(at);for (n=0;n<MINTPASTS;n++) { write_ints(file,line,mint_tags[n],at[n],NATIONYEARS); }
+}
+
+void write_sick(void* file,char* line) {
+    int n;
+    text_add(line,"SICKNESS");line_int(line,sick.kind);line_int(line,sick.year);line_int(line,sick.home);line_int(line,sick.open);line_int(line,sick.spread);line_int(line,sick.count);write_line(file,line);
+    write_ints(file,line,"SICKWEEKS",sick.weeks,SICKWEEKS);write_ints(file,line,"SICKHOUSES",sick.house,TOWNSPOTS);
+    for (n=0;n<sick.count;n++) {
+        struct outbreak *o=&sick.log[n];
+        text_add(line,"OUTBREAK");line_int(line,o->year);line_int(line,o->kind);line_int(line,o->by);line_int(line,o->cases);line_int(line,o->dead);line_int(line,o->home);write_line(file,line);
+    }
+}
+
+void write_kin(void* file,char* line) {
+    int n,i,*at[KINNUMBERS];
+    text_add(line,"KINBOOK");line_int(line,kin.count);line_int(line,kin.self);line_int(line,kin.log_count);line_int(line,kin.funeral);
+    line_int(line,kin.parties);line_int(line,kin.secrets_told);for (n=0;n<3;n++) { line_int(line,kin.last_drama[n]); } write_line(file,line);
+    for (n=1;n<=kin.count;n++) {
+        struct relative *r=&kin.who[n];
+        text_add(line,"RELATIVE ");text_add(line,r->name);
+        kin_numbers_at(r,at);for (i=0;i<KINNUMBERS;i++) { line_int(line,*at[i]); }
+        kin_feelings_at(r,at);for (i=0;i<KINFEELINGS;i++) { line_int(line,*at[i]); }
+        write_person(line,&r->person);write_line(file,line);
+    }
+    for (n=0;n<HEIRLOOMS;n++) {
+        struct heirloom *h=&kin.things[n];
+        text_add(line,"HEIRLOOM");line_int(line,h->kind);line_int(line,h->made);line_int(line,h->maker);line_int(line,h->owner);line_int(line,h->since);line_int(line,h->hands);line_int(line,h->stolen);write_line(file,line);
+    }
+    for (n=0;n<KINTHREADS;n++) { struct kin_thread *t=&kin.threads[n];text_add(line,"TROUBLE");line_int(line,t->drama);line_int(line,t->a);line_int(line,t->b);line_int(line,t->year);write_line(file,line); }
+    write_ints(file,line,"KINALIVE",kin.alive,KINYEARS);write_ints(file,line,"KINBORN",kin.born,KINYEARS);write_ints(file,line,"KINGONE",kin.gone,KINYEARS);
+    for (n=0;n<kin.log_count;n++) {
+        struct kin_line *said=kin_line_at(n);
+        text_add(line,"KINSAID");line_int(line,said->year);line_int(line,(int)said->color);line_int(line,said->a);line_int(line,said->b);text_add(line," ");text_add(line,said->text);write_line(file,line);
+    }
 }
 
 int write_save(struct game* game,const char* path) {
@@ -660,7 +819,7 @@ int write_save(struct game* game,const char* path) {
     for (n=0;n<labor.kid_count;n++) {
         text_add(line,"KIN");write_friend(line,&labor.kids[n].friend);line_int(line,labor.kids[n].farm_age);
         line_int(line,labor.kids[n].kin);line_int(line,labor.kids[n].suitor);line_int(line,labor.kids[n].asked);
-        write_person(line,&labor.kids[n].person);
+        write_person(line,&labor.kids[n].person);line_int(line,labor.kids[n].book);
         write_line(file,line);
     }
     for (n=0;n<roster.count;n++) {
@@ -673,25 +832,35 @@ int write_save(struct game* game,const char* path) {
     text_add(line,"OUTINGS");line_int(line,life.ad);line_int(line,life.gear);
     line_int(line,life.sold);line_int(line,life.meat);line_int(line,life.orchard);line_int(line,life.clubs);line_int(line,life.dad);
     line_int(line,life.carry);
-    for (n=0;n<PENS;n++) { line_int(line,life.animal[n]);line_int(line,life.age[n]); }
+    for (n=0;n<PENS;n++) {
+        line_int(line,life.animal[n]);line_int(line,life.age[n]);line_int(line,life.pen_name[n]);line_int(line,life.pen_female[n]);line_int(line,life.pen_due[n]);
+        line_int(line,life.pen_seed[n].side[0]);line_int(line,life.pen_seed[n].side[1]);line_int(line,life.pen_mate[n].side[0]);line_int(line,life.pen_mate[n].side[1]);
+    }
+    line_int(line,life.ribbons);line_int(line,life.fair_year);
     write_line(file,line);
     for (n=0;n<COUSINS;n++) {
         struct cousin* c=&life.cousins[n];
-        text_add(line,"COUSIN");line_int(line,c->id);line_int(line,c->bond);line_int(line,c->here);line_int(line,c->wrote);
+        text_add(line,"COUSIN");line_int(line,c->id);line_int(line,c->bond);line_int(line,c->here);line_int(line,c->wrote);line_int(line,c->book);
         write_person(line,&c->person);write_line(file,line);
     }
     text_add(line,"GROUND");for(n=0;n<26;n++) { line_int(line,wetness[n]); } write_line(file,line);
     text_add(line,"LIFE");line_int(line,life.pending);line_int(line,life.trust);line_int(line,life.widowed);
-    line_int(line,life.last_outing);line_int(line,life.generation);line_int(line,life.heir);
+    line_int(line,life.last_outing);line_int(line,life.last_supper);line_int(line,life.generation);line_int(line,life.heir);
     line_int(line,life.other_parent[0]);line_int(line,life.other_parent[1]);line_int(line,roster.pass_year);
+    line_int(line,life.other_gene[0]);line_int(line,life.other_gene[1]);
+    line_int(line,life.other_hidden[0]);line_int(line,life.other_hidden[1]);line_int(line,life.other_man);line_int(line,life.farm_from);
     write_person(line,&life.self);write_person(line,&life.applicant);write_line(file,line);
+    text_add(line,"ELDERS");write_person(line,&life.parent[0]);write_person(line,&life.parent[1]);
+    write_person(line,&life.uncle);write_person(line,&life.wife);write_line(file,line);
     for (n=0;n<LOCALS;n++) {
         struct contact* c=&life.town[n];
         text_add(line,"LOCAL");line_int(line,c->name);line_int(line,c->bond);line_int(line,c->support_start);
-        line_int(line,c->pay_support);line_int(line,c->child_name);write_person(line,&c->person);
+        line_int(line,c->pay_support);line_int(line,c->child_name);line_int(line,c->cousin);line_int(line,c->book);line_int(line,c->child_book);write_person(line,&c->person);
         if (c->support_start) { write_person(line,&c->child); }
         write_line(file,line);
     }
+    write_town(file,line);
+    write_kin(file,line);write_sick(file,line);write_mint(file,line);
     text_add(line,"END");
     write_line(file,line);
     save_marking=0;
@@ -889,7 +1058,7 @@ void read_labor(struct reader* reader,int version) {
     for (n=0;n<MAXKIDS;n++) {
         labor.kids[n].name=keep_between(labor.kids[n].name,0,KIDNAMES-1);
         labor.kids[n].trait=keep_between(labor.kids[n].trait,0,KIDTRAITS-1);
-        labor.kids[n].status=keep_between(labor.kids[n].status,KIDHOME,KIDCOLLEGE);
+        labor.kids[n].status=keep_between(labor.kids[n].status,KIDHOME,KIDWAR);
         labor.kids[n].place=keep_between(labor.kids[n].place,0,KIDPLACES-1);
     }
 }
@@ -1005,6 +1174,7 @@ void read_county(struct reader* reader,struct county* county,int version) {
     for (n=0;n<PASTYEARS;n++) {
         read_ints(reader,"PASTPRICE",county->past_price[n],GOODCOUNT);
         read_ints(reader,"PASTSOLD",county->past_sold[n],GOODCOUNT);
+        read_ints(reader,"PASTEAST",county->past_east[n],GOODCOUNT);
     }
     county->past_count=keep_between(county->past_count,0,PASTYEARS);
 }
@@ -1036,6 +1206,9 @@ void read_bank(struct reader* reader,struct bank* bank) {
     read_ints(reader,"BANKM0",bank->past_m0,MONEYYEARS);
     read_ints(reader,"BANKM1",bank->past_m1,MONEYYEARS);
     read_ints(reader,"BANKM2",bank->past_m2,MONEYYEARS);
+    for (n=0;n<ECONOMYINTS;n+=ECONOMYLINE) { read_ints(reader,"ECONOMY",(int*)&bank->eco+n,smaller(ECONOMYLINE,ECONOMYINTS-n)); }
+    bank->eco.count=keep_between(bank->eco.count,0,ECONOMYYEARS);
+    bank->eco.cob_good=keep_between(bank->eco.cob_good,0,GOODCOUNT-1);
     bank->past_count=keep_between(bank->past_count,0,MONEYYEARS);
 }
 
@@ -1074,15 +1247,20 @@ void read_friend(struct reader* r,struct friendship* f,int year) {
     if (f->bond<0||f->bond>5||f->memory<0||f->memory>=MEMCOUNT||f->year>year) { r->broken=1; }
 }
 
+int read_under(struct reader* r,int most);
 void read_person(struct reader* r,struct person* p,int year) {
     p->born=read_int(r);p->female=read_int(r);p->side[0]=read_int(r);p->side[1]=read_int(r);
     p->style=read_int(r);p->scar=read_int(r);p->sensitized=read_int(r);
     p->origin=read_int(r);p->quirks[0]=read_int(r);p->quirks[1]=read_int(r);
-    p->illness=read_int(r);p->sick_until=read_int(r);p->mood=read_int(r);
+    p->illness=read_int(r);p->sick_until=read_int(r);p->mood=read_int(r);p->gene[0]=read_int(r);p->gene[1]=read_int(r);
+    p->hidden[0]=read_int(r);p->hidden[1]=read_int(r);p->mark=read_int(r);p->immune=read_int(r);
+    if (p->hidden[0]<0||p->hidden[0]>MASKGENE||p->hidden[1]<0||p->hidden[1]>MASKGENE) { r->broken=1; }
+    if (p->mark<0||p->mark>=MARKS) { r->broken=1;p->mark=0; }
+    if (p->gene[0]<0||p->gene[0]>MASKGENE||p->gene[1]<0||p->gene[1]>MASKGENE) { r->broken=1; }
     if (p->illness<0||p->illness>=ILLNESSES||p->sick_until>year+10||p->mood<0||p->mood>100) { r->broken=1;p->illness=0; }
     if (p->quirks[0]<0||p->quirks[0]>=QUIRKCOUNT||p->quirks[1]<0||p->quirks[1]>=QUIRKCOUNT) { r->broken=1;p->quirks[0]=p->quirks[1]=0; }
     if (p->born<1600||p->born>year||p->female<0||p->female>1||p->style<0||p->style>255||
-        p->origin<LOCALFAMILY||p->origin>LAKOTA||
+        p->origin<LOCALFAMILY||p->origin>=FAMILIES||
         p->side[0]<0||p->side[0]>MASK23||p->side[1]<0||p->side[1]>MASK23||
         p->scar<0||p->scar>1||p->sensitized<0||p->sensitized>1) { r->broken=1; }
 }
@@ -1100,13 +1278,15 @@ void read_story(struct reader* r,int year,int version) {
         life.ad=read_int(r);life.gear=read_int(r);life.sold=read_int(r);
         life.meat=read_int(r);life.orchard=read_int(r);life.clubs=read_int(r);life.dad=read_int(r);life.carry=read_int(r);
         for (i=0;i<PENS;i++) {
-            life.animal[i]=read_int(r);life.age[i]=read_int(r);
+            life.animal[i]=read_int(r);life.age[i]=read_int(r);life.pen_name[i]=read_under(r,PENNAMES);life.pen_female[i]=read_under(r,2);life.pen_due[i]=read_under(r,5);
+            life.pen_seed[i].side[0]=read_under(r,SEEDMASK+1);life.pen_seed[i].side[1]=read_under(r,SEEDMASK+1);life.pen_mate[i].side[0]=read_under(r,SEEDMASK+1);life.pen_mate[i].side[1]=read_under(r,SEEDMASK+1);
             if (life.animal[i]<0||life.animal[i]>4||life.age[i]<0||life.age[i]>500) { r->broken=1;life.animal[i]=0; }
         }
+        life.ribbons=read_int(r);life.fair_year=read_int(r);
         if (life.meat<0||life.meat>100||life.sold<0||life.sold>100000||life.carry<-60||life.carry>30) { r->broken=1; }
         for (i=0;i<COUSINS;i++) {
             struct cousin* c=&life.cousins[i];
-            expect(r,"COUSIN");c->id=read_int(r);c->bond=read_int(r);c->here=read_int(r);c->wrote=read_int(r);
+            expect(r,"COUSIN");c->id=read_int(r);c->bond=read_int(r);c->here=read_int(r);c->wrote=read_int(r);c->book=read_int(r);
             read_person(r,&c->person,year);
             if (c->id<0||c->id>=HANDIDS||c->bond<0||c->bond>5) { r->broken=1;c->id=0; }
         }
@@ -1116,21 +1296,178 @@ void read_story(struct reader* r,int year,int version) {
     }
     expect(r,"LIFE");
     life.pending=read_int(r);life.trust=read_int(r);life.widowed=read_int(r);
-    life.last_outing=read_int(r);life.generation=read_int(r);life.heir=read_int(r);
+    life.last_outing=read_int(r);life.last_supper=read_int(r);life.generation=read_int(r);life.heir=read_int(r);
     life.other_parent[0]=read_int(r);life.other_parent[1]=read_int(r);roster.pass_year=read_int(r);
+    life.other_gene[0]=read_int(r);life.other_gene[1]=read_int(r);
+    life.other_hidden[0]=read_int(r);life.other_hidden[1]=read_int(r);life.other_man=read_int(r);life.farm_from=read_int(r);
+    if (life.other_hidden[0]<0||life.other_hidden[0]>MASKGENE||life.other_hidden[1]<0||life.other_hidden[1]>MASKGENE) { r->broken=1; }
     if (life.pending<NOPERSON||life.pending>=LOCALS||life.trust<0||life.trust>5||
-        life.heir<NOPERSON||life.heir>=KIDNAMES||life.generation<0||life.generation>10||
+        life.heir<NOPERSON||life.heir>=KIDNAMES||life.generation<0||life.generation>10||life.other_gene[0]<0||life.other_gene[0]>MASKGENE||life.other_gene[1]<0||life.other_gene[1]>MASKGENE||
         life.other_parent[0]<0||life.other_parent[0]>MASK23||life.other_parent[1]<0||life.other_parent[1]>MASK23) { r->broken=1; }
     read_person(r,&life.self,year);read_person(r,&life.applicant,year);
     if (life.self.female||year-life.applicant.born<17) { r->broken=1; }
+    expect(r,"ELDERS");read_person(r,&life.parent[0],year);read_person(r,&life.parent[1],year);
+    read_person(r,&life.uncle,year);read_person(r,&life.wife,year);
     for (i=0;i<LOCALS;i++) {
         struct contact* c=&life.town[i];
         expect(r,"LOCAL");c->name=read_int(r);c->bond=read_int(r);c->support_start=read_int(r);
-        c->pay_support=read_int(r);c->child_name=read_int(r);
+        c->pay_support=read_int(r);c->child_name=read_int(r);c->cousin=read_int(r);c->book=read_int(r);c->child_book=read_int(r);
+        if (c->cousin<0||c->cousin>HANDIDS) { r->broken=1;c->cousin=0; }
         read_person(r,&c->person,year);
         if (c->support_start) { read_person(r,&c->child,year); }
         if (c->name<0||c->name>=12||c->bond<0||c->bond>5||c->child_name<0||c->child_name>=KIDNAMES||
             c->support_start<0||c->support_start>year||year-c->person.born<18||!c->person.female) { r->broken=1; }
+    }
+}
+
+/* a spot in the town, or who under it that's allowed */
+int read_spot(struct reader* r,int least) {
+    int n=read_int(r);
+    if (n<least||n>=TOWNSPOTS) { r->broken=1;return NOBODY; }
+    return n;
+}
+int read_under(struct reader* r,int most) {
+    int n=read_int(r);
+    if (n<0||n>=most) { r->broken=1;return 0; }
+    return n;
+}
+
+void read_rows(struct reader* r,const char* tag,int* rows,int wide,int count) {
+    int n,k,at,used;
+    expect(r,tag);used=read_int(r);
+    if (used<0||used>count) { r->broken=1;return; }
+    for (n=0;n<used&&!r->broken;n++) { expect(r,"R");at=read_under(r,count);for (k=0;k<wide;k++) { rows[at*wide+k]=read_int(r); } }
+}
+void read_world(struct reader* r) {
+    int n,k,row[TOWNSPOTS],first;
+    mem_set(&world,0,sizeof(world));
+    expect(r,"WORLD");world.deeds=read_int(r);world.your_club=read_under(r,CLUBS+1);world.contest=read_int(r);world.now=read_int(r);world.loud=read_int(r);world.fate=FATELEFT;
+    if (world.deeds<0||world.deeds>1000000) { r->broken=1;world.deeds=0; }
+    read_rows(r,"SOULS",(int*)world.soul,SOULINTS,TOWNSPOTS);
+    for (n=0;n<TOWNSPOTS&&!r->broken;n++) { read_ints(r,"FEEL",row,TOWNSPOTS);for (k=0;k<TOWNSPOTS;k++) { world.feel[n][k]=(signed char)keep_between(row[k],-100,100); } }
+    read_rows(r,"RECORDS",(int*)world.rec,RECORDINTS,RECORDS);
+    first=bigger(world.deeds-DEEDS,0);
+    for (n=first;n<world.deeds&&!r->broken;n+=DEEDROW) {
+        expect(r,"DEEDS");
+        for (k=n;k<n+DEEDROW&&k<world.deeds;k++) { struct deed *d=&world.deed[k%DEEDS];d->year=read_int(r);d->kind=read_int(r);d->a=read_int(r);d->b=read_int(r);d->thing=read_int(r); }
+    }
+    read_rows(r,"THINGS",(int*)world.thing,sizeof(struct thing)/sizeof(int),RELICS);
+    read_rows(r,"BEASTS",(int*)world.beast,sizeof(struct beast)/sizeof(int),BEASTS);
+    read_rows(r,"CRIMES",(int*)world.crime,sizeof(struct crime)/sizeof(int),CRIMES);
+    read_rows(r,"RUMORS",(int*)world.rumor,sizeof(struct rumor)/sizeof(int),RUMORS);
+    read_rows(r,"CLUBS",(int*)world.club,sizeof(struct club)/sizeof(int),CLUBS);
+    read_ints(r,"WILDNOW",world.wild.now,WILDS);read_ints(r,"WILDRULE",world.wild.rule,WILDS);read_ints(r,"WILDGONE",world.wild.gone,WILDS);
+    for (n=0;n<WILDS&&!r->broken;n++) { read_ints(r,"WILDPAST",world.wild.past[n],WILDYEARS); }
+    for (n=0;n<DIGROWS&&!r->broken;n++) { read_ints(r,"GROUNDROW",world.digs.ground[n],DIGCOLS); }
+    expect(r,"DIGS");world.digs.picks=read_int(r);world.digs.bird=read_int(r);world.digs.found=read_int(r);world.digs.caved=read_int(r);world.digs.deepest=read_int(r);world.digs.door=read_int(r);
+    read_rows(r,"NEARS",(int*)world.near,NEARINTS,NEARS);read_rows(r,"NEARNEWS",(int*)world.near_log,4,NEARNEWS);
+    read_ints(r,"BENDS",world.bends,NEARBENDS);read_rows(r,"PLOTS",(int*)world.plot,PLOTINTS,PLOTS);
+    read_rows(r,"SECTS",(int*)world.sect,SECTINTS,SECTS);read_rows(r,"SONGS",(int*)world.song,SONGINTS,SONGS);
+    read_rows(r,"FEASTS",(int*)world.feast,FEASTINTS,FEASTS);read_rows(r,"FIGHTS",(int*)world.fight,FIGHTINTS,FIGHTLOG);
+    expect(r,"BELIEFS");world.your_sect=read_int(r);world.fights=read_int(r);
+    read_rows(r,"GHOSTS",(int*)world.ghost,GHOSTINTS,GHOSTS);read_rows(r,"SCHEMES",(int*)world.scheme,SCHEMEINTS,SCHEMES);
+    read_rows(r,"PAPERS",(int*)world.issue,ISSUEINTS,PAPERYEARS);
+    read_rows(r,"TALES",(int*)world.tale,TALEINTS,TALES);
+    read_rows(r,"TOLD",world.told,30,TALEMOST/30);
+    read_ints(r,"MIND",(int*)&world.mind,MINDINTS);
+    expect(r,"COUNTYSEAT");world.near_told=read_int(r);world.seat=read_under(r,NEARS);world.bell=read_under(r,NEARS);world.great_fire=read_int(r);world.great_size=read_int(r);world.left_church=read_under(r,2);world.paper_title=read_under(r,1000);
+    if (!world_fine()) { r->broken=1;mem_set(&world,0,sizeof(world)); }
+}
+
+/* after the BARN tag */
+void read_town(struct reader* r,int year) {
+    int n,i,count,*at[BARNNUMBERS];
+    struct resident *p;
+    barn_numbers(at);
+    for (n=0;n<BARNNUMBERS;n++) { *at[n]=read_int(r); }
+    read_ints(r,"BARNLOADS",barn.loads,GOODCOUNT);read_ints(r,"BARNSOLD",barn.sold,GOODCOUNT);
+    read_ints(r,"LANDPRICE",barn.past_land,LANDYEARS);read_ints(r,"LANDWORTH",barn.past_worth,LANDYEARS);
+    read_ints(r,"PASTIN",money_past.in,GAMEYEARS);read_ints(r,"PASTOUT",money_past.out,GAMEYEARS);read_ints(r,"PASTWORTH",money_past.worth,GAMEYEARS);
+    expect(r,"SEEDS");for (n=0;n<GOODCOUNT;n++) { barn.seeds[n].side[0]=read_int(r);barn.seeds[n].side[1]=read_int(r); }
+    if (barn.worth<1||barn.crowd<0||barn.crowd>100||barn.lots<0||barn.coins<0||barn.keep<0||barn.keep>100||barn.land<10||barn.land>1000||barn.debt<0||barn.years<0||barn.insurer<0||barn.insurer>=INSURERS) { r->broken=1;barn.insurer=0;barn.land=100; }
+    for (n=0;n<GOODCOUNT;n++) {
+        if (barn.loads[n]<0||barn.sold[n]<0||barn.seeds[n].side[0]<0||barn.seeds[n].side[0]>SEEDMASK||barn.seeds[n].side[1]<0||barn.seeds[n].side[1]>SEEDMASK) { r->broken=1; }
+    }
+    read_ints(r,"PEOPLES",peoples.share,KINDS);read_ints(r,"PEOPLEWAVE",peoples.wave,KINDS);
+    expect(r,"PEOPLETOP");peoples.top=read_under(r,KINDS);
+    for (n=0;n<KINDS;n++) { if (peoples.share[n]<0||peoples.share[n]>1000) { r->broken=1; } }
+    for (n=0;n<PEOPLEYEARS&&!r->broken;n++) { expect(r,"PEOPLEPAST");for (i=0;i<KINDS;i++) { peoples.past[i][n]=(short)read_under(r,1001); } }
+    mem_set(&town,0,sizeof(town));
+    for (n=0;n<TOWNSPOTS&&!r->broken;n++) {
+        p=&town.who[n];
+        expect(r,"RESIDENT");p->used=read_under(r,2);
+        if (!p->used) { continue; }
+        p->name=read_under(r,TOWNNAMES);p->family=read_under(r,SURNAMES);p->job=read_under(r,WORKCOUNT);p->party=read_under(r,PARTIES);p->spouse=read_spot(r,NOBODY);
+        p->father=read_spot(r,NOBODY);p->mother=read_spot(r,NOBODY);p->foe=read_spot(r,NOBODY);p->pal=read_spot(r,NOBODY);p->bond=read_under(r,6);
+        p->money=read_int(r);p->owes=read_int(r);p->due=read_int(r);read_person(r,&p->person,year);
+    }
+    read_ints(r,"COUNCIL",town.council,COUNCIL);read_ints(r,"LAWS",town.laws,LAWCOUNT);
+    for (n=0;n<COUNCIL;n++) { if (town.council[n]<NOBODY||town.council[n]>=TOWNSPOTS) { r->broken=1;town.council[n]=NOBODY; } }
+    expect(r,"TOWNHALL");town.mayor=read_spot(r,TOWNYOU);town.standing=read_under(r,101);town.running=read_under(r,2);town.party=read_under(r,PARTIES);
+    town.spent=read_int(r);town.terms=read_int(r);count=read_int(r);
+    if (count<0||count>TOWNLOG) { r->broken=1;count=0; }
+    for (n=0;n<count&&!r->broken;n++) {
+        expect(r,"SAID");town.log[n].year=read_int(r);town.log[n].color=(unsigned int)read_int(r);read_rest(r,town.log[n].text,TOWNLOGLEN);
+        town.log_count=n+1;
+    }
+    if (!r->broken) { read_world(r); }
+}
+
+int read_kin_spot(struct reader* r) {
+    int n=read_int(r);
+    if (n<0||n>=RELATIVES) { r->broken=1;return 0; }
+    return n;
+}
+/* after the KINBOOK tag */
+void read_kin(struct reader* r,int year) {
+    int n,i,count,logs,*at[KINNUMBERS];
+    mem_set(&kin,0,sizeof(kin));party_count=0;
+    count=read_kin_spot(r);kin.self=read_kin_spot(r);logs=read_int(r);kin.funeral=read_kin_spot(r);
+    kin.parties=read_int(r);kin.secrets_told=read_int(r);for (n=0;n<3;n++) { kin.last_drama[n]=read_int(r); }
+    if (logs<0||logs>KINLOG) { r->broken=1;return; }
+    for (n=1;n<=count&&!r->broken;n++) {
+        struct relative *w=&kin.who[n];
+        expect(r,"RELATIVE");read_word(r,w->name,KINNAME);
+        kin_numbers_at(w,at);for (i=0;i<KINNUMBERS;i++) { *at[i]=read_int(r); }
+        kin_feelings_at(w,at);for (i=0;i<KINFEELINGS;i++) { *at[i]=read_int(r); }
+        read_person(r,&w->person,year);
+        if (w->last<0||w->last>=SURNAMES||w->father<0||w->father>=n||w->mother<0||w->mother>=n||w->spouse<0||w->spouse>count||w->grudge<0||w->grudge>count||
+            w->job<0||w->job>=KINJOBS||w->place<0||w->place>=KINPLACES||w->why<0||w->why>=GRUDGES||w->secret<0||w->secret>=SECRETS||w->cause<0||w->cause>=CAUSES) { r->broken=1; }
+        kin.count=n;
+    }
+    for (n=0;n<HEIRLOOMS&&!r->broken;n++) {
+        struct heirloom *h=&kin.things[n];
+        expect(r,"HEIRLOOM");h->kind=read_under(r,HEIRLOOMKINDS);h->made=read_int(r);h->maker=read_kin_spot(r);h->owner=read_kin_spot(r);h->since=read_int(r);h->hands=read_int(r);h->stolen=read_under(r,2);
+    }
+    for (n=0;n<KINTHREADS&&!r->broken;n++) { struct kin_thread *t=&kin.threads[n];expect(r,"TROUBLE");t->drama=read_under(r,DRAMAS);t->a=read_kin_spot(r);t->b=read_kin_spot(r);t->year=read_int(r); }
+    read_ints(r,"KINALIVE",kin.alive,KINYEARS);read_ints(r,"KINBORN",kin.born,KINYEARS);read_ints(r,"KINGONE",kin.gone,KINYEARS);
+    for (n=0;n<logs&&!r->broken;n++) {
+        struct kin_line *said=&kin.log[n];
+        expect(r,"KINSAID");said->year=read_int(r);said->color=(unsigned int)read_int(r);said->a=read_kin_spot(r);said->b=read_kin_spot(r);read_rest(r,said->text,KINLOGLEN);
+        kin.log_count=n+1;
+    }
+}
+
+/* after the MINT tag */
+void read_mint(struct reader* r) {
+    int n,*at[MINTNUMBERS];
+    mint_numbers(at);for (n=0;n<MINTNUMBERS;n++) { *at[n]=read_int(r); }
+    if (mint.law<0||mint.law>2||mint.pound<1||mint.silver<1||mint_extra<-900||propane.step<0||propane.step>5) { r->broken=1;mint_start(); }
+    read_ints(r,"DUTIES",mint.duty,PARTNERS);read_ints(r,"MADAT",mint.mad,PARTNERS);
+    mint_pasts(at);for (n=0;n<MINTPASTS;n++) { read_ints(r,mint_tags[n],at[n],NATIONYEARS); }
+    for (n=0;n<NATIONYEARS;n++) { if (mint.past_law[n]<0||mint.past_law[n]>2) { r->broken=1;mint.past_law[n]=0; } }
+}
+
+/* after the SICKNESS tag */
+void read_sick(struct reader* r) {
+    int n,count;
+    sick_start();
+    sick.kind=read_under(r,SICKS);sick.year=read_int(r);sick.home=read_under(r,4);sick.open=read_int(r);sick.spread=read_int(r);count=read_under(r,SICKLOG+1);
+    read_ints(r,"SICKWEEKS",sick.weeks,SICKWEEKS);read_ints(r,"SICKHOUSES",sick.house,TOWNSPOTS);
+    for (n=0;n<TOWNSPOTS;n++) { if (sick.house[n]<0||sick.house[n]>3) { r->broken=1;sick.house[n]=0; } }
+    for (n=0;n<count&&!r->broken;n++) {
+        struct outbreak *o=&sick.log[n];
+        expect(r,"OUTBREAK");o->year=read_int(r);o->kind=read_under(r,SICKS);o->by=read_under(r,3);o->cases=read_int(r);o->dead=read_int(r);o->home=read_int(r);sick.count=n+1;
     }
 }
 
@@ -1401,7 +1738,7 @@ int read_save(struct game* game,const char* path) {
         house.lead=read_int(&reader);
         house.request=read_int(&reader);
         if (house.partner<0||house.partner>2||house.bond<0||house.bond>5||
-            house.married<0||house.married>1||house.evening<0||house.evening>4||
+            house.married<0||house.married>1||house.evening<0||house.evening>5||
             house.helper<0||house.helper>1||house.lead<0||house.lead>2||
             house.request<0||house.request>=PAYSTEPS) { reader.broken=1; }
         read_word(&reader,word,sizeof(word));
@@ -1423,7 +1760,7 @@ int read_save(struct game* game,const char* path) {
             if (version>=18) {
                 struct kid* k=&labor.kids[n];
                 k->kin=read_int(&reader);k->suitor=read_int(&reader);k->asked=read_int(&reader);
-                read_person(&reader,&k->person,game->year);
+                read_person(&reader,&k->person,game->year);k->book=read_int(&reader);
                 if (k->person.born!=k->born||k->suitor<-1||k->suitor>24||k->kin<0||k->kin>1) { reader.broken=1; }
             }
             if (labor.kids[n].farm_age&&!valid_farm_age(labor.kids[n].farm_age)) { reader.broken=1; }
@@ -1456,6 +1793,16 @@ int read_save(struct game* game,const char* path) {
         }
     }
     if (version<18&&!reader.broken) { older_people(game->year); }
+    if (version>=22&&!reader.broken) {
+        if (!same_text(word,"BARN")) { reader.broken=1; }
+        else { read_town(&reader,game->year);read_word(&reader,word,sizeof(word)); }
+        if (!same_text(word,"KINBOOK")) { reader.broken=1; }
+        else { read_kin(&reader,game->year);read_word(&reader,word,sizeof(word)); }
+        if (!same_text(word,"SICKNESS")) { reader.broken=1; }
+        else { read_sick(&reader);read_word(&reader,word,sizeof(word)); }
+        if (!same_text(word,"MINT")) { reader.broken=1; }
+        else { read_mint(&reader);read_word(&reader,word,sizeof(word)); }
+    }
     sync_hands();
     nation_prices(game->year-1);
     if (!same_text(word,"END")) { reader.broken=1; }
