@@ -541,4 +541,28 @@ int sell_shares(struct game* game,int stock) {
     return 1;
 }
 
+/* ─── what you're worth ─────────────────────────────────────────── */
+
+#define WORTHPARTS 5
+
+/* what came in, what went out and what you were worth every year, in dollars */
+struct money_past { int in[GAMEYEARS],out[GAMEYEARS],worth[GAMEYEARS]; };
+struct money_past money_past;
+
+const char* worth_names[WORTHPARTS]={ "Cash","Farms at $50 each","Crops in the barn","Shares, bonds & margin","Mortgage" };
+const unsigned int worth_colors[WORTHPARTS]={ GREEN,BROWN,YELLOW,CYAN,RED };
+
+int worth_parts(struct game* game,int* parts) {
+    struct crop *crop;
+    int good,n,sum=0;
+    parts[0]=game->money;parts[1]=50*count_farms(game->farms);parts[2]=0;
+    for (crop=game->crops;crop!=NULL;crop=crop->next_crop) {
+        good=good_for_crop(crop);
+        if (good!=NOGOOD) { parts[2]+=part_of(barn.loads[good],crop->price,100); }
+    }
+    parts[3]=nation.bonds+shares_worth()+margins_held();parts[4]=-barn.debt;
+    for (n=0;n<WORTHPARTS;n++) { sum+=parts[n]; }
+    return sum;
+}
+
 #endif

@@ -28,7 +28,7 @@ Overhead keeps the old $1 per extra farm. Wages use only the actual paid crew.
 #define PAYSTEPS 5
 #define PAYGOING 2        /* pay_steps[PAYGOING] is the going wage */
 #define MAXKIDS CREWCAP
-#define KIDNAMES 112
+#define KIDNAMES 136
 #define KIDTRAITS 9
 #define FARMERTRAITS 6
 #define LABORYEARS GAMEYEARS
@@ -39,6 +39,7 @@ Overhead keeps the old $1 per extra farm. Wages use only the actual paid crew.
 #define KIDHOME 0
 #define KIDGONE 1
 #define KIDCOLLEGE 2
+#define KIDWAR 3 /* in the army until the war's over */
 
 #define TRAITHARD 0
 #define TRAITLAZY 1
@@ -80,7 +81,9 @@ const char* kid_names[KIDNAMES]={
     "Patrick","Brigid","Sean","Kathleen","Daniel","Nora","Donal","Molly","Owen","Eileen","Liam","Mary",
     "Cormac","Rose","Brendan","Una","Hugh","Anne","Michael","Jane","Rory","Agnes","Brian","Moira",
     "Louis","Marie","Emile","Adele","Paul","Jeanne","Jean","Claire","Jules","Lucie","Henri","Yvonne",
-    "Pierre","Colette","Albert","Elise","Rene","Suzanne","Antoine","Odette","Marcel","Louise","Luc","Agathe"
+    "Pierre","Colette","Albert","Elise","Rene","Suzanne","Antoine","Odette","Marcel","Louise","Luc","Agathe",
+    "Jan","Zofia","Stefan","Wanda","Pawel","Halina","Piotr","Irena","Adam","Ewa","Tomasz","Maria",
+    "Karol","Helena","Witold","Julia","Roman","Danuta","Leon","Olga","Antoni","Lucyna","Henryk","Jadwiga"
 };
 
 struct kid_trait {
@@ -161,6 +164,7 @@ struct kid {
     int college;      /* 1: went to college */
     int place;        /* where they went, a spot in kid_places */
     struct friendship friend;
+    int book;         /* their spot in the family book */
 };
 
 struct labor {
@@ -206,8 +210,11 @@ struct household {
 };
 struct household house;
 
+int wild_harvest();
+int wild_chores();
+int mind_harvest();
 int planned_work_bonus(void) {
-    return life.carry+house.helper*6-(house.evening==1?8:house.evening==4?4:0)+(house.evening==2?2:0);
+    return life.carry+law_harvest()+neighbor_help()+tool_help()+wild_harvest()-wild_chores()+mind_harvest()+house.helper*6-(house.evening==1?8:house.evening>=4?4:0)+(house.evening==2?2:0);
 }
 const char* spouse_role(void) { return "Wife"; }
 const char* farmer_name(void) { return life.heir<0?"You":kid_names[life.heir]; }
@@ -226,8 +233,15 @@ const char* hand_names[][HANDNAMES]={
     { "Makwa","Anang","Migizi","Waabigwan","Giizhig","Waabooz","Memengwaa","Bizhiw","Waaseya","Amik","Miskwaa","Ogimaa","Niibin",
      "Maang","Giizis","Animikii","Ziigwan","Benesi","Waaban","Ajijaak","Nibi","Mooz","Ode","Zaagaate","Noodin","Ishkode"},
     { "Mato","Wichahpi","Chetan","Zitkala","Wanbli","Mahpiya","Wachiwi","Tashunka","Wastewin","Hehaka","Zintkala","Cetan","Anpo",
-     "Ohitika","Winona","Tatanka","Makawi","Sapa","Maka","Kangi","Hanwi","Sunka","Wichapi","Luta","Hota","Wanahca"}
+     "Ohitika","Winona","Tatanka","Makawi","Sapa","Maka","Kangi","Hanwi","Sunka","Wichapi","Luta","Hota","Wanahca"},
+    { "Sven","Ingrid","Olaf","Astrid","Nils","Erik","Karin","Leif","Helga","Knut","Signe","Lars","Britta",
+     "Magnus","Solveig","Anders","Linnea","Gunnar","Kristin","Bjorn","Freja","Axel","Arvid","Sigrid","Rolf","Gudrun"},
+    { "Jan","Zofia","Marek","Wanda","Josef","Pawel","Halina","Stefan","Hanna","Piotr","Irena","Adam","Ewa",
+     "Tomasz","Maria","Karol","Helena","Witold","Julia","Roman","Danuta","Leon","Antoni","Olga","Henryk","Lucyna"},
+    { "Eli","Ada","Ben","May","Will","Sam","Rose","Tom","Lucy","Otis","Kate","Isaac","Jane",
+     "Cal","Molly","Ed","Grace","Joe","Annie","Hugh","Mary","Jack","Sid","Belle","Roy","Lily"}
 };
+const char* hand_first_name(int id,int origin) { return hand_names[origin][id%HANDNAMES]; }
 const char* hand_traits[3]={ "Ambitious","Sociable","Steady" };
 const char* lead_effects[3]={ "Asks for raises more often.","Crew nights give +16 morale.","A missed raise hurts less." };
 struct hand {
@@ -324,8 +338,9 @@ int kid_age(const struct kid* kid,int year) {
 
 /* a name nobody in the family has yet */
 int family_name(int origin) {
-    int n,tries,base=origin?40+(origin-1)*24:0,count=origin?24:40;
-    int start=rand_range(0,count-1),name,taken;
+    int n,tries,base,count,start,name,taken;
+    origin=origin==SLAVIC?4:origin>FRENCH?0:origin; /* the Polish names are the last ones */
+    base=origin?40+(origin-1)*24:0;count=origin?24:40;start=rand_range(0,count-1);
     for (tries=0;tries<count;tries++) {
         name=base+(start+2*(tries%(count/2))+tries/(count/2))%count;
         taken=life.heir>=0&&same_text(kid_names[name],kid_names[life.heir]);
@@ -338,16 +353,35 @@ int family_name(int origin) {
     return base+start;
 }
 
+/* a kid's personality comes out of their genes, with some luck. Two calm parents don't usually get a little devil */
+int born_personality(const struct person* p) {
+    int odds[KIDTRAITS],n,total=0,temper=hidden_sum(p,HIDTEMPER),cheer=hidden_sum(p,HIDCHEER),roam=hidden_sum(p,HIDROAM),wits=gene_sum(p,GENEWITS);
+    odds[TRAITHARD]=4+gene_sum(p,GENEHARDY)*5;odds[TRAITLAZY]=4+(6-gene_sum(p,GENEHARDY))*4;
+    odds[TRAITCLEVER]=2+wits*wits*2;odds[TRAITBOOKISH]=2+wits*wits*2;
+    odds[TRAITRESTLESS]=2+roam*roam*2;odds[TRAITHOMEBODY]=2+(6-roam)*(6-roam)*2;
+    odds[TRAITSTRONG]=2+gene_sum(p,GENEMUSCLE)*gene_sum(p,GENEMUSCLE)*2;
+    odds[TRAITMISCHIEF]=2+temper*temper*2;odds[TRAITCHARMING]=2+cheer*cheer*2;
+    for (n=0;n<KIDTRAITS;n++) { total+=odds[n]; }
+    total=rand_range(1,total);
+    for (n=0;n<KIDTRAITS-1&&total>odds[n];n++) { total-=odds[n]; }
+    return n;
+}
+
+/* the years something terrible goes around: a spot in illness_table, or 0 */
+#define ILLCHOLERA 7
+#define ILLFLU 8
+int epidemic(int year) { return year==1832||year==1849||year==1866?ILLCHOLERA:year==1918?ILLFLU:0; }
+
 /* a new baby. Returns its spot, or -1 if the family's full */
 int add_kid(int born) {
     struct kid *kid;
     if (labor.kid_count>=MAXKIDS||!crew_space()) { return -1; }
     kid=&labor.kids[labor.kid_count];
     mem_set(kid,0,sizeof(*kid));
-    kid->name=family_name(life.town[house.partner].person.origin);
+    kid->name=family_name(life.self.origin);
     kid->born=born;
     inherit_person(&kid->person,&life.self,&life.town[house.partner].person,born,kid->name%2);
-    kid->trait=rand_range(0,KIDTRAITS-1);
+    kid->trait=born_personality(&kid->person);
     kid->status=KIDHOME;
     kid->left=0;kid->school=0;kid->farm_age=0;kid->college=0;kid->place=0;
     kid->friend.bond=1;kid->friend.memory=MEMNONE;kid->friend.year=born;
@@ -404,7 +438,7 @@ int family_chance(int year) {
         labor.baby_due||age<18||age>=45||farmer_age(year)<18) { return 0; }
     chance=3+house.bond*4+life.trust*4+(this_year.evening==2?9:0);
     if (age>=35) { chance=chance*(46-age)/12; }
-    return chance;
+    return chance*big_family(&life.town[house.partner].person)/100;
 }
 
 int support_bill(int year) {
@@ -416,9 +450,12 @@ int support_bill(int year) {
     return amount;
 }
 
+void kin_wife(int i,int year);
 void marry_contact(int i) {
+    kin_wife(i,history_year);
+    life.wife=life.town[i].person;
     house.partner=i;house.married=1;house.bond=bigger(life.town[i].bond,3);
-    life.town[i].bond=house.bond;life.trust=3;life.widowed=0;labor.more_kids=1;
+    life.town[i].bond=house.bond;life.trust=3;life.last_supper=history_year;life.widowed=0;labor.more_kids=1;
 }
 
 /* food and clothes for the kids at home, and college for the ones away. Dollars at town prices */

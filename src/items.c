@@ -257,6 +257,7 @@ int crop_bonus(struct items* items,struct crop* crop) {
 the weather */
 int farm_profit(struct items* items,struct effect* effects,struct farm* farm,struct crop* crop,int growing,int work) {
     int profit=crop->price,before_weather;
+    const struct seed *seed=crop_seed(crop);
     if (items->owned[ITEMSILO]&&profit<crop->base_price/2) { profit=crop->base_price/2; }
     /* a load sells in town or gets shipped, whichever brings more. Cheap Imports make it worth nothing anywhere */
     sold_by=NOROUTE;
@@ -265,6 +266,10 @@ int farm_profit(struct items* items,struct effect* effects,struct farm* farm,str
     profit=profit*soil_percent(farm,crop)/100;
     profit=profit*harvest_bonus(items,farm)/100;
     profit=profit*work/100;
+    if (seed!=NULL) {
+        profit=part_of(profit,100+seed_yield(seed),100);
+        if (growing<100) { growing+=(100-growing)*seed_dry(seed)/100; }
+    }
     before_weather=profit;
     profit=part_of(profit,growing,100);
     profit=effect_percent(effects,EFFECTHARVEST,farm->name,profit);

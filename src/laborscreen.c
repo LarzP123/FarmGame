@@ -162,6 +162,7 @@ int crew_line(struct game* game,int line,char* text,unsigned int* color) {
 void kid_doing(const struct kid* kid,int year,char* text) {
     int work=kid_tenths(kid,year);
     text[0]='\0';
+    if (kid->status==KIDWAR) { text_add(text,"Away at war");return; }
     if (kid->status==KIDCOLLEGE) { text_add(text,tr("Away at college"));return; }
     if (kid->status==KIDGONE) { text_add(text,tr(kid_where[kid->place]));text_add(text,", ");text_add_int(text,kid->left);return; }
     if (kid_age(kid,year)<14) {
@@ -240,6 +241,82 @@ void print_workers_view(struct game* game,int view) {
 
 /* ─── GUI ───────────────────────────────────────────────────────── */
 
+/* who does the farm's jobs, in one bar */
+void crew_bar(struct game* game,int y) {
+    const char* names[4]={ "You","Kids","Hired","Nobody" };
+    const unsigned int colors[4]={ GOLD,MAGENTA,GREEN,COLRGB(90,30,30) };
+    int year=game->year+(ui_step!=0),need=bigger(hands_a_farm(&game->items)*count_farms(game->farms)*10,1),part[4],n,x=TABLEX,wide,left=need;
+    char t[60];
+    part[0]=owner_work(year);part[1]=family_tenths(year);part[2]=crew_tenths(year);
+    for (n=0;n<3;n++) { part[n]=smaller(part[n],left);left-=part[n]; }
+    part[3]=left;
+    left=100;
+    gfx_draw_raw(TABLEX,y,"Who does the work",GOLD);y+=16;
+    for (n=0;n<4;n++) { wide=part[n]*470/need;gfx_rect_fill(x,y,wide,20,colors[n]);x+=wide; }
+    gfx_rect(TABLEX,y,470,20,WHITE);y+=28;
+    for (n=0,x=TABLEX;n<4;n++) {
+        copy_string(t,names[n]);text_add(t," ");text_add_int(t,n==3?left:part[n]*100/need);text_add(t,"%");left-=part[n]*100/need;
+        gfx_rect_fill(x,y,8,8,colors[n]);x=gfx_draw_raw(x+12,y,t,WHITE)+18;
+    }
+}
+
+/* a regular kid on a plan, to see what one does */
+void plan_kid(struct kid* kid,int plan) {
+    mem_set(kid,0,sizeof(*kid));
+    kid->status=KIDHOME;kid->trait=TRAITCLEVER;kid->farm_age=plan;kid->person.mood=60;
+    kid->person.hidden[0]=7<<HIDTHUMB;
+    kid->person.gene[0]=(1<<GENEMUSCLE)|(1<<GENEWITS)|(1<<GENEHARDY)|(1<<GENELONG);
+}
+
+#define PLANFIRST 5
+#define PLANLAST 18
+#define PLANS 5
+/* what a kid does at every age on your plan, and what every plan comes to. Returns the y under it */
+int gui_school_plans(int y) {
+    const int plans[PLANS]={ 14,12,10,8,5 };
+    const char* names[PLANS]={ "School through 13","Farm from 12","Farm from 10","Farm from 8","Farm from 5" };
+    struct kid kid;
+    int n,age,work,x,high=88,bar,school,sum,now=labor.farm_age;
+    char t[60];
+    gfx_draw_raw(TABLEX,y,"What one kid gets done, by age",GOLD);
+    x=legend_item(TABLEX+256,y,CYAN,"In school");legend_item(x,y,GREEN,"On the farm");
+    y+=16;
+    gfx_rect(TABLEX+36,y,434,high,WHITE);
+    for (n=0;n<=2;n++) {
+        t[0]='\0';text_add_tenths(t,n*5);gfx_draw_raw(TABLEX+4,y+high-8-n*(high-10)/2,t,WHITE);
+        for (x=TABLEX+38;x<TABLEX+468;x+=4) { gfx_put_pixel(x,y+high-2-n*(high-10)/2,BLUE); }
+    }
+    plan_kid(&kid,now);
+    for (age=PLANFIRST;age<=PLANLAST;age++) {
+        kid.born=kid.person.born=history_year-age;
+        work=kid_tenths(&kid,history_year);bar=work*(high-10)/10;
+        x=TABLEX+42+(age-PLANFIRST)*30;
+        gfx_rect_fill(x,y+high-1-bar,22,bar,kid_in_school(&kid,history_year)?CYAN:GREEN);
+        int_to_str(age,t);gfx_draw_raw(x+(age<10?7:3),y+high+5,t,WHITE);
+    }
+    y+=high+24;
+    gfx_draw_raw(TABLEX,y,"Plan",GRAY);gfx_draw_raw(TABLEX+152,y,"School",GRAY);gfx_draw_raw(TABLEX+224,y,"Jobs, 5 to 15",GRAY);gfx_draw_raw(TABLEX+344,y,"Once they're 13",GRAY);
+    y+=15;
+    for (n=0;n<PLANS;n++) {
+        plan_kid(&kid,plans[n]);school=0;sum=0;
+        for (age=PLANFIRST;age<16;age++) {
+            kid.born=kid.person.born=history_year-age;
+            school+=kid_in_school(&kid,history_year);sum+=kid_tenths(&kid,history_year);
+        }
+        if (plans[n]==now) { gfx_rect_fill(TABLEX-3,y-3,476,14,COLRGB(20,70,30)); }
+        gfx_draw_raw(TABLEX,y,names[n],plans[n]==now?GREEN:WHITE);
+        t[0]='\0';text_add_int(t,school);text_add(t," years");gfx_draw_raw(TABLEX+152,y,t,WHITE);
+        t[0]='\0';text_add_tenths(t,sum);gfx_draw_raw(TABLEX+224,y,t,WHITE);
+        t[0]='\0';school=(school>=4)+(school>=8);
+        if (school) { text_add(t,"+");text_add_int(t,school);text_add(t,"% harvest"); } else { text_add(t,"-"); }
+        gfx_draw_raw(TABLEX+344,y,t,school?GREEN:GRAY);
+        y+=15;
+    }
+    t[0]='\0';text_add(t,"Food and clothes for one kid cost about $");text_add_int(t,bigger(town_dollars(labor.farmer==FARMERTHRIFTY?KIDCOST*3/4:KIDCOST)/100,1));text_add(t," a year.");
+    gfx_draw_raw(TABLEX,y+5,t,GRAY);
+    return y+20;
+}
+
 void gui_workers_crew(struct game* game) {
     char text[300];
     unsigned int color;
@@ -251,6 +328,7 @@ void gui_workers_crew(struct game* game) {
         y=gfx_draw_wrapped(TABLEX,y,61,text,color)+2;
         if (y>SCREENH-60) { break; }
     }
+    if (y<UIHINTY-84) { crew_bar(game,y+12); }
 }
 
 void gui_workers_family(struct game* game) {
@@ -280,7 +358,8 @@ void gui_workers_family(struct game* game) {
         y=gfx_draw_wrapped(TABLEX,y,61,text,GRAY)+2;
         if (y>SCREENH-140) { break; }
     }
-    gui_bank_note(y+6,family_about,GRAY);
+    y=gfx_draw_wrapped(TABLEX,y+4,59,family_about,GRAY)+12;
+    if (y<UIHINTY-236) { gui_school_plans(y); }
 }
 
 /* a line on the wages graph. Old saves have no workers before they were loaded, so it starts at the first year there's a record */
@@ -316,7 +395,7 @@ void gui_workers_wages(struct game* game) {
     legend_wrap(&x,&y,WHITE,"Workers on duty");
     legend_wrap(&x,&y,MAGENTA,"Your family");
     y+=14;
-    gui_bank_note(y,"Wages go by the cents a year on the left, at 1800 prices. Workers go by the numbers on the right.",GRAY);
+    gui_bank_note(y,"Wages go by the cents a year on the left, with price changes taken out. Workers go by the numbers on the right.",GRAY);
 }
 
 void gui_workers_view(struct game* game,int view) {
@@ -435,7 +514,7 @@ void workers_menu(struct game* game,int* ans) {
             if (pick==WORKERSPAYLESS&&labor.pay>0) { labor.pay--; }
             if (pick==WORKERSPAYMORE&&labor.pay<PAYSTEPS-1) { labor.pay++; }
             if (pick==WORKERSKIDS&&!house.married) {
-                feedback_update("Meet someone at the tavern and marry first.\n");*ans=0;continue;
+                feedback_update("Meet someone in Town and marry first.\n");*ans=0;continue;
             }
             if (pick==WORKERSKIDS) { labor.more_kids=!labor.more_kids; }
             if (pick==WORKERSSCHOOL) {

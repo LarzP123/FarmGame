@@ -157,7 +157,6 @@ int group_at(int x,int y,int year) {
 
 #define CITYYEARS 5
 #define CITIES 39
-#define CITYNAMES 11 /* names on the map at once, so they don't pile up */
 const int city_years[CITYYEARS]={ 1800,1830,1860,1890,1920 };
 struct city { const char* name;int x,y,people[CITYYEARS]; }; /* thousands of people */
 /* Begin comma spacing override so lots of rows fit on a line */
@@ -233,7 +232,7 @@ void map_label(int x,int y,const char* text,unsigned int color,unsigned int edge
 }
 
 void draw_cities(int year) {
-    int order[CITIES],box[CITYNAMES][4],n,i,swap,x,y,r,people,named=0,width,left,try,clear;
+    int order[CITIES],n,i,swap,x,y,r,people,width;
     char text[80];
     for (n=0;n<CITIES;n++) {
         order[n]=n;
@@ -248,25 +247,6 @@ void draw_cities(int year) {
         gfx_circle(x,y,r,BLACK);gfx_circle(x,y,r+1,WHITE);
         text[0]='\0';text_add(text,"About ");text_add_int(text,people);text_add(text,",000 people in ");text_add_int(text,year);text_add(text,".");
         add_tip(x-r-3,y-r-3,2*r+7,2*r+7,city->name,text);
-    }
-    /* the names go on last, biggest city first, wherever there's room */
-    for (n=0;n<CITIES&&named<CITYNAMES;n++) {
-        const struct city *city=&cities[order[n]];
-        people=city_people(city,year);
-        if (people<=0) { break; }
-        r=city_radius(people);width=8*(int)my_strlen(city->name);
-        for (try=0;try<2;try++) {
-            left=try?city->x-r-4-width:city->x+r+4;
-            if (left<2||left+width>MAPW-2) { continue; }
-            clear=1;
-            for (i=0;i<named;i++) {
-                if (left<box[i][2]+4&&left+width+4>box[i][0]&&city->y-5<box[i][3]&&city->y+5>box[i][1]) { clear=0; }
-            }
-            if (!clear) { continue; }
-            box[named][0]=left;box[named][1]=city->y-5;box[named][2]=left+width;box[named][3]=city->y+5;named++;
-            map_label(GRAPHLEFT+left,GRAPHTOP+city->y-4,city->name,WHITE,BLACK);
-            break;
-        }
     }
 }
 

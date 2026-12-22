@@ -1,7 +1,14 @@
 #include "tabs.c"
 #include "farmhouse.c"
 #include "familytree.c"
+#include "kinscreen.c"
 #include "seasons.c"
+#include "socials.c"
+#include "deepscreen.c"
+#include "barnscreen.c"
+#include "sickscreen.c"
+#include "soulscreen.c"
+#include "townhall.c"
 
 extern unsigned long get_time();
 extern void set_rand(unsigned long seed);
@@ -38,6 +45,7 @@ int plan_season(struct game* game,int* ans,int first_year) {
                 case 12: animals_menu(game,ans);book_rest("Animals");continue;
                 case 13: outing(game,ans,1);book_rest("Fish sold");continue;
                 case 14: money_menu(game,ans);continue;
+                case 15: town_menu(game,ans);book_rest("Town");if (life.line_ended) { return 1; } continue;
                 case 2: hiring_menu(game,ans);book_rest("Workers");continue;
                 case 3: workers_menu(game,ans);continue;
                 case 4: outing(game,ans,0);book_rest("Market trips");continue;
@@ -51,6 +59,7 @@ int plan_season(struct game* game,int* ans,int first_year) {
                 case TOWNREPORT: market_report_menu(game->market,game->crops,game->effects,game->money,game->year,ans);continue;
                 case TOWNBANK: bank_menu(game,ans);book_rest("Bank");continue;
                 case TOWNNATION: nation_menu(game,ans);continue;
+                case TOWNECONOMY: economy_menu(game,ans);continue;
                 case TOWNSHIP: shipping_menu(game,ans);book_rest("Shipping");continue;
                 case TOWNTRADE: exchange_menu(game,ans);book_rest("Shares and futures");continue;
                 default: continue; /* land transactions have already happened */
@@ -94,6 +103,7 @@ int play_game(struct game* game,int* ans) {
             market_harvest(game->market,NULL,game->crops,game->effects,game->year);
             makers_year(&game->items,game->market,game->year);
             market_plan_next_year(game->market,game->crops);
+            town_turn(NULL,game->year,NULL);land_year(game->market,game->year);
             market_record_year(game->market,0,game->year);
             /* Follow a viewed event as the oldest history entries expire. */
             if (watch_tab==TABHISTORY&&detail_spot>=0) {
@@ -107,6 +117,8 @@ int play_game(struct game* game,int* ans) {
             game->effects=tick_effects(game->effects);
             continue;
         }
+        town_turn(game,game->year,ans);
+        outcome_show(ans);book_rest("Town");
         labor_year(game,ans);
         if (life.line_ended) {
             game->last_year=game->year;
@@ -123,12 +135,14 @@ int play_game(struct game* game,int* ans) {
         exchange_year(game);
         tools_wear(game);
         game->money+=farm_growth_effects(growing_percent,game->farms,game->crops,game->effects,&game->items);
+        insurance_pays(game);
         soil_weather(game);
         ship_season(game,ans);
         book_rest("Shipping");outcome_show(ans);
         game->money-=expenses_effects(game->farms,game->effects,game->crops,&game->items);
         game->money-=nation_taxes(game);
         book_rest("Federal taxes");
+        pay_town_tax(game);mortgage_year(game);
         game->money+=bank_interest(game->market,game->money);
         book_rest("Bank interest");
         foreclose(game);
@@ -136,9 +150,11 @@ int play_game(struct game* game,int* ans) {
         /* "Harvest: Made $94, spent $25: +$69" */
         text[0]='\0';text_add(text,tr("Harvest"));text_add(text,": ");
         year_total_text(&this_year,text+my_strlen(text));
+        money_record(game);
         history_add((this_year.income>=this_year.expenses)?GREEN:RED,text);
         market_plan_next_year(game->market,game->crops);
         almanac_news(&game->items,game->market);
+        land_year(game->market,game->year);barn_year();
         market_record_year(game->market,game->money,game->year);
         ui_step=1;
         gui_basic_utils(game->money,game->year);
@@ -148,6 +164,7 @@ int play_game(struct game* game,int* ans) {
             ui_game_over();
             return 0;
         }
+        money_past.out[keep_between(game->year-1800,0,GAMEYEARS-1)]=this_year.expenses;
         if (life.line_ended) { game->last_year=game->year;break; }
         game->effects=tick_effects(game->effects);
         say("-------------");

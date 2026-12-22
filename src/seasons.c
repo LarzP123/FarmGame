@@ -22,7 +22,7 @@ void outing(struct game* g,int* ans,int fish) {
     if (house.evening) { town_result("You used this season's outing. Advance to the next season.");return; }
     if (fish&&life.season==1&&!(life.gear&1)) { town_result("Buy an ice saw under Animals before fishing in winter.");return; }
     house.evening=4;
-    if (fish) { earn(g,rand_range(1,life.season==1?9:5),"Fish sold");return; }
+    if (fish) { earn(g,bigger(rand_range(1,life.season==1?9:5)*(50+world.wild.now[WILDFISH]/10)/100,1),"Fish sold");return; }
     gui_basic_utils(g->money,g->year);
     if (gfx_present()) {
         ui_screen("Market day",GOLD);
@@ -33,7 +33,7 @@ void outing(struct game* g,int* ans,int fish) {
             seller.side[0]=234578+i*1152911;seller.side[1]=4015331+i*993301;
             seller.style=33+i*53;seller.born=g->year-35-i*7;seller.female=i==2;
             gfx_rect_fill(30+i*250,144,230,146,NAVY);
-            portrait(94+i*250,169,6,&seller,g->year,2);
+            portrait_stand(145+i*250,290,5,125,&seller,g->year,2);
             gfx_rect_fill(30+i*250,144,230,15,i==1?GREEN:BROWN);
             add_hitbox(30+i*250,144,230,146,i+2);
             add_button(30+i*250,292,230,32,(char*)choices[i+1],i+2,0,0);
@@ -58,7 +58,7 @@ void ground_year(struct game* g) {
     struct farm* f;
     for(f=g->farms;f;f=f->next_farm) {
         int i=f->name-'A',crop=f->current_crop;
-        int water=wetness[i]+(weather.rain[home_area()]-90)/3+(crop==FARMRESTING?20:4-4*(crop%4));
+        int water=wetness[i]+(weather.rain[home_area()]-90)/3+(crop==FARMRESTING?20:4-4*(crop%4))+(i==0?dig_well():0);
         wetness[i]=keep_between(water,0,100);
         if (water<15&&crop!=FARMRESTING) { add_mineral(f,0,-1);add_early_news("Dust stripped nitrogen from dry fields. Rest them to recover moisture."); }
     }

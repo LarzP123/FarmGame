@@ -105,10 +105,10 @@ void tension_line(char* text) {
 /* "Every farm pays $1.2 in federal taxes this year. The tariff is 25%." */
 void tax_line(char* text) {
     text[0]='\0';
-    text_add(text,tr("Every farm pays $"));text_add_tenths(text,town_dollars(nation.tax));text_add(text," ");
+    text_add(text,tr(home_foreign()?"Every farm in the US pays US$":"Every farm pays $"));text_add_tenths(text,town_dollars(nation.tax));text_add(text," ");
     text_add(text,tr("in federal taxes this year."));text_add(text," ");
     if (town_dollars(nation.tax)!=nation.tax) {
-        text_add(text,tr("At 1800 prices that's $"));text_add_tenths(text,nation.tax);text_add(text,". ");
+        text_add(text,tr("With price changes taken out that's $"));text_add_tenths(text,nation.tax);text_add(text,". ");
     }
     text_add(text,tr("The tariff is"));text_add(text," ");text_add_int(text,nation.tariff);text_add(text,"%.");
     if (nation.war_extra>0) {
@@ -702,26 +702,17 @@ void draw_cuba(int layer) {
 }
 
 void mountain_ranges(void) {
-    /* The Rockies, the Cascades and the Sierra are bare rock with snow on top. The Appalachians are low and green. */
+    /* The Rockies, the Cascades, the Sierra and the Appalachians */
     /* Begin comma spacing override so lots of rows fit on a line */
-    static const int peaks[][3]={
-        { 92,44,1 }, { 84,58,0 }, { 99,54,1 }, { 102,65,1 }, { 94,72,0 }, { 108,75,1 }, { 114,85,1 }, { 122,96,1 }, { 110,100,0 },
-        { 126,107,1 }, { 131,116,1 }, { 118,118,0 }, { 133,127,1 }, { 124,134,0 }, { 135,139,1 }, { 139,150,1 }, { 128,152,0 }, { 141,161,1 },
-        { 52,46,1 }, { 50,57,1 }, { 47,69,1 }, { 44,82,1 }, { 40,98,1 }, { 44,112,1 }, { 47,124,1 }, { 52,136,1 }, { 57,148,1 },
-        { 362,86,2 }, { 352,100,2 }, { 345,111,2 }, { 339,120,2 }, { 332,130,2 }, { 324,140,2 },
-        { 318,149,2 }, { 311,159,2 }, { 305,168,2 }, { 299,177,2 }, { 295,185,2 }
+    static const int peaks[][2]={
+        { 92,44 }, { 84,58 }, { 99,54 }, { 94,72 }, { 108,75 }, { 114,85 }, { 122,96 }, { 110,100 }, { 131,116 }, { 124,134 },
+        { 135,139 }, { 128,152 }, { 141,161 }, { 52,46 }, { 47,69 }, { 44,82 }, { 40,98 }, { 44,112 }, { 52,136 }, { 57,148 },
+        { 362,86 }, { 352,100 }, { 345,111 }, { 332,130 }, { 324,140 }, { 311,159 }, { 299,177 }
     };
     /* End comma spacing override */
-    int i,j,x,y,high;
-    unsigned int dark,light;
-    for(i=0;i<(int)(sizeof(peaks)/sizeof(peaks[0]));i++) {
-        x=GRAPHLEFT+peaks[i][0];y=GRAPHTOP+peaks[i][1];high=peaks[i][2]==1?9:7;
-        dark=peaks[i][2]==2?COLRGB(52,88,46):COLRGB(92,82,74);light=peaks[i][2]==2?COLRGB(96,134,80):COLRGB(150,138,124);
-        /* the sun's on the left side */
-        for(j=0;j<high;j++) {
-            gfx_hline(x-j*2/3,x,y-high+j,light);gfx_hline(x+1,x+1+j*2/3,y-high+j,dark);
-            if(peaks[i][2]==1&&j<3) { gfx_hline(x-j*2/3,x+j*2/3,y-high+j,WHITE); }
-        }
+    int i,j;
+    for (i=0;i<(int)(sizeof(peaks)/sizeof(peaks[0]));i++) {
+        for (j=0;j<9;j++) { gfx_hline(GRAPHLEFT+peaks[i][0]-j*2/3,GRAPHLEFT+peaks[i][0]+j*2/3,GRAPHTOP+peaks[i][1]-9+j,GRAY); }
     }
 }
 
@@ -750,7 +741,8 @@ void map_draw(int year,int rain) {
     if (rain==2&&map_cities) { draw_cities(year); }
     if (watching) { return; }
     {
-        int x=map_spots[home_region()*2],y=map_spots[home_region()*2+1];
+        const int north[6]={ 322,98,208,38,157,30 }; /* Ontario, Manitoba and Saskatchewan, down where the farms are */
+        int x=home_canada()?north[(home_pick-USHOMES)*2]:map_spots[home_region()*2],y=home_canada()?north[(home_pick-USHOMES)*2+1]:map_spots[home_region()*2+1];
         unsigned int marker=rain?BLACK:GOLD;
         if (rain==2) {
             unsigned int ground;
@@ -828,7 +820,7 @@ void demographics(int year) {
         map_key_box(x,y,groups[n],0,group_names[n]);gfx_rect(x,y,14,10,n==GRPAFRICAN?WHITE:groups[n]);
     }
     n=gfx_draw_wrapped(GRAPHLEFT,446,51,"Colors show who most of the people around there are. Families mix, and nobody counted everyone.",WHITE);
-    if (map_cities) { gfx_draw_wrapped(GRAPHLEFT,n+4,51,"White circles are cities. A bigger circle is more people. Hover over one to see how many.",GRAY); }
+    if (map_cities) { gfx_draw_wrapped(GRAPHLEFT,n+4,51,"White circles are cities. A bigger circle is more people. Hover over one for its name.",GRAY); }
 }
 int gui_nation_weather(int year) {
     int x=GRAPHLEFT,y=401,n;
@@ -937,12 +929,13 @@ int gui_nation_taxes(int year) {
     legend_wrap(&x,&y,ORANGE,"War prices back east");
     legend_wrap(&x,&y,GOLD,"Tax a farm");
     y+=14;
-    y=gui_bank_note(y,"The tariff and war prices go by the percent on the left. Taxes go by the dollars on the right, at 1800 prices.",GRAY)+4;
+    y=gui_bank_note(y,"The tariff and war prices go by the percent on the left. Taxes go by the US dollars on the right, with price changes taken out.",GRAY)+4;
     tax_line(text);
     y=gfx_draw_wrapped(GRAPHLEFT,y,52,text,WHITE)+4;
     return gui_bank_note(y,taxes_about,GRAY);
 }
 
+void gui_war_timeline(int y,int year); /* in charts.c */
 int gui_nation_wars() {
     int n,row=0,y=GRAPHTOP;
     unsigned int color;
@@ -961,7 +954,9 @@ int gui_nation_wars() {
         gui_cut(TABLEX+80+8*WARNAMELEN+8,y,outcome_text(n),WAROUTLEN,(nation.conflict_end[n]==0)?RED:GRAY);
         y+=TABLEROW;row++;
     }
-    return gfx_draw_wrapped(TABLEX,y+8,61,wars_about,GRAY);
+    y=gfx_draw_wrapped(TABLEX,y+8,61,wars_about,GRAY);
+    gui_war_timeline(y+12,history_year);
+    return y;
 }
 
 void gui_nation_view(int view,int year) {
@@ -985,7 +980,7 @@ void gui_nation_numbers(int y) {
     gfx_draw_raw(UILEFT,y,text,(nation.tension>=80)?RED:WHITE);y+=14;
     text[0]='\0';text_add(text,tr("Tariff"));text_add(text," ");text_add_int(text,nation.tariff);text_add(text,"%");
     gfx_draw_raw(UILEFT,y,text,WHITE);y+=14;
-    text[0]='\0';text_add(text,"Annual tax per farm $");text_add_tenths(text,nation.owner[home_region()]==OWNERUS?town_dollars(nation.tax):0);
+    text[0]='\0';text_add(text,"Annual tax per farm $");text_add_tenths(text,town_dollars(home_tax(history_year)));
     gfx_draw_raw(UILEFT,y,text,WHITE);y+=14;
     text[0]='\0';text_add_int(text,wars_going());text_add(text," ");text_add(text,tr((wars_going()==1)?"war going":"wars going"));
     gfx_draw_raw(UILEFT,y,text,(wars_going()>0)?RED:WHITE);

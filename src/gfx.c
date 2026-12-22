@@ -145,7 +145,7 @@ void gfx_pie(int center_x,int center_y,int radius,int* values,int count,const un
 int gfx_draw_char(int char_x,int char_y,char char_in,unsigned int color) {
     int x_iter,y_iter,char_index=(unsigned char)char_in-32;
     unsigned char char_bitmap;
-    if (char_index<0||char_index>95) { return 0; }
+    if (char_index<0||char_index>97) { return 0; }
     for (x_iter=0;x_iter<8;x_iter++) {
         char_bitmap=gfx_font[char_index][x_iter];
         for (y_iter=0;y_iter<8;y_iter++) {
@@ -157,8 +157,45 @@ int gfx_draw_char(int char_x,int char_y,char char_in,unsigned int color) {
     return char_x+8;
 }
 
+/* what people around your farm pay with. politics.c sets it, by whose land you're on. All the text in the game says $ and
+dollars, and it gets changed right before it's drawn. "US$" and "US dollar" stay how they are */
+#define COINDOLLARS 0
+#define COINFRANCS 1
+#define COINPOUNDS 2
+int coin=COINDOLLARS;
+#define COINBUFFERS 4
+#define COINLEN 2400
+int starts_with(const char* text,const char* start) {
+    for (;*start;start++,text++) { if (*text!=*start) { return 0; } }
+    return 1;
+}
+const char* coin_text(const char* text) {
+    static char buffers[COINBUFFERS][COINLEN];
+    static int next_buffer=0;
+    const char* word;
+    char *out;
+    int at,n=0,found=0,us;
+    if (coin==COINDOLLARS||text==NULL) { return text; }
+    for (at=0;text[at]&&!found;at++) { found=text[at]=='$'||(text[at]=='c'&&starts_with(text+at,"cents"))||starts_with(text+at,"ollar"); }
+    if (!found) { return text; }
+    out=buffers[next_buffer];next_buffer=(next_buffer+1)%COINBUFFERS;
+    for (at=0;text[at]&&n<COINLEN-8;) {
+        us=(at>=2&&text[at-1]=='S'&&text[at-2]=='U')||(at>=3&&text[at-1]==' '&&text[at-2]=='S'&&text[at-3]=='U');
+        word=NULL;
+        if (!us&&text[at]=='$') { out[n++]=(char)(coin==COINFRANCS?128:129);at++;continue; }
+        if (!us&&starts_with(text+at,"dollar")) { word=coin==COINFRANCS?"franc":"pound";at+=6; }
+        else if (!us&&starts_with(text+at,"Dollar")) { word=coin==COINFRANCS?"Franc":"Pound";at+=6; }
+        else if (starts_with(text+at,"cents")&&(at==0||text[at-1]==' ')) { word=coin==COINFRANCS?"sous":"pence";at+=5; }
+        if (word==NULL) { out[n++]=text[at++];continue; }
+        while (*word) { out[n++]=*word++; }
+    }
+    out[n]='\0';
+    return out;
+}
+
 /* draws text as it is, without translating it. For things like mineral names that have to stay short */
 int gfx_draw_raw(int char_x,int char_y,const char *string,unsigned int color) {
+    string=coin_text(string);
     while (*string) {
         if (*string=='\n') {
             char_x=0;char_y+=8;
@@ -181,7 +218,7 @@ int gfx_draw_string(int char_x,int char_y,const char *string,unsigned int color)
 int gfx_draw_big_char(int char_x,int char_y,char char_in,int scale,unsigned int color) {
     int x_iter,y_iter,char_index=(unsigned char)char_in-32;
     unsigned char char_bitmap;
-    if (char_index<0||char_index>95) { return char_x; }
+    if (char_index<0||char_index>97) { return char_x; }
     for (y_iter=0;y_iter<8;y_iter++) {
         char_bitmap=gfx_font[char_index][y_iter];
         for (x_iter=0;x_iter<8;x_iter++) {
@@ -194,7 +231,7 @@ int gfx_draw_big_char(int char_x,int char_y,char char_in,int scale,unsigned int 
 }
 
 int gfx_draw_big_string(int char_x,int char_y,const char *string,int scale,unsigned int color) {
-    string=tr(string);
+    string=coin_text(tr(string));
     while (*string) { char_x=gfx_draw_big_char(char_x,char_y,*string++,scale,color); }
     return char_x;
 }
@@ -202,7 +239,7 @@ int gfx_draw_big_string(int char_x,int char_y,const char *string,int scale,unsig
 /* draws text that wraps at spaces so words don't get cut in half. Returns the y below the last line */
 int gfx_draw_wrapped(int left_x,int top_y,int max_chars,const char *text,unsigned int color) {
     int line_len=0,word_len,i,x=left_x;
-    text=tr(text);
+    text=coin_text(tr(text));
     while (*text) {
         word_len=0;
         while (text[word_len]!=' '&&text[word_len]!='\0'&&text[word_len]!='\n') { word_len++; }
@@ -335,7 +372,8 @@ They're only in the GUI. The terminal asks the same questions it always did.
 #define TABHISTORY 8
 #define TABWORKERS 9
 #define TABTRADE 10
-#define TABCOUNT 11
+#define TABECONOMY 11
+#define TABCOUNT 12
 #define TABCODE -1000  /* tabs give TABCODE-tab, so they never get mixed up with a number or a farm letter */
 #define VIEWCODE -1100 /* buttons inside the other tabs give VIEWCODE-n */
 #define VIEWCODES 100
@@ -344,7 +382,7 @@ They're only in the GUI. The terminal asks the same questions it always did.
 #define TABTITLELEN 36
 
 #define MORECODE -1200
-#define MORECOUNT 6
+#define MORECOUNT 7
 #define MOREWIDTH 242
 #define MORELEFT (SCREENW-UILEFT-MOREWIDTH)
 #define MORETOP (TABY+TABH)
@@ -354,13 +392,14 @@ They're only in the GUI. The terminal asks the same questions it always did.
 #define TOWNNATION 33
 #define TOWNSHIP 34
 #define TOWNTRADE 35
+#define TOWNECONOMY 36
 
 /* More opens the working menus at the farmhouse and read-only pages mid-task. */
-const char* tab_labels[TABCOUNT]={ "","This Year","Farms","Prices","Bank","Nation","Pay & school","Shipping","History","Workers","Futures Market" };
-const int more_tabs[MORECOUNT]={ TABTHISYEAR,TABTRADE,TABBANK,TABNATION,TABSHIPPING,TABLABOR };
-const int more_actions[MORECOUNT]={ TOWNREPORT,TOWNTRADE,TOWNBANK,TOWNNATION,TOWNSHIP,3 };
-const char* more_labels[MORECOUNT]={ "Year Report","Futures Market","Bank","Nation & weather","Shipping","Pay & school" };
-const char* more_details[MORECOUNT]={ "Costs, news and charts","Trade goods and shares","Money, interest, prices","Maps, taxes and rain","Routes and freight teams","Wages and family plans" };
+const char* tab_labels[TABCOUNT]={ "","This Year","Farms","Prices","Bank","Nation","Pay & school","Shipping","History","Workers","Futures Market","Economy" };
+const int more_tabs[MORECOUNT]={ TABTHISYEAR,TABTRADE,TABBANK,TABECONOMY,TABNATION,TABSHIPPING,TABLABOR };
+const int more_actions[MORECOUNT]={ TOWNREPORT,TOWNTRADE,TOWNBANK,TOWNECONOMY,TOWNNATION,TOWNSHIP,3 };
+const char* more_labels[MORECOUNT]={ "Year Report","Futures Market","Bank","Economy","Nation & weather","Shipping","Pay & school" };
+const char* more_details[MORECOUNT]={ "Costs, news and charts","Trade goods and shares","Money, interest, prices","Who has what, and why","Maps, taxes and rain","Routes and freight teams","Wages and family plans" };
 int ui_at_town=0,ui_back=0;
 int ui_tab=TABHOME,ui_tabs_end=0;
 int watching=0,watch_tab=TABHOME,watch_refreshing=0;
@@ -421,7 +460,7 @@ void ui_tab_bar() {
             }
         } else if (tab==MORECODE) {
             label="More  ";
-            selected=ui_tab==TABTRADE||ui_tab==TABBANK||ui_tab==TABNATION||ui_tab==TABSHIPPING||ui_tab==TABLABOR;
+            selected=ui_tab==TABTRADE||ui_tab==TABBANK||ui_tab==TABECONOMY||ui_tab==TABNATION||ui_tab==TABSHIPPING||ui_tab==TABLABOR;
         } else { label=tr(tab_labels[tab]); }
         for (n=0;label[n]&&n<(widths[i]-12)/8;n++) { short_label[n]=label[n]; }
         short_label[n]='\0';
@@ -612,7 +651,7 @@ void ui_more_draw() {
 int ui_more_pick(int* ans) {
     int pick=0,row,y;
     if (ui_at_town) {
-        say("\n1-Back, 2-Year Report, 3-Futures Market, 4-Bank, 5-Nation, 6-Shipping, 7-Pay & school: ");
+        say("\n1-Back, 2-Year Report, 3-Futures Market, 4-Bank, 5-Economy, 6-Nation, 7-Shipping, 8-Pay & school: ");
     }
     *ans=0;
     if (gfx_present()) { ui_more_draw(); }

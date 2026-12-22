@@ -189,7 +189,7 @@ void team_line(char* text,int team,int year) {
     text_add(text,tr("hauls for"));text_add(text," ");text_add_freight(text,team_haul(team,year));text_add(text,". ");
     if (team==freight.team) { text_add(text,tr("You have this one."));text_add(text," "); }
     else if (!team_for_sale(team,year)) { text_add(text,tr("Not for sale yet."));text_add(text," "); }
-    text_add(text,tr(team_table[team].about));
+    text_add(text,tr(team==TEAMMOTOR&&propane.works?"Yours runs on propane, so the fuel costs half.":team_table[team].about));
 }
 
 void print_ship_team(struct game* game) {
@@ -213,10 +213,27 @@ void print_ship_view(struct game* game,int view) {
 
 /* ─── GUI ───────────────────────────────────────────────────────── */
 
+/* one bar for each thing, so you can see which is the cheapest. values are hundredths at 1800 prices */
+int freight_bars(int y,const char** names,const int* values,const unsigned int* colors,int count,const char* title) {
+    int n,most=1;
+    char t[30];
+    for (n=0;n<count;n++) { most=bigger(most,values[n]); }
+    gfx_draw_raw(TABLEX,y,title,GOLD);y+=18;
+    for (n=0;n<count;n++) {
+        gfx_draw_string(TABLEX,y+2,names[n],colors[n]);
+        gfx_rect_fill(TABLEX+110,y,280,12,NAVY);gfx_rect_fill(TABLEX+110,y,part_of(values[n],280,most),12,colors[n]);
+        t[0]='\0';text_add_freight(t,values[n]);gfx_draw_raw(TABLEX+398,y+2,values[n]?t:"Shut",values[n]?WHITE:GRAY);
+        y+=18;
+    }
+    return y;
+}
+
 void gui_ship_routes(struct game* game) {
     char text[300];
     unsigned int color;
-    int line,y=GRAPHTOP-15;
+    const char *names[ROUTES];
+    unsigned int colors[ROUTES];
+    int line,y=GRAPHTOP-15,costs[ROUTES];
     gfx_draw_string(TABLEX,y,"Getting a harvest to the city",WHITE);
     y+=18;
     for (line=0;line<SHIPLINES&&route_line(game,line,text,&color);line++) {
@@ -224,13 +241,15 @@ void gui_ship_routes(struct game* game) {
         y=gfx_draw_wrapped(TABLEX,y,61,text,color)+2;
         if (y>SCREENH-60) { break; }
     }
+    for (line=0;line<ROUTES;line++) { names[line]=route_table[line].name;colors[line]=route_table[line].color;costs[line]=route_open(line,game->year)?route_cost(line,game->year):0; }
+    if (y<UIHINTY-34-ROUTES*18) { freight_bars(y+14,names,costs,colors,ROUTES,"What a harvest costs to ship, each way"); }
 }
 
 void gui_ship_crops(struct game* game) {
     struct crop *crop;
     char text[40];
     const char *way;
-    int y=GRAPHTOP-15,net,best,good;
+    int y=GRAPHTOP-15,net,best,good,n,most=1;
     gfx_draw_string(TABLEX,y,"What every crop brings",WHITE);
     y+=18;
     gfx_draw_string(TABLEX,y,"Crop",GRAY);gfx_draw_string(TABLEX+112,y,"Town",GRAY);
@@ -248,7 +267,22 @@ void gui_ship_crops(struct game* game) {
         gfx_draw_string(TABLEX+256,y,way,(sold_by==NOROUTE)?GRAY:route_table[sold_by].color);
         y+=TABLEROW+2;
     }
-    gfx_draw_wrapped(TABLEX,y+8,61,crops_about,GRAY);
+    y=gfx_draw_wrapped(TABLEX,y+8,61,crops_about,GRAY)+14;
+    for (crop=game->crops,n=0;crop!=NULL;crop=crop->next_crop,n++) {
+        if (best_route(good_for_crop(crop),game->year,&net)==NOROUTE) { net=0; }
+        most=bigger(most,bigger(crop->price,net));
+    }
+    if (y+30+n*24>UIHINTY-10) { return; }
+    gfx_draw_raw(TABLEX,y,"In town next to shipped",GOLD);y+=18;
+    for (crop=game->crops;crop!=NULL;crop=crop->next_crop) {
+        if (best_route(good_for_crop(crop),game->year,&net)==NOROUTE) { net=0; }
+        gfx_draw_string(TABLEX,y+5,crop->name,crop->color);
+        n=part_of(crop->price,280,most);gfx_rect_fill(TABLEX+80,y,n,8,GREEN);
+        if (crop->price>=net) { gfx_draw_raw(TABLEX+88+n,y,"Town",GREEN); }
+        n=part_of(net,280,most);gfx_rect_fill(TABLEX+80,y+9,n,8,CYAN);
+        if (crop->price<net) { gfx_draw_raw(TABLEX+88+n,y+9,"Ship it",CYAN); }
+        y+=24;
+    }
 }
 
 /* one way's cost over the years. It isn't drawn in the years it wasn't running */
@@ -276,13 +310,14 @@ void gui_ship_costs(struct game* game) {
     x=GRAPHLEFT;
     for (route=0;route<ROUTES;route++) { legend_wrap(&x,&y,route_table[route].color,route_table[route].name); }
     y+=14;
-    gui_bank_note(y,"Dollars for one farm's harvest, at 1800 prices, with your team hauling it to the landing. A gap means that way wasn't running.",GRAY);
+    gui_bank_note(y,"Dollars for one farm's harvest, with price changes taken out, with your team hauling it to the landing. A gap means that way wasn't running.",GRAY);
 }
 
 void gui_ship_team(struct game* game) {
     char text[300];
-    int team,y=GRAPHTOP-15;
-    unsigned int color;
+    const char *names[TEAMS];
+    unsigned int color,colors[TEAMS];
+    int team,n,y=GRAPHTOP-15,costs[TEAMS];
     gfx_draw_string(TABLEX,y,"Your team",WHITE);
     y+=18;
     for (team=0;team<TEAMS;team++) {
@@ -292,7 +327,12 @@ void gui_ship_team(struct game* game) {
         if (team==ship_look_team&&team!=freight.team) { color=YELLOW; }
         y=gfx_draw_wrapped(TABLEX,y,61,text,color)+6;
     }
-    gfx_draw_wrapped(TABLEX,y+6,61,"Your team hauls every harvest you ship to the landing, or all the way back east on the wagon road. Next Team picks one to look at, and Buy It buys it.",GRAY);
+    y=gfx_draw_wrapped(TABLEX,y+6,61,"Your team hauls every harvest you ship to the landing, or all the way back east on the wagon road. Next Team picks one to look at, and Buy It buys it.",GRAY);
+    for (team=0,n=0;team<TEAMS;team++) {
+        if (!team_for_sale(team,game->year)&&team!=freight.team) { continue; }
+        names[n]=team_table[team].name;colors[n]=team==freight.team?GREEN:WHITE;costs[n++]=team_haul(team,game->year);
+    }
+    if (y<UIHINTY-50-n*18) { freight_bars(y+16,names,costs,colors,n,"What hauling a harvest costs, by team"); }
 }
 
 void gui_ship_view(struct game* game,int view) {

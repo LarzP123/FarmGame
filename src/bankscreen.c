@@ -98,7 +98,7 @@ void print_bank_line(char* text) {
     print_text(text);say("\n");
 }
 
-const char* mvpq_about="M is the money there was when the year started, and V is how many times every dollar of it got spent. P is how much prices are next to 1800, and Q is what everything people bought would have cost in 1800. M x V and P x Q are both what everybody spent, so they always come out the same.";
+const char* mvpq_about="M is the money there was when the year started, and V is how many times every dollar of it got spent. P is how much prices went up since you started, and Q is how much people bought. M x V and P x Q are both what everybody spent, so they always come out the same.";
 
 void print_money(struct bank* bank) {
     char text[200];
@@ -196,7 +196,7 @@ const char* prices_about="Prices is what the money in town can pay for: the mone
 void print_prices(struct bank* bank) {
     char text[200];
     int n;
-    say("\nTown and back east prices, 1.00 is normal for 1800\n");
+    say("\nTown and back east prices, 1.00 is what they were at the start\n");
     print_column("Year",6);print_column("Town",8);say("Back east\n");
     for (n=bank->past_count-1;n>=0;n--) {
         text[0]='\0';text_add_int(text,bank->past_year[n]);print_raw_column(text,6);
@@ -523,7 +523,7 @@ int gui_bank_prices(struct bank* bank) {
         values[i]=bank->past_level[n]/10;
         values[count+i]=bank->past_world[n]/10;
     }
-    gui_line_graph(values,2,count,colors,"Town and back east prices, 100 is normal for 1800","",(count>0)?bank->past_year[count-1]:0);
+    gui_line_graph(values,2,count,colors,"Town and back east prices, 100 is what they were at the start","",(count>0)?bank->past_year[count-1]:0);
     x=legend_item(GRAPHLEFT,y,RED,"Town");
     legend_item(x,y,ORANGE,"Back east");
     y=gui_bank_note(y+16,prices_about,GRAY);
@@ -533,7 +533,8 @@ int gui_bank_prices(struct bank* bank) {
 /* where every cent went this year */
 int gui_bank_ledger(struct bank* bank) {
     char text[40];
-    int n,y=GRAPHTOP;
+    int n,x,y=GRAPHTOP,most=1,top=GRAPHTOP+TABLEROW+4;
+    for (n=0;n<LEDGERLINES;n++) { most=bigger(most,abs_val(bank->ledger[n])); }
     gfx_draw_string(TABLEX,GRAPHTOP-15,"Where every cent came from and went this year",WHITE);
     gfx_draw_string(TABLEX,y,"Money last year",WHITE);
     text[0]='\0';text_add_cents(text,bank->start_money);gfx_draw_raw(TABLEX+260,y,text,WHITE);
@@ -543,8 +544,11 @@ int gui_bank_ledger(struct bank* bank) {
         text[0]='\0';if (bank->ledger[n]>0) { text_add(text,"+"); }
         text_add_cents(text,bank->ledger[n]);
         gfx_draw_raw(TABLEX+260,y,text,(bank->ledger[n]>0)?GREEN:((bank->ledger[n]<0)?RED:GRAY));
+        x=part_of(abs_val(bank->ledger[n]),66,most);
+        gfx_rect_fill(bank->ledger[n]>0?700:700-x,y,x,9,bank->ledger[n]>0?GREEN:RED);
         y+=TABLEROW;
     }
+    gfx_vline(700,top,y-2,WHITE);
     y+=4;
     gfx_draw_string(TABLEX,y,"Money now",WHITE);
     text[0]='\0';text_add_cents(text,bank->money);gfx_draw_raw(TABLEX+260,y,text,YELLOW);
