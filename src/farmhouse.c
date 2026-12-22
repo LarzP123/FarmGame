@@ -260,7 +260,7 @@ void gui_town(int price,int sell_price) {
     dashboard_crew(t);say(t);say(house.request>labor.pay?"  Raise requested\n":"\n");
     season_line(t);say(t);say("\n");print_crop_prices(g->crops);
     if (!gfx_present()) { return; }
-    { const char* seasons[]={"Fall   1/4","Winter   2/4","Spring   3/4","Summer   4/4"};ui_screen(last?"Final harvest":seasons[life.season],YELLOW); }
+    { const char* seasons[]={ "Fall   1/4","Winter   2/4","Spring   3/4","Summer   4/4" };ui_screen(last?"Final harvest":seasons[life.season],YELLOW); }
     dashboard_harvest();
     gfx_vline(395,183,479,NAVY);
     dashboard_people(g);
@@ -291,7 +291,7 @@ void gui_town(int price,int sell_price) {
     add_button(198,517,182,32,"Quit to Menu",10,0,0);
     t[0]='\0';
     if (last) { text_add(t,"Finish game >"); }
-    else if (life.season<3) { const char* next[]={"Winter >","Spring >","Summer >"};text_add(t,next[life.season]); }
+    else if (life.season<3) { const char* next[]={ "Winter >","Spring >","Summer >" };text_add(t,next[life.season]); }
     else { text_add(t,"Plant crops for ");text_add_int(t,g->year+1);text_add(t," >"); }
     add_button(410,517,166,32,"Income & costs",14,0,0);
     add_button(584,517,186,32,t,5,0,1);
@@ -522,25 +522,25 @@ void hand_rows(struct game* g,int managing) {
 /* A favorite pastime competes with preparing for next year's work. */
 struct pastime { const char *label,*story; };
 const struct pastime visits[]={
-    {"Sketch a better plow","You sketched a plow on the back of a seed bill."},
-    {"Play a fiddle duet","You played fiddle tunes until the porch filled up."},
-    {"Mend the barn door","You finally silenced that squeaky barn door."},
-    {"Build a birdhouse","You built a little house for the swallows."},
-    {"Watch the clouds","You found a whole herd of cows in the clouds."},
-    {"Solve a riddle","You puzzled out the miller's riddle together."},
-    {"Explore the creek","You found a second crossing at the old mill."},
-    {"Bake a pie","You baked a pie with apples from the back yard."},
-    {"Try the tire swing","You hung a swing from the biggest oak."},
-    {"Read the almanac","You read the almanac by lantern light."},
-    {"Hide a wooden mouse","You hid a wooden mouse in the flour bin."},
-    {"Tell tall tales","You made the neighbors laugh over supper."},
-    {"Sing a lullaby","You sang a lullaby on the porch."}
+    { "Sketch a better plow","You sketched a plow on the back of a seed bill." },
+    { "Play a fiddle duet","You played fiddle tunes until the porch filled up." },
+    { "Mend the barn door","You finally silenced that squeaky barn door." },
+    { "Build a birdhouse","You built a little house for the swallows." },
+    { "Watch the clouds","You found a whole herd of cows in the clouds." },
+    { "Solve a riddle","You puzzled out the miller's riddle together." },
+    { "Explore the creek","You found a second crossing at the old mill." },
+    { "Bake a pie","You baked a pie with apples from the back yard." },
+    { "Try the tire swing","You hung a swing from the biggest oak." },
+    { "Read the almanac","You read the almanac by lantern light." },
+    { "Hide a wooden mouse","You hid a wooden mouse in the flour bin." },
+    { "Tell tall tales","You made the neighbors laugh over supper." },
+    { "Sing a lullaby","You sang a lullaby on the porch." }
 };
 const char* crew_memories[MEMCOUNT]={
-    "","", "You made plans for the farm together.", "You paid the doctor so I could get back on my feet.",
-    "You covered my chores while I recovered.", "You baked my wedding cake.",
-    "I paid you back for the chickens.", "We sang to the cows.", "My pumpkin won the blue ribbon.",
-    "I stayed when the neighbors offered me more.", "You sent me to college.",
+    "","","You made plans for the farm together.","You paid the doctor so I could get back on my feet.",
+    "You covered my chores while I recovered.","You baked my wedding cake.",
+    "I paid you back for the chickens.","We sang to the cows.","My pumpkin won the blue ribbon.",
+    "I stayed when the neighbors offered me more.","You sent me to college.",
     "You stayed by my bedside until the fever broke.","You welcomed my Sunday caller.","You objected to the match."
 };
 
@@ -561,8 +561,8 @@ void call_doctor(struct game* g,struct person* p,const char* name,char* result) 
 
 /* clicking your own row */
 int visit_yourself(struct game* g,int* ans,char* result) {
-    const char* choices[2]={"Back","Call the doctor"};
-    const char* notes[2]={"Return to your crew.",""};
+    const char* choices[2]={ "Back","Call the doctor" };
+    const char* notes[2]={ "Return to your crew.","" };
     char t[560],cost[60];
     int sick=is_sick(&life.self,g->year+1);
     mood_text(t,NULL,g);
@@ -578,9 +578,9 @@ int visit_yourself(struct game* g,int* ans,char* result) {
 
 int visit_member(struct game* g,int row,int* ans,char* result) {
     struct crew_member m;
-    const char* choices[6]={"Back"};
-    const char* notes[6]={"Return to your crew."};
-    const char* confirm[2]={"Keep this worker","Let go"};
+    const char* choices[6]={ "Back" };
+    const char* notes[6]={ "Return to your crew." };
+    const char* confirm[2]={ "Keep this worker","Let go" };
     const struct pastime* favorite;
     int pick,n=1,release=0,school=0,doctor=0,i,old,available,work;
     char t[520],memory[150],prompt[300],subtitle[120],plan[96],cure[80];
@@ -769,8 +769,8 @@ const char* worker_stories[WORKERSTORIES]={
 
 int meet_worker(struct game* g,int* ans) {
     char t[360],name[28],pay[90];
-    const char* choices[]={"Back","Hire","Pass this year"};
-    const char* notes[]={"Keep this applicant available.","","A different worker will apply next year."};
+    const char* choices[]={ "Back","Hire","Pass this year" };
+    const char* notes[]={ "Keep this applicant available.","","A different worker will apply next year." };
     int pick;
     notes[1]=pay;
     name[0]='\0';add_hand_name(name,roster.next);offer_summary(g,t);

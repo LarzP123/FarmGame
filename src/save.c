@@ -680,7 +680,7 @@ int write_save(struct game* game,const char* path) {
         text_add(line,"COUSIN");line_int(line,c->id);line_int(line,c->bond);line_int(line,c->here);line_int(line,c->wrote);
         write_person(line,&c->person);write_line(file,line);
     }
-    text_add(line,"GROUND");for(n=0;n<26;n++) { line_int(line,wetness[n]); }write_line(file,line);
+    text_add(line,"GROUND");for(n=0;n<26;n++) { line_int(line,wetness[n]); } write_line(file,line);
     text_add(line,"LIFE");line_int(line,life.pending);line_int(line,life.trust);line_int(line,life.widowed);
     line_int(line,life.last_outing);line_int(line,life.generation);line_int(line,life.heir);
     line_int(line,life.other_parent[0]);line_int(line,life.other_parent[1]);line_int(line,roster.pass_year);
@@ -855,9 +855,9 @@ void read_nation(struct reader* reader) {
         nation.part_of[n]=keep_between(nation.part_of[n],NOREGION,REGIONS-1);
     }
     for (n=0;n<MAXCONFLICTS;n++) { nation.conflict_kind[n]=keep_between(nation.conflict_kind[n],0,CONFLICTKINDS-1); }
-    nation.cuba=nums[22]<0?(war_won(CSPAIN)?CUBA_FREE:CUBA_SPAIN):keep_between(nums[22],CUBA_SPAIN,CUBA_CSA);
-    nation.settlement_route=nums[23]<0?((nation.slip[REGMN]==2&&nation.slip[REGMI]>=5)?ROUTE_WISCONSIN:ROUTE_UTAH)
-        :keep_between(nums[23],ROUTE_UTAH,ROUTE_MEXICO);
+    nation.cuba=nums[22]<0?(war_won(CSPAIN)?CUBAFREE:CUBASPAIN):keep_between(nums[22],CUBASPAIN,CUBACSA);
+    nation.settlement_route=nums[23]<0?((nation.slip[REGMN]==2&&nation.slip[REGMI]>=5)?ROUTEWISCONSIN:ROUTEUTAH)
+        :keep_between(nums[23],ROUTEUTAH,ROUTEMEXICO);
     south_california_follows(); /* saves from before there was a South California */
 }
 
@@ -1082,7 +1082,7 @@ void read_person(struct reader* r,struct person* p,int year) {
     if (p->illness<0||p->illness>=ILLNESSES||p->sick_until>year+10||p->mood<0||p->mood>100) { r->broken=1;p->illness=0; }
     if (p->quirks[0]<0||p->quirks[0]>=QUIRKCOUNT||p->quirks[1]<0||p->quirks[1]>=QUIRKCOUNT) { r->broken=1;p->quirks[0]=p->quirks[1]=0; }
     if (p->born<1600||p->born>year||p->female<0||p->female>1||p->style<0||p->style>255||
-        p->origin<LOCAL_FAMILY||p->origin>LAKOTA||
+        p->origin<LOCALFAMILY||p->origin>LAKOTA||
         p->side[0]<0||p->side[0]>MASK23||p->side[1]<0||p->side[1]>MASK23||
         p->scar<0||p->scar>1||p->sensitized<0||p->sensitized>1) { r->broken=1; }
 }
@@ -1103,7 +1103,7 @@ void read_story(struct reader* r,int year,int version) {
             life.animal[i]=read_int(r);life.age[i]=read_int(r);
             if (life.animal[i]<0||life.animal[i]>4||life.age[i]<0||life.age[i]>500) { r->broken=1;life.animal[i]=0; }
         }
-        if (life.meat<0||life.meat>100||life.sold<0||life.sold>100000||life.carry< -60||life.carry>30) { r->broken=1; }
+        if (life.meat<0||life.meat>100||life.sold<0||life.sold>100000||life.carry<-60||life.carry>30) { r->broken=1; }
         for (i=0;i<COUSINS;i++) {
             struct cousin* c=&life.cousins[i];
             expect(r,"COUSIN");c->id=read_int(r);c->bond=read_int(r);c->here=read_int(r);c->wrote=read_int(r);
@@ -1118,8 +1118,8 @@ void read_story(struct reader* r,int year,int version) {
     life.pending=read_int(r);life.trust=read_int(r);life.widowed=read_int(r);
     life.last_outing=read_int(r);life.generation=read_int(r);life.heir=read_int(r);
     life.other_parent[0]=read_int(r);life.other_parent[1]=read_int(r);roster.pass_year=read_int(r);
-    if (life.pending<NO_PERSON||life.pending>=LOCALS||life.trust<0||life.trust>5||
-        life.heir<NO_PERSON||life.heir>=KIDNAMES||life.generation<0||life.generation>10||
+    if (life.pending<NOPERSON||life.pending>=LOCALS||life.trust<0||life.trust>5||
+        life.heir<NOPERSON||life.heir>=KIDNAMES||life.generation<0||life.generation>10||
         life.other_parent[0]<0||life.other_parent[0]>MASK23||life.other_parent[1]<0||life.other_parent[1]>MASK23) { r->broken=1; }
     read_person(r,&life.self,year);read_person(r,&life.applicant,year);
     if (life.self.female||year-life.applicant.born<17) { r->broken=1; }
@@ -1137,14 +1137,14 @@ void read_story(struct reader* r,int year,int version) {
 void older_people(int year) {
     int i;
     story_start(year,roster.next);
-    life.applicant.origin=LOCAL_FAMILY;
+    life.applicant.origin=LOCALFAMILY;
     life.ad=0;for(i=0;i<26;i++) { wetness[i]=60; }
     /* Older saves can be late in the campaign. Give an existing family
        a mature farmer rather than immediately ending it on load. */
     life.self.born=bigger(1782,year-52);
     if (house.bond) {
         life.town[house.partner].name=house.partner;
-        life.town[house.partner].person.origin=LOCAL_FAMILY;
+        life.town[house.partner].person.origin=LOCALFAMILY;
         life.town[house.partner].bond=house.bond;
         life.town[house.partner].person.born=bigger(1782,year-42);
     }
@@ -1424,7 +1424,7 @@ int read_save(struct game* game,const char* path) {
                 struct kid* k=&labor.kids[n];
                 k->kin=read_int(&reader);k->suitor=read_int(&reader);k->asked=read_int(&reader);
                 read_person(&reader,&k->person,game->year);
-                if (k->person.born!=k->born||k->suitor< -1||k->suitor>24||k->kin<0||k->kin>1) { reader.broken=1; }
+                if (k->person.born!=k->born||k->suitor<-1||k->suitor>24||k->kin<0||k->kin>1) { reader.broken=1; }
             }
             if (labor.kids[n].farm_age&&!valid_farm_age(labor.kids[n].farm_age)) { reader.broken=1; }
         }

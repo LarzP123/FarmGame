@@ -78,7 +78,7 @@ void maybe_sick(struct person* p,const char* name,int year) {
 /* a furious worker with a gun. The year before, the news said they were furious */
 void gun_event(struct game* g,int index,int* ans) {
     struct event_info e;
-    const char* options[3]={"Pay them what they ask","Talk to them","Run for the barn"};
+    const char* options[3]={ "Pay them what they ask","Talk to them","Run for the barn" };
     struct hand *hand=&roster.people[index];
     int pay=bigger(1,town_dollars(8)),pick,odds;
     char text[EVENTTEXTLEN],name[24];

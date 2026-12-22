@@ -19,7 +19,7 @@ void ui_game_over() {
 /* Back from planting returns here without replaying the harvest or autosave. */
 int plan_season(struct game* game,int* ans,int first_year) {
     int pick;
-    const char* quit_choices[2]={"Keep playing","Quit to Menu"};
+    const char* quit_choices[2]={ "Keep playing","Quit to Menu" };
     int before=game->money;
     trade_in=trade_out=0;
     town_note[0]='\0';
@@ -34,7 +34,7 @@ int plan_season(struct game* game,int* ans,int first_year) {
             book_rest("Land");
             switch (pick) {
                 case 1: family_menu(game,ans);book_rest("Family");continue;
-                case 11: tavern_menu(game,ans);book_rest("Tavern");if (life.line_ended) { return 1; }continue;
+                case 11: tavern_menu(game,ans);book_rest("Tavern");if (life.line_ended) { return 1; } continue;
                 case 12: animals_menu(game,ans);book_rest("Animals");continue;
                 case 13: outing(game,ans,1);book_rest("Fish sold");continue;
                 case 14: money_menu(game,ans);continue;

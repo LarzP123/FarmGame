@@ -16,7 +16,7 @@ void money_menu(struct game* g,int* ans) {
 }
 #include "animals.c"
 void outing(struct game* g,int* ans,int fish) {
-    const char* choices[]={"Head home","Smith - equipment","Fertilizer $4","Postmaster - workers"};
+    const char* choices[]={ "Head home","Smith - equipment","Fertilizer $4","Postmaster - workers" };
     int p,i;
     if (g->year>=g->last_year) { town_result("This was the final harvest.");return; }
     if (house.evening) { town_result("You used this season's outing. Advance to the next season.");return; }

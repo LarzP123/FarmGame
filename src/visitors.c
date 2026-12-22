@@ -11,7 +11,9 @@ it's Lakota.
 
 const char* native_people[2]={ "Ojibwe","Lakota" };
 /* Lakota men say Hau and women say Han */
-const char* native_hello[2][2]={ { "Boozhoo! Niwii-anokii.","Boozhoo! Niwii-anokii." },{ "Hau!","Han!" } };
+/* Begin comma spacing override so lots of rows fit on a line */
+const char* native_hello[2][2]={ { "Boozhoo! Niwii-anokii.","Boozhoo! Niwii-anokii." }, { "Hau!","Han!" } };
+/* End comma spacing override */
 const char* native_thanks[2]={ "Miigwech!","Pilamaya!" };
 
 int native_origin() {

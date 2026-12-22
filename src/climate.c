@@ -13,10 +13,12 @@ Plains. That's why the Plains are dry. A dry year is a hot one, so the numbers m
 #define SEALEVEL 522
 #define CUTPOINTS 30
 /* how far across and how high */
+/* Begin comma spacing override so lots of rows fit on a line */
 const int cut_points[CUTPOINTS][2]={
-    {0,-3},{28,-3},{33,3},{41,12},{49,3},{58,3},{67,20},{77,41},{86,20},{95,15},{105,24},{115,14},{126,18},{137,34},{146,22},
-    {156,40},{164,54},{170,42},{178,57},{187,27},{205,19},{232,11},{262,4},{272,2},{290,7},{322,11},{343,28},{352,20},{372,5},{392,-3}
+    { 0,-3 }, { 28,-3 }, { 33,3 }, { 41,12 }, { 49,3 }, { 58,3 }, { 67,20 }, { 77,41 }, { 86,20 }, { 95,15 }, { 105,24 }, { 115,14 }, { 126,18 }, { 137,34 }, { 146,22 },
+    { 156,40 }, { 164,54 }, { 170,42 }, { 178,57 }, { 187,27 }, { 205,19 }, { 232,11 }, { 262,4 }, { 272,2 }, { 290,7 }, { 322,11 }, { 343,28 }, { 352,20 }, { 372,5 }, { 392,-3 }
 };
+/* End comma spacing override */
 #define CUTPLACES 10
 struct cut_place { const char* name;int x;int area;int temp;const char* about; };
 const struct cut_place cut_places[CUTPLACES]={
@@ -119,9 +121,9 @@ void country_cut() {
     int x,y,h,top,warm,n,left=GRAPHLEFT,area;
     unsigned int color;
     char text[TIPTEXT];
-    static const int pacific[]={ 2,494, 34,490, 62,462, 92,452, 126,470, 160,450, 196,448, 214,476, 240,500 };
-    static const int arctic[]={ 226,446, 250,452, 262,474, 282,486, 292,506 };
-    static const int gulf[]={ 246,516, 278,512, 306,498, 322,468, 356,458, 388,472, 402,498 };
+    static const int pacific[]={ 2,494,34,490,62,462,92,452,126,470,160,450,196,448,214,476,240,500 };
+    static const int arctic[]={ 226,446,250,452,262,474,282,486,292,506 };
+    static const int gulf[]={ 246,516,278,512,306,498,322,468,356,458,388,472,402,498 };
     int path[2*9];
     for (x=0;x<CUTW;x++) {
         h=cut_height(x);warm=cut_warmth(x);top=SEALEVEL-h;
@@ -159,17 +161,19 @@ void country_cut() {
 
 /* a few temperatures on the big map too: where, how warm in a normal year, and the weather area it goes with */
 #define MAPTEMPS 19
+/* Begin comma spacing override so lots of rows fit on a line */
 const int map_temps[MAPTEMPS][4]={
-    {52,50,51,4},{24,120,57,4},{58,176,64,4},{76,112,49,4},{122,78,40,4},{112,150,50,4},{90,196,71,4},{152,118,46,4},
-    {180,62,41,3},{186,112,49,3},{190,168,59,3},{196,216,68,3},{238,82,43,2},{252,128,52,2},{252,204,66,7},{308,178,61,7},
-    {336,228,73,7},{338,110,49,1},{376,78,45,0}
+    { 52,50,51,4 }, { 24,120,57,4 }, { 58,176,64,4 }, { 76,112,49,4 }, { 122,78,40,4 }, { 112,150,50,4 }, { 90,196,71,4 }, { 152,118,46,4 },
+    { 180,62,41,3 }, { 186,112,49,3 }, { 190,168,59,3 }, { 196,216,68,3 }, { 238,82,43,2 }, { 252,128,52,2 }, { 252,204,66,7 }, { 308,178,61,7 },
+    { 336,228,73,7 }, { 338,110,49,1 }, { 376,78,45,0 }
 };
+/* End comma spacing override */
 void map_climate() {
-    static const int westerly[]={ 2,84, 26,70, 54,86, 78,74 };
-    static const int dry[]={ 126,92, 150,82, 172,98, 204,92 };
-    static const int gulf_air[]={ 232,262, 226,236, 246,216, 238,172, 262,150 };
-    static const int arctic_air[]={ 196,6, 216,24, 208,46, 222,64 };
-    static const int stream[]={ 352,238, 346,212, 356,180, 384,150, 408,128 };
+    static const int westerly[]={ 2,84,26,70,54,86,78,74 };
+    static const int dry[]={ 126,92,150,82,172,98,204,92 };
+    static const int gulf_air[]={ 232,262,226,236,246,216,238,172,262,150 };
+    static const int arctic_air[]={ 196,6,216,24,208,46,222,64 };
+    static const int stream[]={ 352,238,346,212,356,180,384,150,408,128 };
     const int* arrows[5];
     int counts[5],n,i,path[10];
     unsigned int colors[5];

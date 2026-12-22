@@ -39,29 +39,31 @@ struct place {
     int south;
 };
 
+/* Begin comma spacing override so lots of rows fit on a line */
 const struct place places[PLACES]={
-    { "New England",378,84,SECNEWENGLAND,{ 1233,2235,4010,7401 },1,0 },
-    { "New York",350,98,SECMIDDLE,{ 800,2802,6214,13541 },1,0 },
-    { "Pennsylvania",336,124,SECMIDDLE,{ 1008,2272,5364,10393 },1,0 },
-    { "Virginia",334,157,SECUPPER,{ 1358,1993,2912,4868 },1,1 },
-    { "Georgia and the Carolinas",313,196,SECDEEP,{ 508,1340,2810,5548 },1,1 },
-    { "Kentucky and Tennessee",287,170,SECUPPER,{ 327,1609,3190,4754 },2,1 },
-    { "Ohio Valley",300,136,SECNORTHWEST,{ 50,2205,5176,8689 },2,0 },
-    { "Great Lakes",270,97,SECNORTHWEST,{ 5,350,4500,9500 },4,0 },
-    { "Upper Mississippi",246,132,SECNORTHWEST,{ 3,520,3200,5400 },2,0 },
-    { "Missouri and Arkansas",238,172,SECUPPER,{ 5,481,2970,5156 },2,1 },
-    { "Gulf Coast",258,220,SECDEEP,{ 60,1319,3333,5937 },3,1 },
-    { "Texas",203,222,SECDEEP,{ 3,60,1650,6691 },1,1 },
-    { "Great Plains",190,128,SECPLAINS,{ 0,1,1580,4344 },0,0 },
-    { "Rocky Mountains",135,140,SECWEST,{ 0,1,250,2200 },0,0 },
-    { "California",52,160,SECWEST,{ 1,5,870,3450 },1,0 },
-    { "Oregon and Washington",64,72,SECWEST,{ 0,1,300,2700 },1,0 },
-    { "Cuba",372,298,SECDEEP,{ 400,1008,1632,2889 },1,0 },
-    { "British Columbia",66,20,SECWEST,{ 0,1,50,525 },1,0 },
-    { "Ontario and Quebec",322,64,SECNEWENGLAND,{ 300,1500,3300,5300 },4,0 },
-    { "Northern Mexico",150,262,SECWEST,{ 600,900,1800,3200 },0,0 },
-    { "Europe",397,166,SECNEWENGLAND,{ 1800,4500,9000,9000 },1,0 } /* only the merchants who trade over here */
+    { "New England",378,84,SECNEWENGLAND, { 1233,2235,4010,7401 },1,0 },
+    { "New York",350,98,SECMIDDLE, { 800,2802,6214,13541 },1,0 },
+    { "Pennsylvania",336,124,SECMIDDLE, { 1008,2272,5364,10393 },1,0 },
+    { "Virginia",334,157,SECUPPER, { 1358,1993,2912,4868 },1,1 },
+    { "Georgia and the Carolinas",313,196,SECDEEP, { 508,1340,2810,5548 },1,1 },
+    { "Kentucky and Tennessee",287,170,SECUPPER, { 327,1609,3190,4754 },2,1 },
+    { "Ohio Valley",300,136,SECNORTHWEST, { 50,2205,5176,8689 },2,0 },
+    { "Great Lakes",270,97,SECNORTHWEST, { 5,350,4500,9500 },4,0 },
+    { "Upper Mississippi",246,132,SECNORTHWEST, { 3,520,3200,5400 },2,0 },
+    { "Missouri and Arkansas",238,172,SECUPPER, { 5,481,2970,5156 },2,1 },
+    { "Gulf Coast",258,220,SECDEEP, { 60,1319,3333,5937 },3,1 },
+    { "Texas",203,222,SECDEEP, { 3,60,1650,6691 },1,1 },
+    { "Great Plains",190,128,SECPLAINS, { 0,1,1580,4344 },0,0 },
+    { "Rocky Mountains",135,140,SECWEST, { 0,1,250,2200 },0,0 },
+    { "California",52,160,SECWEST, { 1,5,870,3450 },1,0 },
+    { "Oregon and Washington",64,72,SECWEST, { 0,1,300,2700 },1,0 },
+    { "Cuba",372,298,SECDEEP, { 400,1008,1632,2889 },1,0 },
+    { "British Columbia",66,20,SECWEST, { 0,1,50,525 },1,0 },
+    { "Ontario and Quebec",322,64,SECNEWENGLAND, { 300,1500,3300,5300 },4,0 },
+    { "Northern Mexico",150,262,SECWEST, { 600,900,1800,3200 },0,0 },
+    { "Europe",397,166,SECNEWENGLAND, { 1800,4500,9000,9000 },1,0 } /* only the merchants who trade over here */
 };
+/* End comma spacing override */
 
 /* how good every part of the country is at making a good, 0 to 9 */
 const char* place_makes[GOODCOUNT]={

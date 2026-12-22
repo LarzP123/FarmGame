@@ -19,8 +19,8 @@
 #define REST 20
 #define MASK23 8388607
 #define LOCALS 3
-#define NO_PERSON -1
-#define LOCAL_FAMILY 0
+#define NOPERSON -1
+#define LOCALFAMILY 0
 #define GERMAN 1
 #define IRISH 2
 #define FRENCH 3
@@ -34,9 +34,9 @@ int near_chicago(int year);
    language stays with them even if the borders on the map change. */
 int town_origin(int year) {
     int r=rand_range(1,100);
-    if (french_territory()) { return r<=51?GERMAN:r<=89?FRENCH:r<=95?IRISH:LOCAL_FAMILY; }
-    if (near_chicago(year)) { return r<=53?GERMAN:r<=87?IRISH:r<=93?FRENCH:LOCAL_FAMILY; }
-    return r<=68?GERMAN:r<=78?IRISH:r<=84?FRENCH:LOCAL_FAMILY;
+    if (french_territory()) { return r<=51?GERMAN:r<=89?FRENCH:r<=95?IRISH:LOCALFAMILY; }
+    if (near_chicago(year)) { return r<=53?GERMAN:r<=87?IRISH:r<=93?FRENCH:LOCALFAMILY; }
+    return r<=68?GERMAN:r<=78?IRISH:r<=84?FRENCH:LOCALFAMILY;
 }
 struct person {
     int born,female,side[2],style,scar,sensitized,origin;
@@ -70,12 +70,12 @@ struct family_story {
 };
 struct family_story life;
 const char* local_names[][12]={
-    {"Clara","Ruth","Nell","June","Pearl","Alice","Helen","Daisy","Ivy","Mae","Louisa","Ada"},
-    {"Greta","Lotte","Anna","Marta","Klara","Elsa","Luise","Frieda","Ida","Johanna","Bertha","Hanna"},
-    {"Brigid","Nora","Molly","Maeve","Kathleen","Eileen","Rose","Una","Agnes","Peggy","Nell","Moira"},
-    {"Jeanne","Marie","Lucie","Yvonne","Louise","Cecile","Rose","Adele","Camille","Odette","Agathe","Colette"}
+    { "Clara","Ruth","Nell","June","Pearl","Alice","Helen","Daisy","Ivy","Mae","Louisa","Ada" },
+    { "Greta","Lotte","Anna","Marta","Klara","Elsa","Luise","Frieda","Ida","Johanna","Bertha","Hanna" },
+    { "Brigid","Nora","Molly","Maeve","Kathleen","Eileen","Rose","Una","Agnes","Peggy","Nell","Moira" },
+    { "Jeanne","Marie","Lucie","Yvonne","Louise","Cecile","Rose","Adele","Camille","Odette","Agathe","Colette" }
 };
-const char* local_traits[]={"Spirited","Musical","Quick-witted"};
+const char* local_traits[]={ "Spirited","Musical","Quick-witted" };
 const char* local_name(int i) {
     return local_names[life.town[i].person.origin][life.town[i].name];
 }
@@ -89,7 +89,7 @@ void new_person(struct person* p,int born,int female) {
     p->born=born;p->female=female;
     p->side[0]=new_side();p->side[1]=new_side();
     p->style=rand_range(0,255);p->scar=rand_range(1,9)==1;
-    p->sensitized=0;p->origin=LOCAL_FAMILY;
+    p->sensitized=0;p->origin=LOCALFAMILY;
     pick_quirks(p->quirks,NOQUIRK);
     p->illness=0;p->sick_until=0;p->mood=60;
 }
@@ -189,7 +189,7 @@ void new_applicant(int id,int year) {
 int cousin_with_id(int id) {
     int i;
     for (i=0;i<COUSINS;i++) { if (life.cousins[i].id==id) { return i; } }
-    return NO_PERSON;
+    return NOPERSON;
 }
 int hand_index(int id);
 int name_taken(int id);
@@ -212,7 +212,7 @@ int next_hand_id(int id) {
 void story_start(int year,int applicant) {
     int i;
     mem_set(&life,0,sizeof(life));
-    life.pending=NO_PERSON;life.heir=NO_PERSON;life.trust=3;
+    life.pending=NOPERSON;life.heir=NOPERSON;life.trust=3;
     life.dad=rand_range(0,2);
     new_neighbor(&life.self,1782,0,town_origin(year));
     for (i=0;i<LOCALS;i++) { new_contact(i,year,i+3*rand_range(0,3)); }

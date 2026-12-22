@@ -1,19 +1,19 @@
 void hiring_menu(struct game* g,int* ans);
 #ifndef TAVERN
 #define TAVERN
-const char* favorites[]={"Dancing","Fiddle tunes","Cards"};
-const char* interests[]={"She teaches a lively reel on market nights.","She knows every verse the fiddler forgets.","She keeps a lucky ace behind her ear."};
+const char* favorites[]={ "Dancing","Fiddle tunes","Cards" };
+const char* interests[]={ "She teaches a lively reel on market nights.","She knows every verse the fiddler forgets.","She keeps a lucky ace behind her ear." };
 const char* invitations[][3]={
-    {"\"Save me the first dance?\"","\"Do you know the tune he's playing?\"","\"A game before the lamps go out?\""},
-    {"\"My father taught me this waltz. Your hand?\"","\"I learned this song on the road from Bremen.\"","\"Cut the deck for me, will you?\""},
-    {"\"A reel, if the fiddler's up to it!\"","\"My sister sent me a song from Cork. Want to hear?\"","\"Last time I played here I won a horse.\""},
-    {"\"Bonsoir ! Vous dansez avec moi ?\"","\"Vous connaissez cet air ? Je peux chanter avec vous.\"","\"Une partie de cartes ? Je vous laisse distribuer.\""}
+    { "\"Save me the first dance?\"","\"Do you know the tune he's playing?\"","\"A game before the lamps go out?\"" },
+    { "\"My father taught me this waltz. Your hand?\"","\"I learned this song on the road from Bremen.\"","\"Cut the deck for me, will you?\"" },
+    { "\"A reel, if the fiddler's up to it!\"","\"My sister sent me a song from Cork. Want to hear?\"","\"Last time I played here I won a horse.\"" },
+    { "\"Bonsoir ! Vous dansez avec moi ?\"","\"Vous connaissez cet air ? Je peux chanter avec vous.\"","\"Une partie de cartes ? Je vous laisse distribuer.\"" }
 };
-const char* reply_fr[]={"\"Encore une danse ! La nuit est encore jeune.\"",
+const char* reply_fr[]={ "\"Encore une danse ! La nuit est encore jeune.\"",
     "\"Tu joues bien ! Demain, je te montrerai un autre air.\"","\"Tu as du talent. Je veux ma revanche !\""};
 
 void household_detail(struct game* g,int* ans) {
-    const char *choices[5]={"Back"},*notes[5]={"Back to the Farmhouse."};
+    const char *choices[5]={ "Back" },*notes[5]={ "Back to the Farmhouse." };
     struct contact* c=&life.town[house.partner];
     int n=1,pick,supper=0,plans=0,propose=0,repair=0;
     char t[420];
@@ -69,7 +69,7 @@ void household_detail(struct game* g,int* ans) {
 }
 
 void farmer_profile(struct game* g,int* ans) {
-    const char* choices[1]={"Back"},*notes[1]={"Back to the family tree."};
+    const char* choices[1]={ "Back" },*notes[1]={ "Back to the family tree." };
     int i,age=farmer_age(g->year);
     struct heir_option sons[CREWCAP+LOCALS];
     int count=list_sons(sons);
@@ -93,11 +93,11 @@ void farmer_profile(struct game* g,int* ans) {
 }
 
 void tavern_conversation(struct game* g,int i,int* ans) {
-    const char* choices[4]={"Back","Dance","Play a tune","Play cards"};
-    const char* notes[4]={"Look around the room."};
-    const char* next[4]={"Say goodnight","Walk her home","Stay the night"};
-    const char* costs[4]={"Part as friends.","Walk back together.","The lamps are burning low."};
-    const char* moments[]={"You dance until the floorboards creak.","You play a tune while she hums along.","You split the pot after a close game."};
+    const char* choices[4]={ "Back","Dance","Play a tune","Play cards" };
+    const char* notes[4]={ "Look around the room." };
+    const char* next[4]={ "Say goodnight","Walk her home","Stay the night" };
+    const char* costs[4]={ "Part as friends.","Walk back together.","The lamps are burning low." };
+    const char* moments[]={ "You dance until the floorboards creak.","You play a tune while she hums along.","You split the pot after a close game." };
     char t[400];
     int j,pick,answer,n=2;
     struct contact* c=&life.town[i];
@@ -137,10 +137,10 @@ void tavern_conversation(struct game* g,int i,int* ans) {
 }
 
 void back_room(struct game* g,int* ans) {
-    const char* opts[]={"Back","Ask about work","Ask about the back room","Play cards $3","Join a fight","Try a crooked deal","Buy a mystery tonic $4"};
+    const char* opts[]={ "Back","Ask about work","Ask about the back room","Play cards $3","Join a fight","Try a crooked deal","Buy a mystery tonic $4" };
     int rare=rand_range(1,30)==1,p;
     struct person man;
-    const char* notes[]={"","Find someone looking for work.","Listen to the rumors.","Stake $3.","Bare knuckles.","Pitch a worthless deed.","An unmarked bottle."};
+    const char* notes[]={ "","Find someone looking for work.","Listen to the rumors.","Stake $3.","Bare knuckles.","Pitch a worthless deed.","An unmarked bottle." };
     man=life.self;man.born=g->year-32;man.style=69;man.scar=1;
     man.side[0]=2389011;man.side[1]=1620441;
     p=person_menu(g,&man,"Henry","Traveler","Gambler",-1,life.clubs?

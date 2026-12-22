@@ -167,7 +167,7 @@ void tab_market(struct game* game) {
             share=(9-i)*(i<2?10:9);
             size=share*2;
             gfx_rect_fill(554-size,y,size,22,NAVY);gfx_rect_fill(557,y,size,22,BROWN);
-            int_to_str(i*10,t);text_add(t,i==8?"+":"-");if(i<8){text_add_int(t,9+i*10);}
+            int_to_str(i*10,t);text_add(t,i==8?"+":"-");if(i<8) { text_add_int(t,9+i*10); }
             gfx_draw_raw(304,y+6,t,WHITE);
             int_to_str(game->market->population*share/422,t);gfx_draw_raw(540,y+6,t,WHITE);
         }

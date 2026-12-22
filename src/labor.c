@@ -344,7 +344,7 @@ void ask_college(struct game* game,struct kid* kid,int* ans) {
 
 void sick_child(struct game* game,struct kid* kid,int* ans) {
     struct event_info illness;
-    const char* options[2]={"Stay by their side  (+2 bond, -4% harvest)","Ask a neighbor to sit with them"};
+    const char* options[2]={ "Stay by their side  (+2 bond, -4% harvest)","Ask a neighbor to sit with them" };
     int amount=bigger(1,town_dollars(rand_range(2,5)));
     char text[EVENTTEXTLEN];
     game->money-=amount;
@@ -399,7 +399,7 @@ int kid_year(struct game* game,struct kid* kid,int* ans) {
             if (age<18&&kid->place==1) { kid->place=0; }
             if (kid->place==1&&game->money>=town_dollars(5)) {
                 struct event_info wedding;
-                const char* gifts[2]={"Send a gift","Send good wishes"};
+                const char* gifts[2]={ "Send a gift","Send good wishes" };
                 amount=town_dollars(5);
                 labor_event(&wedding,"Wedding",GOLD);
                 add_kid_name(text,kid);
@@ -903,7 +903,7 @@ void labor_year(struct game* game,int* ans) {
     if (life.dad&&life.generation==0&&farmer_age(game->year)>=20&&farmer_age(game->year)<30&&rand_range(1,4)<=life.dad) {
         if (!house.bond) {
             struct event_info e;
-            const char* options[]={"Have supper together","Maybe another time"};
+            const char* options[]={ "Have supper together","Maybe another time" };
             char text[200];
             int i=rand_range(0,2);
             copy_string(text,"Father visits on Sunday. He wants you to meet ");text_add(text,local_name(i));

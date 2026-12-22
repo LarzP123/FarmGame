@@ -51,7 +51,7 @@ void hire_cousin(struct game* g,struct cousin* c) {
 }
 
 void meet_cousin(struct game* g,struct cousin* c,int* ans) {
-    const char *choices[4]={"Back"},*notes[4]={"Back to the family tree."};
+    const char *choices[4]={ "Back" },*notes[4]={ "Back to the family tree." };
     int n=1,supper=0,hire=0,letter=0,pick,willing=cousin_willing(c),here=c->here==g->year;
     char t[500],name[24],wage[90];
     name[0]='\0';add_hand_name(name,c->id);
@@ -85,7 +85,7 @@ void meet_cousin(struct game* g,struct cousin* c,int* ans) {
 
 void meet_parent(struct game* g,int mother,int* ans) {
     struct person p;
-    const char *choices[1]={"Back"},*notes[1]={"Back to the family tree."};
+    const char *choices[1]={ "Back" },*notes[1]={ "Back to the family tree." };
     char t[300];
     int age;
     parent_person(&p,mother);age=g->year-p.born;
@@ -207,7 +207,7 @@ void family_menu(struct game* g,int* ans) {
         else if (pick==TREEWORKERS) { hiring_menu(g,ans); }
         else if (pick<TREEKID) {
             struct contact* c=&life.town[pick-TREEOTHER];
-            const char *choices[1]={"Back"},*notes[1]={"Back to the family tree."};
+            const char *choices[1]={ "Back" },*notes[1]={ "Back to the family tree." };
             if (c->support_start) {
                 person_menu(g,&c->child,kid_names[c->child_name],c->child.female?"Daughter":"Son","Lives away",-1,
                     g->year-c->support_start>=18?"Grown and living away.":c->pay_support?"Lives with their mother in town. Support continues until 18.":"Lives with their mother in town.",choices,notes,1,ans);

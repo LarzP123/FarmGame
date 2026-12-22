@@ -202,7 +202,7 @@ struct labor labor;
 
 /* Town choices last until the next harvest. A bond of 3 unlocks a proposal. */
 struct household {
-    int partner, bond, married, evening, helper, lead, request;
+    int partner,bond,married,evening,helper,lead,request;
 };
 struct household house;
 
@@ -214,22 +214,22 @@ const char* farmer_name(void) { return life.heir<0?"You":kid_names[life.heir]; }
 /* Each regular hand has a stable name, trait and hire year. The earliest
    active hire leads the crew. The county economy still uses tenths. */
 const char* hand_names[][HANDNAMES]={
-    {"Eli","Ada","Ben","May","Will","Sam","Rose","Tom","Lucy","Otis","Kate","Isaac","Jane",
+    { "Eli","Ada","Ben","May","Will","Sam","Rose","Tom","Lucy","Otis","Kate","Isaac","Jane",
      "Cal","Molly","Ed","Grace","Joe","Annie","Hugh","Mary","Jack","Sid","Belle","Roy","Lily"},
-    {"Otto","Ida","Hans","Anna","Karl","Emil","Lotte","Franz","Elsa","Kurt","Greta","Jakob","Eva",
+    { "Otto","Ida","Hans","Anna","Karl","Emil","Lotte","Franz","Elsa","Kurt","Greta","Jakob","Eva",
      "Fritz","Marta","Georg","Alma","Felix","Lena","Josef","Minna","Arno","Paul","Hilda","Ernst","Dora"},
-    {"Sean","Nora","Pat","Molly","Owen","Finn","Brigid","Hugh","Anne","Colm","Rose","Rory","Maeve",
+    { "Sean","Nora","Pat","Molly","Owen","Finn","Brigid","Hugh","Anne","Colm","Rose","Rory","Maeve",
      "Donal","Una","Cian","Mary","Liam","Nell","Seamus","Eileen","Brian","Aidan","Moira","Joe","Grace"},
-    {"Jules","Adele","Louis","Marie","Luc","Paul","Lucie","Jean","Rose","Andre","Louise","Pierre","Jeanne",
+    { "Jules","Adele","Louis","Marie","Luc","Paul","Lucie","Jean","Rose","Andre","Louise","Pierre","Jeanne",
      "Henri","Odette","Emile","Aline","Gaston","Claire","Rene","Agathe","Marcel","Alain","Anne","Leon","Berthe"},
     /* Ojibwe, then Lakota. Bear, Star, Eagle, Flower and so on, with women's names where worker_female says so */
-    {"Makwa","Anang","Migizi","Waabigwan","Giizhig","Waabooz","Memengwaa","Bizhiw","Waaseya","Amik","Miskwaa","Ogimaa","Niibin",
+    { "Makwa","Anang","Migizi","Waabigwan","Giizhig","Waabooz","Memengwaa","Bizhiw","Waaseya","Amik","Miskwaa","Ogimaa","Niibin",
      "Maang","Giizis","Animikii","Ziigwan","Benesi","Waaban","Ajijaak","Nibi","Mooz","Ode","Zaagaate","Noodin","Ishkode"},
-    {"Mato","Wichahpi","Chetan","Zitkala","Wanbli","Mahpiya","Wachiwi","Tashunka","Wastewin","Hehaka","Zintkala","Cetan","Anpo",
+    { "Mato","Wichahpi","Chetan","Zitkala","Wanbli","Mahpiya","Wachiwi","Tashunka","Wastewin","Hehaka","Zintkala","Cetan","Anpo",
      "Ohitika","Winona","Tatanka","Makawi","Sapa","Maka","Kangi","Hanwi","Sunka","Wichapi","Luta","Hota","Wanahca"}
 };
-const char* hand_traits[3]={"Ambitious","Sociable","Steady"};
-const char* lead_effects[3]={"Asks for raises more often.","Crew nights give +16 morale.","A missed raise hurts less."};
+const char* hand_traits[3]={ "Ambitious","Sociable","Steady" };
+const char* lead_effects[3]={ "Asks for raises more often.","Crew nights give +16 morale.","A missed raise hurts less." };
 struct hand {
     int id,since,away;
     struct person person;

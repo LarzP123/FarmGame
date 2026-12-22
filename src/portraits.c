@@ -1,13 +1,13 @@
 #ifndef PORTRAITS
 #define PORTRAITS
 /* The same pixel portrait and badges appear before and after a hire. */
-const char* eye_names[]={"Blue eyes","Green eyes","Hazel eyes","Brown eyes"};
-const char* hair_names[]={"Blond hair","Red hair","Chestnut hair","Brown hair","Black hair"};
-const char* roots[]={"Local family","German family","Irish family","French family","Ojibwe family","Lakota family"};
-const unsigned int eyes[]={COLRGB(52,123,222),COLRGB(27,141,83),COLRGB(155,118,40),COLRGB(91,49,27)};
-const unsigned int hair_colors[]={COLRGB(255,204,108),COLRGB(192,68,28),COLRGB(140,75,38),COLRGB(83,43,33),COLRGB(29,21,33)};
-const unsigned int complexions[]={0xfff3eb,0xffeee3,0xffecdf,0xffe7da,0xffe6d5,0xffe1cf,0xffdfca};
-const unsigned int coats[]={COLRGB(181,65,41),COLRGB(46,133,81),COLRGB(180,107,22),COLRGB(110,74,156),COLRGB(42,94,154),COLRGB(160,48,88)};
+const char* eye_names[]={ "Blue eyes","Green eyes","Hazel eyes","Brown eyes" };
+const char* hair_names[]={ "Blond hair","Red hair","Chestnut hair","Brown hair","Black hair" };
+const char* roots[]={ "Local family","German family","Irish family","French family","Ojibwe family","Lakota family" };
+const unsigned int eyes[]={ COLRGB(52,123,222),COLRGB(27,141,83),COLRGB(155,118,40),COLRGB(91,49,27) };
+const unsigned int hair_colors[]={ COLRGB(255,204,108),COLRGB(192,68,28),COLRGB(140,75,38),COLRGB(83,43,33),COLRGB(29,21,33) };
+const unsigned int complexions[]={ 0xfff3eb,0xffeee3,0xffecdf,0xffe7da,0xffe6d5,0xffe1cf,0xffdfca };
+const unsigned int coats[]={ COLRGB(181,65,41),COLRGB(46,133,81),COLRGB(180,107,22),COLRGB(110,74,156),COLRGB(42,94,154),COLRGB(160,48,88) };
 const unsigned int native_skin[3]={ COLRGB(176,116,78),COLRGB(160,102,66),COLRGB(188,130,90) };
 unsigned int shade(unsigned int c) { return ((c&0xfcfcfc)>>2)*3; }
 
@@ -192,15 +192,17 @@ const char* disposition(const struct person* p,int age,int bond) {
 /* the main traits' pictures. What each one does is worked out from the same numbers the game uses */
 #define MAINTRAITS (KIDTRAITS+3+FARMERTRAITS+3)
 struct main_trait { const char* name;int icon;unsigned int color; };
+/* Begin comma spacing override so lots of rows fit on a line */
 const struct main_trait main_traits[MAINTRAITS]={
-    { "Hard-working",ICONHAMMER,GREEN },{ "Lazy",ICONZZZ,ORANGE },{ "Clever",ICONCANDLE,YELLOW },
-    { "Restless",ICONCOMPASS,CYAN },{ "Homebody",ICONHOUSE,GOLD },{ "Strong",ICONWEIGHT,GREEN },
-    { "Bookish",ICONBOOK,WHITE },{ "Mischievous",ICONIMP,RED },{ "Charming",ICONFLOWER,MAGENTA },
-    { "Ambitious",ICONARROW,GREEN },{ "Sociable",ICONPEOPLE,CYAN },{ "Steady",ICONANCHOR,GOLD },
-    { "Kindly",ICONHEART,RED },{ "Stern",ICONFROWN,ORANGE },{ "Thrifty",ICONCOIN,GOLD },
-    { "Jolly",ICONSMILE,YELLOW },{ "Stubborn",ICONROCK,GRAY },{ "Pious",ICONCROSS,WHITE },
-    { "Spirited",ICONFLAME,ORANGE },{ "Musical",ICONNOTE,CYAN },{ "Quick-witted",ICONCANDLE,YELLOW }
+    { "Hard-working",ICONHAMMER,GREEN }, { "Lazy",ICONZZZ,ORANGE }, { "Clever",ICONCANDLE,YELLOW },
+    { "Restless",ICONCOMPASS,CYAN }, { "Homebody",ICONHOUSE,GOLD }, { "Strong",ICONWEIGHT,GREEN },
+    { "Bookish",ICONBOOK,WHITE }, { "Mischievous",ICONIMP,RED }, { "Charming",ICONFLOWER,MAGENTA },
+    { "Ambitious",ICONARROW,GREEN }, { "Sociable",ICONPEOPLE,CYAN }, { "Steady",ICONANCHOR,GOLD },
+    { "Kindly",ICONHEART,RED }, { "Stern",ICONFROWN,ORANGE }, { "Thrifty",ICONCOIN,GOLD },
+    { "Jolly",ICONSMILE,YELLOW }, { "Stubborn",ICONROCK,GRAY }, { "Pious",ICONCROSS,WHITE },
+    { "Spirited",ICONFLAME,ORANGE }, { "Musical",ICONNOTE,CYAN }, { "Quick-witted",ICONCANDLE,YELLOW }
 };
+/* End comma spacing override */
 const char* crew_trait_text[3]={
     "Leading the crew, they ask for a raise every 3 years. Anybody else asks every 5.",
     "Leading the crew, a night at the tavern adds 16 morale. With anybody else it adds 10.",

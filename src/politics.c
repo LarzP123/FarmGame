@@ -472,13 +472,13 @@ const struct conflict_info conflict_table[CONFLICTKINDS]={
 /* how the South leaving went */
 #define SPLITNONE 0
 #define SPLITWAR 1
-#define CUBA_SPAIN 0
-#define CUBA_FREE 1
-#define CUBA_US 2
-#define CUBA_CSA 3
-#define ROUTE_UTAH 0
-#define ROUTE_WISCONSIN 1
-#define ROUTE_MEXICO 2
+#define CUBASPAIN 0
+#define CUBAFREE 1
+#define CUBAUS 2
+#define CUBACSA 3
+#define ROUTEUTAH 0
+#define ROUTEWISCONSIN 1
+#define ROUTEMEXICO 2
 #define SPLITPEACE 2
 #define SPLITDEAL 3     /* a last-minute deal and they came back */
 #define SPLITNORTH 4    /* New England left instead */
@@ -804,7 +804,7 @@ int conflict_possible(int kind,int year) {
         case CWOUNDED: { return nation.owner[REGSD]==OWNERUS; }
         case CMEXICO2: { return nation.owner[REGNM]==OWNERMEXICO&&nation.owner[REGTX]==OWNERUS; }
         case CTRENT: { return nation.canada==CANADABRITISH&&war_going(CCIVIL)>=0; }
-        case CSPAIN: { return nation.cuba==CUBA_SPAIN; }
+        case CSPAIN: { return nation.cuba==CUBASPAIN; }
         case CPHILIPPINE: { return war_won(CSPAIN); }
         case CBORDER: { return nation.owner[REGNM]==OWNERUS&&nation.owner[REGTX]==OWNERUS; }
         case CCANADA: { return europe_at_war()&&war_going(CWORLDWAR)<0&&!nation.tried[CWORLDWAR]&&nation.canada==CANADABRITISH; }
@@ -900,9 +900,9 @@ void conflict_finish(int slot,int year,int outcome) {
         case CMAINE: case CFRANCE: case CBARBARY: case CBARBARY2: { break; }
         case CSPAIN: {
             if (outcome==OUTWON) {
-                nation.cuba=CUBA_FREE;
+                nation.cuba=CUBAFREE;
                 if (nation_roll(35,0)) {
-                    nation.cuba=CUBA_US;
+                    nation.cuba=CUBAUS;
                     said="Spain ceded Cuba, Puerto Rico and the Philippines to the US. Congress voted to keep Cuba as a territory.";
                 }
             }
@@ -1333,8 +1333,8 @@ void nation_lands(int year) {
     }
     if (nation.happened[THINGGULFPACT]&&count_owned(OWNERSOUTH)>0&&war_going(CCIVIL)<0) {
         int since=year-nation.happened[THINGGULFPACT];
-        if (since==9&&nation.cuba==CUBA_SPAIN&&war_going(CSPAIN)<0&&nation_roll(60,0)) {
-            nation.cuba=CUBA_CSA;
+        if (since==9&&nation.cuba==CUBASPAIN&&war_going(CSPAIN)<0&&nation_roll(60,0)) {
+            nation.cuba=CUBACSA;
             nation_say("Havana Treaty",GOLD,1,"British lenders financed a Confederate purchase of Cuba from Spain. British ships now have guaranteed access to Havana.",NULL,NULL,NULL);
         }
         if (since==12&&nation.owner[REGTX]==OWNERSOUTH&&nation_roll(65,0)) {
@@ -1346,12 +1346,12 @@ void nation_lands(int year) {
             nation_say("Monterrey Treaty",GOLD,1,"Mexico surrendered Nuevo Leon and Coahuila after a second border crisis. Britain secured rail concessions through the new Confederate territory.",NULL,NULL,NULL);
         }
     }
-    if (year==1894&&count_owned(OWNERSOUTH)>0&&war_going(CCIVIL)<0&&nation.cuba==CUBA_SPAIN&&nation_roll(29,0)) {
-        nation.cuba=CUBA_CSA;
+    if (year==1894&&count_owned(OWNERSOUTH)>0&&war_going(CCIVIL)<0&&nation.cuba==CUBASPAIN&&nation_roll(29,0)) {
+        nation.cuba=CUBACSA;
         nation_say("Cuba",GOLD,1,"Confederate sugar merchants financed a treaty with Spain. Cuba is now a Confederate territory.",NULL,NULL,NULL);
     }
-    if (year>=1902&&nation.cuba==CUBA_SPAIN&&war_going(CSPAIN)<0&&nation_roll(20,0)) {
-        nation.cuba=CUBA_FREE;
+    if (year>=1902&&nation.cuba==CUBASPAIN&&war_going(CSPAIN)<0&&nation_roll(20,0)) {
+        nation.cuba=CUBAFREE;
         nation_say("Cuba",GOLD,1,"Spain withdrew its garrison from Havana. Cuba is independent.",NULL,NULL,NULL);
     }
     /* if Mexico kept the Southwest, California might break away, and Mexico might sell */
@@ -1950,10 +1950,10 @@ void nation_step(struct effect** effects,int year,int cotton_pct) {
     if (year==1846&&!nation_history) {
         int route=rand_range(1,100);
         if (route<=14) {
-            nation.settlement_route=ROUTE_WISCONSIN;
+            nation.settlement_route=ROUTEWISCONSIN;
             nation_say("Wisconsin settlement",GOLD,1,"A group of Mormon families split from the westbound party and settled in Wisconsin.",NULL,NULL,NULL);
         } else if (route<=25) {
-            nation.settlement_route=ROUTE_MEXICO;
+            nation.settlement_route=ROUTEMEXICO;
             nation_say("Chihuahua settlement",GOLD,1,"A party of Mormon families turned south. They founded a farming colony in northern Mexico.",NULL,NULL,NULL);
         }
     }

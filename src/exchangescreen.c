@@ -331,7 +331,7 @@ void gui_exchange_view(struct game* game,int view) {
 
 void gui_exchange(struct game* game,int view) {
     static char texts[4][60];
-    int n,dollars,stock=exchange.pick_stock,good=exchange.pick_good,shares[4]={1,5,1,5};
+    int n,dollars,stock=exchange.pick_stock,good=exchange.pick_good,shares[4]={ 1,5,1,5 };
     if (!gfx_present()) { return; }
     ui_screen("Futures Market",GOLD);
     for (n=0;n<EXCHOPTIONS;n++) {
@@ -359,7 +359,7 @@ int trade_shares(struct game* game,int stock,int lots) {
 
 /* does what a button says, tells you what happened and puts it in the History */
 void exchange_trade(struct game* game,int view,int pick) {
-    const int sizes[EXCHOPTIONS]={0,0,0,1,10,-1,-10,0};
+    const int sizes[EXCHOPTIONS]={ 0,0,0,1,10,-1,-10,0 };
     char text[200],name[60];
     const char *why;
     int good=exchange.pick_good,stock=exchange.pick_stock,loads=sizes[pick],lots,price;

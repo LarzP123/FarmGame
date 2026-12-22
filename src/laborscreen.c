@@ -372,9 +372,9 @@ void say_workers_change(int pick) {
 /* Both menus use the same choices. Preview each plan with the current
    machinery and crew, then restore the existing setting before waiting. */
 int choose_school_plan(struct game* g,struct kid* kid,int* ans,char* result) {
-    const int ages[]={14,12,10,8,5,0};
-    const char* options[]={"Back","School through 13","Farm from age 12","Farm from age 10","Farm from age 8","No school, farm from 5","Use family plan"};
-    const char* notes[7]={"Keep the current plan."};
+    const int ages[]={ 14,12,10,8,5,0 };
+    const char* options[]={ "Back","School through 13","Farm from age 12","Farm from age 10","Farm from age 8","No school, farm from 5","Use family plan" };
+    const char* notes[7]={ "Keep the current plan." };
     char detail[6][110],text[600];
     int n,pick,year=g->year+1,farms=count_farms(g->farms),count=kid?6:5;
     int *setting=kid?&kid->farm_age:&labor.farm_age,old=*setting;

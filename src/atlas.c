@@ -137,8 +137,8 @@ int group_at(int x,int y,int year) {
         dx=(u-s->x)*100/s->wide;dy=(v-s->y)*100/s->high;
         if (dx*dx+dy*dy<=size*size) { return s->group; }
     }
-    if (year>=1846&&nation.settlement_route==ROUTE_WISCONSIN&&abs_val(u-245)+abs_val(v-100)<smaller(15,4+(year-1846)/3)) { return GRPMORMON; }
-    if (year>=1846&&nation.settlement_route==ROUTE_MEXICO&&abs_val(u-148)+abs_val(v-259)<smaller(18,5+(year-1846)/3)) { return GRPMORMON; }
+    if (year>=1846&&nation.settlement_route==ROUTEWISCONSIN&&abs_val(u-245)+abs_val(v-100)<smaller(15,4+(year-1846)/3)) { return GRPMORMON; }
+    if (year>=1846&&nation.settlement_route==ROUTEMEXICO&&abs_val(u-148)+abs_val(v-259)<smaller(18,5+(year-1846)/3)) { return GRPMORMON; }
     /* the plains fill in with French farmers if France or Louisiana kept them */
     if (french_land(REGIA)&&abs_val(u-215)+abs_val(v-150)<smaller(58,10+(year-1800)/2)) { return GRPFRENCH; }
     if (v>=211&&u<196) { return GRPSPANISH; }
@@ -160,47 +160,49 @@ int group_at(int x,int y,int year) {
 #define CITYNAMES 11 /* names on the map at once, so they don't pile up */
 const int city_years[CITYYEARS]={ 1800,1830,1860,1890,1920 };
 struct city { const char* name;int x,y,people[CITYYEARS]; }; /* thousands of people */
+/* Begin comma spacing override so lots of rows fit on a line */
 const struct city cities[CITIES]={
-    { "New York",364,112,{ 60,240,1170,2500,5620 } },
-    { "Philadelphia",358,121,{ 62,160,565,1050,1820 } },
-    { "Boston",380,92,{ 25,61,178,450,750 } },
-    { "Baltimore",349,129,{ 27,81,212,434,734 } },
-    { "Charleston",336,193,{ 19,30,41,55,68 } },
-    { "New Orleans",260,228,{ 8,46,169,242,387 } },
-    { "Cincinnati",294,140,{ 1,25,161,297,401 } },
-    { "Louisville",286,149,{ 0,10,68,161,235 } },
-    { "St. Louis",254,148,{ 1,6,161,452,773 } },
-    { "Chicago",270,116,{ 0,0,112,1100,2700 } },
-    { "Detroit",301,108,{ 1,2,46,206,994 } },
-    { "Cleveland",311,115,{ 0,1,43,261,797 } },
-    { "Pittsburgh",324,123,{ 2,15,78,344,588 } },
-    { "Buffalo",328,99,{ 0,9,81,256,507 } },
-    { "Milwaukee",267,106,{ 0,0,45,204,457 } },
-    { "Minneapolis",231,90,{ 0,0,6,298,615 } },
-    { "Kansas City",223,144,{ 0,0,4,171,425 } },
-    { "Omaha",213,124,{ 0,0,2,140,192 } },
-    { "Denver",150,136,{ 0,0,5,107,256 } },
-    { "San Francisco",24,131,{ 0,0,57,299,507 } },
-    { "Los Angeles",46,172,{ 0,1,4,50,577 } },
-    { "Seattle",50,43,{ 0,0,0,43,315 } },
-    { "Portland",43,61,{ 0,0,3,46,258 } },
-    { "Salt Lake City",103,120,{ 0,0,8,45,118 } },
-    { "Atlanta",301,189,{ 0,0,10,66,200 } },
-    { "Memphis",257,180,{ 0,1,23,64,162 } },
-    { "Richmond",347,146,{ 6,16,38,81,172 } },
-    { "Savannah",328,201,{ 5,7,22,43,83 } },
-    { "Mobile",276,220,{ 0,3,29,31,61 } },
-    { "San Antonio",193,234,{ 2,2,8,38,161 } },
-    { "Houston",218,231,{ 0,0,5,28,138 } },
-    { "Santa Fe",139,172,{ 5,5,5,6,7 } },
-    { "Montreal",357,68,{ 9,27,90,217,618 } },
-    { "Quebec",368,53,{ 8,20,51,63,95 } },
-    { "Toronto",323,93,{ 0,3,45,181,522 } },
-    { "Havana",330,284,{ 51,94,196,200,364 } },
-    { "Washington",347,133,{ 8,19,61,189,438 } },
-    { "Nashville",281,169,{ 0,6,17,76,118 } },
-    { "Birmingham",283,193,{ 0,0,0,26,179 } }
+    { "New York",364,112, { 60,240,1170,2500,5620 } },
+    { "Philadelphia",358,121, { 62,160,565,1050,1820 } },
+    { "Boston",380,92, { 25,61,178,450,750 } },
+    { "Baltimore",349,129, { 27,81,212,434,734 } },
+    { "Charleston",336,193, { 19,30,41,55,68 } },
+    { "New Orleans",260,228, { 8,46,169,242,387 } },
+    { "Cincinnati",294,140, { 1,25,161,297,401 } },
+    { "Louisville",286,149, { 0,10,68,161,235 } },
+    { "St. Louis",254,148, { 1,6,161,452,773 } },
+    { "Chicago",270,116, { 0,0,112,1100,2700 } },
+    { "Detroit",301,108, { 1,2,46,206,994 } },
+    { "Cleveland",311,115, { 0,1,43,261,797 } },
+    { "Pittsburgh",324,123, { 2,15,78,344,588 } },
+    { "Buffalo",328,99, { 0,9,81,256,507 } },
+    { "Milwaukee",267,106, { 0,0,45,204,457 } },
+    { "Minneapolis",231,90, { 0,0,6,298,615 } },
+    { "Kansas City",223,144, { 0,0,4,171,425 } },
+    { "Omaha",213,124, { 0,0,2,140,192 } },
+    { "Denver",150,136, { 0,0,5,107,256 } },
+    { "San Francisco",24,131, { 0,0,57,299,507 } },
+    { "Los Angeles",46,172, { 0,1,4,50,577 } },
+    { "Seattle",50,43, { 0,0,0,43,315 } },
+    { "Portland",43,61, { 0,0,3,46,258 } },
+    { "Salt Lake City",103,120, { 0,0,8,45,118 } },
+    { "Atlanta",301,189, { 0,0,10,66,200 } },
+    { "Memphis",257,180, { 0,1,23,64,162 } },
+    { "Richmond",347,146, { 6,16,38,81,172 } },
+    { "Savannah",328,201, { 5,7,22,43,83 } },
+    { "Mobile",276,220, { 0,3,29,31,61 } },
+    { "San Antonio",193,234, { 2,2,8,38,161 } },
+    { "Houston",218,231, { 0,0,5,28,138 } },
+    { "Santa Fe",139,172, { 5,5,5,6,7 } },
+    { "Montreal",357,68, { 9,27,90,217,618 } },
+    { "Quebec",368,53, { 8,20,51,63,95 } },
+    { "Toronto",323,93, { 0,3,45,181,522 } },
+    { "Havana",330,284, { 51,94,196,200,364 } },
+    { "Washington",347,133, { 8,19,61,189,438 } },
+    { "Nashville",281,169, { 0,6,17,76,118 } },
+    { "Birmingham",283,193, { 0,0,0,26,179 } }
 };
+/* End comma spacing override */
 int map_cities=1; /* 1 when the maps show the cities */
 
 /* thousands of people in a city in a year, on a line between the years it was counted */

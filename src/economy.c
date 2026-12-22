@@ -1044,7 +1044,7 @@ void market_report_menu(struct market* market,struct crop* crops,struct effect* 
 
     while (*ans!=1) {
         ui_wait(ans);
-        if (*ans==1) { if (watching) { watch_report_view=view; }break; }
+        if (*ans==1) { if (watching) { watch_report_view=view; } break; }
         if (*ans==ANSEND) { watch_to_end=1;break; }
         if (*ans==ANSMENU) { watch_quit=1;break; }
         /* a good's picture, or its number typed in */

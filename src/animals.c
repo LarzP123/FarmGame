@@ -23,8 +23,9 @@ struct animal_info {
     const char* about;
     const char* rows[ANIMALROWS];
 };
+/* Begin comma spacing override so lots of rows fit on a line */
 const struct animal_info animal_table[ANIMALKINDS+1]={
-    { "Empty",0,0,0,GRAY,GRAY,"",{ "","","","","","","","","" } },
+    { "Empty",0,0,0,GRAY,GRAY,"", { "","","","","","","","","" } },
     { "Hen",3,0,3,WHITE,RED,"Eats bugs and scraps, so feeding one is free.",
         { "........o...",".......XXo..",".X.....XX...",".XX...XXX...",".XXXXXXXX...","..XXXXXXX...","...XXXXX....",".....o.o....","....oo.oo..." } },
     { "Pig",9,1,8,MAGENTA,BLACK,"Eats anything. Mostly your corn.",
@@ -34,6 +35,7 @@ const struct animal_info animal_table[ANIMALKINDS+1]={
     { "Camel",110,2,18,GOLD,BROWN,"The Army is done with it. Most of them freeze their first winter.",
         { "....X.....XX","...XXX....XX","..XXXXX..XX.",".XXXXXXXXXX.",".XXXXXXXXX..",".XXXXXXXX...",".X.X..X.X...",".X.X..X.X...",".o.o..o.o..." } }
 };
+/* End comma spacing override */
 
 void draw_animal(int x,int y,int scale,int kind) {
     int row,col;
@@ -236,7 +238,7 @@ void animals_menu(struct game* g,int* ans) {
             if (!town_spend(g,ORCHARDCOST,JOBSHOPKEEPERS)) { continue; }
             life.orchard=1;book_rest("Orange trees");town_result("You planted orange trees. Everybody in town says you're crazy.");
             if (rand_range(1,12)==1) {
-                const char* omen[]={"Plant by the barn","Try the old spring"};
+                const char* omen[]={ "Plant by the barn","Try the old spring" };
                 if (menu_screen("The drover's dream","He saw golden fruit under snow, beside the warm spring. He insists you plant there.",omen,NULL,2,ans)==2) { life.orchard=2; }
             }
         }

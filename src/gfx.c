@@ -357,8 +357,8 @@ They're only in the GUI. The terminal asks the same questions it always did.
 
 /* More opens the working menus at the farmhouse and read-only pages mid-task. */
 const char* tab_labels[TABCOUNT]={ "","This Year","Farms","Prices","Bank","Nation","Pay & school","Shipping","History","Workers","Futures Market" };
-const int more_tabs[MORECOUNT]={TABTHISYEAR,TABTRADE,TABBANK,TABNATION,TABSHIPPING,TABLABOR};
-const int more_actions[MORECOUNT]={TOWNREPORT,TOWNTRADE,TOWNBANK,TOWNNATION,TOWNSHIP,3};
+const int more_tabs[MORECOUNT]={ TABTHISYEAR,TABTRADE,TABBANK,TABNATION,TABSHIPPING,TABLABOR };
+const int more_actions[MORECOUNT]={ TOWNREPORT,TOWNTRADE,TOWNBANK,TOWNNATION,TOWNSHIP,3 };
 const char* more_labels[MORECOUNT]={ "Year Report","Futures Market","Bank","Nation & weather","Shipping","Pay & school" };
 const char* more_details[MORECOUNT]={ "Costs, news and charts","Trade goods and shares","Money, interest, prices","Maps, taxes and rain","Routes and freight teams","Wages and family plans" };
 int ui_at_town=0,ui_back=0;
@@ -400,9 +400,9 @@ void watch_next_button(void) {
 
 /* Stable positions even for a long event title or a translated label. */
 void ui_tab_bar() {
-    const int tabs[]={TABHOME,TABTHISYEAR,TABFARMS,TABMARKET,TABWORKERS,TABHISTORY,MORECODE};
-    const int play_widths[]={196,100,76,84,80,84,96};
-    const int watch_widths[]={114,88,60,68,76,74,96};
+    const int tabs[]={ TABHOME,TABTHISYEAR,TABFARMS,TABMARKET,TABWORKERS,TABHISTORY,MORECODE };
+    const int play_widths[]={ 196,100,76,84,80,84,96 };
+    const int watch_widths[]={ 114,88,60,68,76,74,96 };
     const int* widths=watching?watch_widths:play_widths;
     int i,n,tab,x=UILEFT,selected;
     const char *label;
@@ -667,7 +667,7 @@ void ui_wait(int* ans) {
         if (code==MORECODE||(ui_at_town&&code==8)) {
             code=ui_more_pick(ans);
             *ans=code;
-            if (!code) { if (ui_at_town) { say("Back at the farmhouse. What do: "); }continue; }
+            if (!code) { if (ui_at_town) { say("Back at the farmhouse. What do: "); } continue; }
         }
         if (code<=TABCODE&&code>TABCODE-TABCOUNT) {
             ui_show_tab(TABCODE-code==ui_tab?TABHOME:TABCODE-code);

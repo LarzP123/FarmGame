@@ -60,8 +60,8 @@ void welcome_baby(struct game* g,int* ans) {
 /* Resolve a duel as a simultaneous three-way choice. A tell is usually
    reliable. The player can always settle without risking an injury. */
 int showdown(struct game* g,int* ans) {
-    const char* moves[]={"Settle and pay support","Draw  (beats Feint)","Feint  (beats Wait)","Wait  (beats Draw)"};
-    const char* signs[]={"Draw","Feint","Wait"};
+    const char* moves[]={ "Settle and pay support","Draw  (beats Feint)","Feint  (beats Wait)","Wait  (beats Draw)" };
+    const char* signs[]={ "Draw","Feint","Wait" };
     struct event_info event;
     int guess=rand_range(0,2),move=rand_range(1,100)<=70?guess:(guess+rand_range(1,2))%3,pick;
     char text[260];
@@ -82,10 +82,10 @@ void tavern_baby(struct game* g,int* ans) {
     int i=life.pending,pick,can_marry;
     struct contact* c;
     struct event_info event;
-    const char* options[3]={"Agree to support","Refuse and face her father","Agree to a hurried wedding"};
+    const char* options[3]={ "Agree to support","Refuse and face her father","Agree to a hurried wedding" };
     char text[280];
     if (i<0) { return; }
-    life.pending=NO_PERSON;
+    life.pending=NOPERSON;
     c=&life.town[i];
     if (house.married&&house.partner==i) {
         if (!labor.baby_due&&crew_space()&&labor.kid_count<MAXKIDS) { welcome_baby(g,ans); }
@@ -126,13 +126,13 @@ void pay_support(struct game* g) {
     }
 }
 
-const char* suitors[]={"Albert","Frank","George","Roy","James","Henry",
+const char* suitors[]={ "Albert","Frank","George","Roy","James","Henry",
     "Hans","Ludwig","Wilhelm","Otto","Jakob","Ernst",
     "Patrick","Michael","Seamus","Brendan","Cormac","Owen",
     "Henri","Marcel","Pierre","Jean","Louis","Jules"};
 int courtship(struct game* g,struct kid* k,int* ans) {
     struct event_info e;
-    const char* options[]={"Invite them to supper","Let her decide","Object to the match"};
+    const char* options[]={ "Invite them to supper","Let her decide","Object to the match" };
     char text[260];
     int choice;
     if (k->kin||!k->person.female||kid_age(k,g->year)<18||k->suitor<0) { return 0; }
@@ -204,7 +204,7 @@ void inherit_farm(struct game* g,int* ans) {
         k->kin=1;k->suitor=0;
     }
     for (i=0;i<LOCALS;i++) { new_contact(i,g->year,(life.town[i].name+3)%12); }
-    life.last_outing=0;life.trust=3;life.widowed=0;life.pending=NO_PERSON;
+    life.last_outing=0;life.trust=3;life.widowed=0;life.pending=NOPERSON;
     life.dad=0;
     /* their cousins are other people. The ones who work here stay as workers */
     for (i=0;i<COUSINS;i++) { new_cousin(i,g->year); }
