@@ -180,29 +180,61 @@ struct farm* farm_with_oil(struct game* game) {
 
 /* ─── showing an event ──────────────────────────────────────────── */
 
+void event_brief(void);
+void portrait(int x,int y,int s,const struct person* p,int year,int bond);
+const struct person* event_speaker=NULL; /* somebody talking to you in an event, and what they say */
+const char* event_speech=NULL;
+#include "outcome.c"
+int event_portrait(int x,int y);
+
 void gui_event(const struct event_info* event,const char* text,const char** options,int option_count) {
-    int n,text_bottom;
+    int n,text_bottom,top=UITOP;
 
     if (!gfx_present()) { return; }
     ui_screen(event->name,event->color);
+    if (ui_step==0) { event_brief();top=188; }
 
     /* the event's picture goes in the corner, where every event puts it */
-    gfx_rect(SCREENW-UILEFT-100,UITOP,100,100,event->color);
-    gfx_rect_hatch(SCREENW-UILEFT-99,UITOP+1,98,98,event->color,6);
-    gfx_draw_big_char(SCREENW-UILEFT-90,UITOP+10,event->icon,10,event->color);
+    gfx_rect(SCREENW-UILEFT-100,top,100,100,event->color);
+    if (event_speaker!=NULL) {
+        /* they stand in the corner, and what they say comes out in a bubble */
+        gfx_rect_fill(SCREENW-UILEFT-99,top+1,98,98,NAVY);
+        portrait(SCREENW-UILEFT-92,top+2,5,event_speaker,history_year,-1);
+        n=8*(int)my_strlen(event_speech)+28;
+        gfx_rect_fill(SCREENW-UILEFT-124-n,top+22,n,34,WHITE);
+        gfx_rect_fill(SCREENW-UILEFT-126-n,top+26,n+4,26,WHITE);
+        for (n=0;n<14;n++) { gfx_hline(SCREENW-UILEFT-122,SCREENW-UILEFT-108+n-4,top+50-n,WHITE); }
+        gfx_draw_raw(SCREENW-UILEFT-138-8*(int)my_strlen(event_speech),top+35,event_speech,BLACK);
+        text_bottom=gfx_draw_wrapped(UILEFT,top+72,76,text,WHITE);
+        if (text_bottom<top+100) { text_bottom=top+100; }
+        for (n=0;n<option_count;n++) { add_button(UILEFT,text_bottom+10+n*UIROW,SCREENW-2*UILEFT-120,UIBUTTONH,(char*)options[n],n+1,0,0); }
+        ui_hint("Choose an answer to continue the harvest. The tabs let you check your farm first.");
+        return;
+    }
+    if (!event_portrait(SCREENW-UILEFT-100,top)) {
+        gfx_rect_hatch(SCREENW-UILEFT-99,top+1,98,98,event->color,6);
+        gfx_draw_big_char(SCREENW-UILEFT-90,top+10,event->icon,10,event->color);
+    }
 
-    text_bottom=gfx_draw_wrapped(UILEFT,UITOP,76,text,WHITE);
-    if (text_bottom<UITOP+100) { text_bottom=UITOP+100; }
+    text_bottom=gfx_draw_wrapped(UILEFT,top,76,text,WHITE);
+    if (text_bottom<top+100) { text_bottom=top+100; }
     /* event choices can be long, so these buttons go most of the way across */
     for (n=0;n<option_count;n++) { add_button(UILEFT,text_bottom+10+n*UIROW,SCREENW-2*UILEFT-120,UIBUTTONH,(char*)options[n],n+1,0,0); }
-    ui_hint("News from around the county");
+    ui_hint("Choose an answer to continue the harvest. The tabs let you check your farm first.");
 }
 
 /* shows the event in the terminal and GUI. Returns which option they picked */
+void remember_event_text(const char* text) {
+    int i;
+    char* d=history_at(history_count-1)->detail;
+    for(i=0;i<399&&text[i];i++) { d[i]=text[i]=='\n'?' ':text[i]; }
+    d[i]='\0';
+}
 int show_event(const struct event_info* event,const char* text,const char** options,int option_count,int* ans) {
     char prompt[300];
     int n;
 
+    if (option_count>1) { outcome_show(ans); }
     prompt[0]='\0';
     for (n=0;n<option_count;n++) {
         if (n>0) { text_add(prompt,", "); }
@@ -212,7 +244,13 @@ int show_event(const struct event_info* event,const char* text,const char** opti
 
     say("\n*** ");say(event->name);say(" ***\n");
     say(text);say("\n");
-    if (option_count==1) { history_add(GRAY,tr(event->name)); }
+    if (option_count==1) {
+        char *story=history_story;
+        history_tell(text);
+        history_story=NULL;history_add(GRAY,tr(event->name));history_story=story;
+        remember_event_text(text);
+        if (outcome.open) { return 1; } /* the outcome screen is about to say it */
+    }
     /* news that only needs an OK waits for the Year Report, so it doesn't stop you every time */
     if (option_count==1&&year_news_add(event->name,event->color,text)) { return 1; }
     /* nobody's there to pick in a Just Watch game, so the farm passes on everything */
@@ -238,6 +276,8 @@ int show_event(const struct event_info* event,const char* text,const char** opti
         prompt[0]='\0';
         text_add(prompt,tr(event->name));text_add(prompt,": ");text_add(prompt,tr(options[*ans-1]));
         history_add(event->color,prompt);
+        remember_event_text(text);
+        outcome_start(tr(event->name),event->icon,event->color,tr(options[*ans-1]));
     }
     return *ans;
 }
@@ -325,7 +365,7 @@ void event_snake_oil(struct game* game,const struct event_info* event,int* ans,c
     if (show_event(event,text,option_snake_oil,2,ans)==1) {
         game->money-=20;
         text[0]='\0';
-        switch (rand_range(1,3)) {
+        switch (rand_range(1,labor.hired?3:2)) {
             case 1: {
                 text_add(text,"You poured it on ");say_farm(text,farm);text_add(text,". It actually worked! It will make double this year.");
                 game->effects=add_effect(game->effects,EFFECTHARVEST,1,200,farm->name,"Miracle Tonic");
@@ -333,7 +373,7 @@ void event_snake_oil(struct game* game,const struct event_info* event,int* ans,c
             }
             case 2: { text_add(text,"It was swamp water. The man in the fancy hat is long gone.");break; }
             default: {
-                text_add(text,"Your farm hands drank it instead. They all took the year off. Farms cost $5 more to run this year.");
+                text_add(text,"Your farm workers drank it instead. They all took the year off. Farms cost $5 more to run this year.");
                 game->effects=add_effect(game->effects,EFFECTEXPENSES,1,5,ALLTARGETS,"Tonic Hangover");
                 break;
             }
@@ -679,7 +719,7 @@ void event_railroad_right_of_way(struct game* game,const struct event_info* even
 
 void event_homestead_act(struct game* game,const struct event_info* event,int* ans,char* text) {
     if (count_farms(game->farms)>=MAXFARMS) {
-        text_add(text,"Congress passed the Homestead Act. You got a free farm out west, but you already have a farm for every letter. You sold the claim.");
+        text_add(text,"Congress passed the Homestead Act. Your farm is already at its limit, so you sold the claim.");
         get_paid(game,text,50);
         tell_event(event,text,ans);
         return;
@@ -707,14 +747,13 @@ void event_squatters(struct game* game,const struct event_info* event,int* ans,c
 
 const char* option_neighbor[]={ "Buy their farm for $25","Wave goodbye" };
 void event_neighbor_moving(struct game* game,const struct event_info* event,int* ans,char* text) {
+    if (count_farms(game->farms)>=MAXFARMS) {
+        text_add(text,"Your neighbors are moving west. With all your land to tend, you helped them pack and waved goodbye.");
+        tell_event(event,text,ans);
+        return;
+    }
     text_add(text,"Your neighbors are moving out west in a hurry. They'll sell you their farm for $25.");
     if (show_event(event,text,option_neighbor,2,ans)==1) {
-        if (count_farms(game->farms)>=MAXFARMS) {
-            text[0]='\0';
-            text_add(text,"You already have a farm for every letter of the alphabet. You helped them pack instead.");
-            tell_event(event,text,ans);
-            return;
-        }
         game->money-=25;
         game->farms=add_farm(game->farms);
     }
@@ -779,8 +818,14 @@ void event_new_pumpkins(struct game* game,const struct event_info* event,int* an
 }
 
 void event_new_tobacco(struct game* game,const struct event_info* event,int* ans,char* text) {
-    text_add(text,"People in the city can't get enough Tobacco. A buyer is paying top dollar.");
-    tell_new_crop(event,ans,text,discover_crop(game,"Tobacco",2,1,65,OLIVE));
+    struct crop *crop;
+    int n=0;
+    for (crop=game->crops;crop!=NULL&&!same_text(crop->name,"Tobacco");crop=crop->next_crop) { n++; }
+    if (crop==NULL) { return; }
+    text_add(text,"Everybody in town wants cigars all of a sudden. Demand for Tobacco goes way up for 3 years.");
+    crop->taste=smaller(crop->taste+2,14);
+    game->effects=add_effect(game->effects,EFFECTDEMAND,3,150,n,"Cigar Craze");
+    tell_event(event,text,ans);
 }
 
 /* the market */
@@ -843,7 +888,7 @@ void event_cholera(struct game* game,const struct event_info* event,int* ans,cha
 }
 
 void event_civil_war(struct game* game,const struct event_info* event,int* ans,char* text) {
-    text_add(text,"The Civil War has started. The armies need food, so demand for everything is up for 4 years. But lots of farm hands left to fight, so farms cost $3 more to run.");
+    text_add(text,"The Civil War has started. The armies need food, so demand for everything is up for 4 years. But lots of farm workers left to fight, so farms cost $3 more to run.");
     game->effects=add_effect(game->effects,EFFECTDEMAND,4,130,ALLTARGETS,"Civil War");
     game->effects=add_effect(game->effects,EFFECTEXPENSES,4,3,ALLTARGETS,"Civil War");
     tell_event(event,text,ans);
@@ -862,8 +907,9 @@ void event_grange(struct game* game,const struct event_info* event,int* ans,char
 }
 
 void event_strike(struct game* game,const struct event_info* event,int* ans,char* text) {
-    text_add(text,"Your farm hands went on strike. You gave them a raise, so farms cost $5 more to run for 2 years.");
-    game->effects=add_effect(game->effects,EFFECTEXPENSES,2,5,ALLTARGETS,"Farm Hand Raise");
+    if (!labor.hired) { return; }
+    text_add(text,"Your farm workers went on strike. You gave them a raise, so farms cost $5 more to run for 2 years.");
+    game->effects=add_effect(game->effects,EFFECTEXPENSES,2,5,ALLTARGETS,"Worker Raise");
     tell_event(event,text,ans);
 }
 
@@ -1022,6 +1068,7 @@ void event_centennial(struct game* game,const struct event_info* event,int* ans,
 void event_patent_fire(struct game* game,const struct event_info* event,int* ans,char* text) {
     int n;
     for (n=0;n<ITEMCOUNT;n++) {
+        if (n==ITEMREAPER||n==ITEMTRACTOR) { continue; }
         if (!game->items.in_stock[n]&&game->items.arrive_year[n]!=0) { game->items.arrive_year[n]+=rand_range(3,8); }
     }
     text_add(text,"The Patent Office in Washington burned down. Inventors have to send in all of their drawings again, so new things are going to take longer to get here.");
@@ -1032,7 +1079,7 @@ void event_patent_fire(struct game* game,const struct event_info* event,int* ans
 
 void event_flu(struct game* game,const struct event_info* event,int* ans,char* text) {
     game->market->population-=game->market->population*6/100;
-    text_add(text,tr("A terrible flu is going around the whole world. The town lost a lot of people, and so many hands are sick that farms cost $3 more to run this year."));
+    text_add(text,tr("A terrible flu is going around the whole world. The town lost a lot of people, and so many workers are sick that farms cost $3 more to run this year."));
     game->effects=add_effect(game->effects,EFFECTEXPENSES,1,3,ALLTARGETS,"The Flu");
     tell_event(event,text,ans);
 }
@@ -1388,7 +1435,7 @@ const struct event_info events[EVENTCOUNT]={
     { "New Crop: Cotton",       '*',WHITE,   5,1800,LASTYEAR,1,NEEDCROPROOM,event_new_cotton },
     { "New Crop: Peanuts",      '*',BROWN,   8,1880,LASTYEAR,1,NEEDCROPROOM,event_new_peanuts },
     { "New Crop: Pumpkins",     '*',ORANGE,  5,1800,LASTYEAR,1,NEEDCROPROOM,event_new_pumpkins },
-    { "New Crop: Tobacco",      '*',OLIVE,   5,1800,LASTYEAR,1,NEEDCROPROOM,event_new_tobacco },
+    { "Cigar Craze",            '*',OLIVE,   5,1800,LASTYEAR,1,0,event_new_tobacco },
     /* the market */
     { "Cheap Imports",          '$',RED,    10,1800,LASTYEAR,0,NEEDNOTHING, event_cheap_imports },
     { "Army Contract",          '$',GREEN,  10,1800,LASTYEAR,0,NEEDNOTHING, event_army_contract },
@@ -1403,7 +1450,7 @@ const struct event_info events[EVENTCOUNT]={
     { "Civil War",              '!',RED,     0,1861,1861,1,NEEDPOLITICS, event_civil_war },
     { "Erie Canal",             '~',BLUE,    0,1825,1825,1,NEEDPOLITICS, event_canal },
     { "The Grange",             '*',GREEN,   0,1867,1867,1,NEEDNOTHING, event_grange },
-    { "Farm Hands Strike",      '!',RED,     8,1800,LASTYEAR,0,NEEDPOLITICS, event_strike },
+    { "Workers Strike",      '!',RED,     8,1800,LASTYEAR,0,NEEDPOLITICS, event_strike },
     { "Circus",                 '*',MAGENTA, 6,1800,LASTYEAR,0,NEEDNOTHING, event_circus },
     { "Big Wedding",            '*',YELLOW,  8,1800,LASTYEAR,0,NEEDNOTHING, event_big_wedding },
     /* things from the General Store */
@@ -1480,6 +1527,8 @@ void run_event(struct game* game,int event_n,int* ans) {
     text[0]='\0';
     game->event_counts[event_n]++;
     events[event_n].happen(game,&events[event_n],ans,text);
+    book_rest(events[event_n].name);
+    outcome_show(ans);
     gui_basic_utils(game->money,game->year);
 }
 

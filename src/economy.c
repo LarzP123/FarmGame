@@ -96,6 +96,7 @@ const char* news_flee[]={
 
 /* the county the planting screen reads its price guesses off of. There's only ever one game going */
 struct county* guess_county=NULL;
+struct market* guess_market=NULL; /* the game's town, for the Curves screen's machines */
 
 struct market* create_market() {
     struct market *market=(struct market*)mem_alloc(sizeof(struct market));
@@ -110,6 +111,7 @@ struct market* create_market() {
     market->history=NULL;
     mem_set(&market->county,0,sizeof(struct county));
     guess_county=&market->county;
+    guess_market=market;
     return market;
 }
 
@@ -209,6 +211,9 @@ void add_county_news(struct market* market,int first) {
 }
 
 /* Every crop gets sold. The whole county's supply and demand set this year's prices */
+/* Events such as hail already penalize individual farms via EFFECTHARVEST.
+   Use the unmodified season here to avoid charging for them twice. */
+int growing_percent=100;
 void market_harvest(struct market* market,struct farm* farms,struct crop* crops,struct effect* effects,int year) {
     struct county *county=&market->county;
     struct crop *crop_iter;
@@ -219,6 +224,7 @@ void market_harvest(struct market* market,struct farm* farms,struct crop* crops,
     market->news_count=0;
     for (crop_n=0;crop_n<early_count;crop_n++) { add_news(market,early_news[crop_n],"",""); }
     early_count=0;crop_n=0;
+    growing_percent=market->next_weather;
     market->weather=effect_percent(effects,EFFECTWEATHER,ALLTARGETS,market->next_weather);
     /* next year gets decided now, all over the country. Only the Almanac knows */
     weather_plan();
@@ -249,7 +255,7 @@ void market_harvest(struct market* market,struct farm* farms,struct crop* crops,
         old_price=crop_iter->price;
         good=good_for_crop(crop_iter);
         if (good!=NOGOOD) {
-            crop_iter->price=county->price[good];
+            crop_iter->price=old_price>0?(old_price*3+county->price[good]+2)/4:county->price[good];
             crop_iter->supply=bigger(1,(county->made[good]+50)/100);
             crop_iter->demand=bigger(1,(county->wanted[good]+50)/100);
         }
@@ -328,6 +334,7 @@ void market_plan_next_year(struct market* market,struct crop* crops) {
         if (crop_iter->taste<4) { crop_iter->taste=4; }
         if (crop_iter->taste>20) { crop_iter->taste=20; }
     }
+    county_tastes(county,crops);
 
     if (market->population/1000!=old_population/1000) {
         add_news(market,market->population>old_population?"The town grew past another 1000 people!":"The town shrank below another 1000 people.","","");
@@ -478,6 +485,12 @@ void print_ascii_bars(const char* label,int value,int max_val,char symbol) {
 }
 
 /* bushels as loads with one number after the dot, like 12.3. With with_sign it gets a + when it's more than 0 */
+/* "2.9" for 29, "-0.4" for -4 */
+void text_add_tenths(char* text,int tenths) {
+    if (tenths<0) { text_add(text,"-");tenths=-tenths; }
+    text_add_int(text,tenths/10);text_add(text,".");text_add_int(text,tenths%10);
+}
+
 void loads_text(char* out,int bushels,int with_sign) {
     char num_buf[12];
     out[0]='\0';
@@ -558,46 +571,24 @@ void print_townsfolk_table(struct county* county) {
 }
 
 /* which good the Curves screen shows */
-int curve_good=GOODCORN;
+#define MACHINECOUNT 5 /* the machines the makers in town make, makers.c's recipes */
+#define THINGCOUNT (GOODCOUNT+MACHINECOUNT) /* every good, then every machine. The Curves screen has a page for each */
+#define ICONCODE 100 /* clicking a good's picture on the Year Report's Curves gives ICONCODE plus which one */
+#define CURVEICONCODE (VIEWCODE-61) /* and in the Market tab, CURVEICONCODE minus which one */
+
+struct crop* shown_crops=NULL; /* the crops on the last graph, for what a farm gets paid */
+int curve_good=GOODCORN; /* the page the Curves screen is on, a good or GOODCOUNT and up for a machine */
+
+/* the goods page is in goods.c, after the machines */
+void print_curve_table(struct county* county);
+int gui_curve_graph(struct county* county);
+
 
 /* moves the Curves screen to the next good in town, or the one before with step -1 */
-void step_curve_good(struct county* county,int step) {
-    int n;
-    for (n=0;n<GOODCOUNT;n++) {
-        curve_good=(curve_good+step+GOODCOUNT)%GOODCOUNT;
-        if (county->have[curve_good]) { return; }
-    }
-}
-
 /* how much folks care what it costs */
 const char* give_about(int good) {
     if (good_table[good].tier==TIERINPUT) { return "Derived demand. Workshops buy it to make things, so demand depends on what those sell for."; }
     return give_text[good_table[good].give];
-}
-
-void print_curve_table(struct county* county) {
-    char text[20];
-    int point,n,good;
-    if (!county->have[curve_good]) { step_curve_good(county,1); }
-    good=curve_good;
-    say("\n");say(good_table[good].name);say(" supply and demand. Pick Curves again for the next good\n");
-    if (!county->curves_ready) { say("The curves show up after the next harvest.\n");return; }
-    print_column("Price",8);print_column("Demand",12);say("Supply\n");
-    for (point=CURVEPOINTS-1;point>=0;point--) {
-        text[0]='\0';text_add_char(text,'$');text_add_int(text,curve_price(good,point));print_raw_column(text,8);
-        loads_text(text,county->curve_buy[good][point],0);print_raw_column(text,12);
-        loads_text(text,county->curve_sell[good][point],0);print_text(text);
-        say("\n");
-    }
-    say("How the town found the price:");
-    for (n=0;n<CLEARROUNDS;n+=3) { print_text(" $");print_int(county->round_price[good][n]); }
-    print_text(" $");print_int(county->price[good]);print_text("\n");
-    say(give_about(good));say("\n");
-    for (n=0;n<JOBCOUNT;n++) {
-        if (job_table[n].makes==good&&county->monopoly[n]&&trust_name(county,n)!=NULL) {
-            print_text(trust_name(county,n));say(" ");say("makes all of it and");say(" ");say(trust_of(county,n)->about);say(".\n");
-        }
-    }
 }
 
 void print_market_graph(struct market* market,struct crop* crops,int graph) {
@@ -621,14 +612,7 @@ void print_market_graph(struct market* market,struct crop* crops,int graph) {
             print_ascii_graph(values,series,count,symbols,first_graph_year(market,count),"$");
             break;
         }
-        case 3: {
-            say("\nSupply (#) vs Demand (=) this year\n");
-            for (crop_iter=crops;crop_iter!=NULL;crop_iter=crop_iter->next_crop) {
-                print_ascii_bars(crop_iter->name,crop_iter->supply,max_val,'#');
-                print_ascii_bars("",crop_iter->demand,max_val,'=');
-            }
-            break;
-        }
+        case 3: { print_curve_table(&market->county);break; }
         case 4: {
             say("\nRival farms planting next year\n");
             for (crop_iter=crops;crop_iter!=NULL;crop_iter=crop_iter->next_crop) {
@@ -650,7 +634,6 @@ void print_market_graph(struct market* market,struct crop* crops,int graph) {
         }
         case 8: { print_goods_table(&market->county);break; }
         case 9: { print_townsfolk_table(&market->county);break; }
-        case 10: { print_curve_table(&market->county);break; }
         default: {
             say("\nFood Price Index (100 is normal)\n");
             count=market_history(market,FIELDFOOD,values);
@@ -665,7 +648,7 @@ void print_market_report(struct market* market,struct crop* crops,struct effect*
     int i,old_price;
 
     say("\n=== ");say("Year Report");say(" ===\n");
-    print_year_summary(year,money);
+    if (!watching) { print_year_summary(year,money); }
     say("Town Population: ");print_int(market->population);
     say("  Growth: ");print_int(market->growth/10);say(".");print_int(abs_val(market->growth%10));say("%");
     say("  Harvest: ");print_int(market->weather);say("%");
@@ -692,11 +675,16 @@ void print_market_report(struct market* market,struct crop* crops,struct effect*
 
 /* ─── GUI graphs ─────────────────────────────────────────────────── */
 
+int graph_high=GRAPHH; /* the goods page makes its graph shorter for a while, to fit all the icons under it */
+
 int graph_y(int value,int low,int high) {
-    return GRAPHTOP+GRAPHH-1-(value-low)*(GRAPHH-1)/(high-low);
+    return GRAPHTOP+graph_high-1-(value-low)*(graph_high-1)/(high-low);
 }
 
+int graph_least=1; /* graphs that start in 1800 have room for this many years, so they don't squeeze together as the years go by */
+
 int graph_x(int i,int point_count) {
+    if (point_count<graph_least) { point_count=graph_least; }
     return GRAPHLEFT+((point_count>1)?i*(GRAPHW-1)/(point_count-1):0);
 }
 
@@ -704,6 +692,8 @@ void gui_graph_frame(int low,int high,int tick,const char* title,const char* uni
     int value,y,x,label_x,year,year_step,label_step;
     char num_buf[12];
 
+    graph_least=(first_year==1800&&point_count>0)?GRAPHYEARS:1;
+    if (point_count<graph_least) { point_count=graph_least; }
     gfx_draw_string(GRAPHLEFT,GRAPHTOP-15,title,WHITE);
     gfx_rect(GRAPHLEFT,GRAPHTOP,GRAPHW,GRAPHH,WHITE);
     for (value=low;value<=high;value+=tick) {
@@ -763,39 +753,6 @@ void gui_crop_legend(struct crop* crops,int y) {
     }
 }
 
-void gui_supply_demand(struct crop* crops) {
-    struct crop *crop_iter;
-    int values[MAXCROPS*2];
-    int n=0,low,high,tick,group_w,bar_w,x,bar_top;
-    char num_buf[12];
-
-    for (crop_iter=crops;crop_iter!=NULL&&n<MAXCROPS;crop_iter=crop_iter->next_crop) {
-        values[n*2]=crop_iter->supply;
-        values[n*2+1]=crop_iter->demand;
-        n++;
-    }
-    graph_range(values,n*2,&low,&high,&tick);
-    gui_graph_frame(low,high,tick,"Supply (hatched) vs Demand (solid) this year","",0,0);
-    group_w=GRAPHW/n;
-    bar_w=(group_w/2-6>25)?25:group_w/2-6; /* with lots of crops the bars get skinny so they don't run into each other */
-    n=0;
-    for (crop_iter=crops;crop_iter!=NULL&&n<MAXCROPS;crop_iter=crop_iter->next_crop) {
-        x=GRAPHLEFT+n*group_w+group_w/2-bar_w-3;
-
-        bar_top=graph_y(crop_iter->supply,low,high);
-        gfx_rect_hatch(x,bar_top,bar_w,GRAPHTOP+GRAPHH-bar_top,crop_iter->color,4);
-        gfx_rect(x,bar_top,bar_w,GRAPHTOP+GRAPHH-bar_top,crop_iter->color);
-        int_to_str(crop_iter->supply,num_buf);gfx_draw_string(x,bar_top-10,num_buf,WHITE);
-
-        bar_top=graph_y(crop_iter->demand,low,high);
-        gfx_rect_fill(x+bar_w+6,bar_top,bar_w,GRAPHTOP+GRAPHH-bar_top,crop_iter->color);
-        int_to_str(crop_iter->demand,num_buf);gfx_draw_string(x+bar_w+6,bar_top-10,num_buf,WHITE);
-
-        /* names take turns going on two lines so long ones don't run together */
-        gfx_draw_string(x,GRAPHTOP+GRAPHH+5+(n%2)*10,crop_iter->name,crop_iter->color);
-        n++;
-    }
-}
 
 void gui_rival_pie(struct crop* crops) {
     struct crop *crop_iter;
@@ -811,6 +768,7 @@ void gui_rival_pie(struct crop* crops) {
         n++;
     }
     gfx_draw_string(GRAPHLEFT,GRAPHTOP-15,"What rival farmers are planting next year",WHITE);
+    if (!n||total<=0) { gfx_draw_string(GRAPHLEFT,GRAPHTOP+24,"No rival plantings",GRAY);return; }
     gfx_pie(GRAPHLEFT+110,GRAPHTOP+GRAPHH/2,110,values,n,colors);
     for (crop_iter=crops;crop_iter!=NULL;crop_iter=crop_iter->next_crop) {
         gfx_rect_fill(GRAPHLEFT+235,y,8,8,crop_iter->color);
@@ -825,12 +783,13 @@ void gui_rival_pie(struct crop* crops) {
 }
 
 /* the Year Report has these views. This Year is the summary, and the rest are graphs */
-#define REPORTVIEWS 11
+#define REPORTVIEWS 10
 #define VIEWTHISYEAR 2
+int watch_report_view=VIEWTHISYEAR;
 #define VIEWGOODS 9
 #define VIEWTOWNSFOLK 10
-#define VIEWCURVES 11
-const char* report_labels[REPORTVIEWS]={ "Continue","This Year","Crop Prices","Supply/Demand","Rival Plans","Population","Your Money","Food Prices","Goods","Jobs","Curves" };
+#define VIEWCURVES 4 /* Supply & Demand, in goods.c */
+const char* report_labels[REPORTVIEWS]={ "Continue","This Year","Crop Prices","Supply & Demand","Rival Plans","Population","Your Money","Food Prices","Goods","Jobs" };
 
 /* headlines and ongoing effects, wrapped to fit. Returns the y under them */
 int gui_headlines(struct market* market,struct crop* crops,struct effect* effects,int x,int y,int chars,int max_y) {
@@ -980,91 +939,6 @@ int legend_item(int x,int y,unsigned int color,const char* label) {
     return gfx_draw_string(x+12,y,label,color)+16;
 }
 
-/* the demand and supply curves for one good, with every price the town tried and where it ended up the last few years.
-Returns the y under it */
-int gui_curve_graph(struct county* county) {
-    int bushels[CLEARROUNDS+PASTYEARS+1],prices[CLEARROUNDS+PASTYEARS+1],curve_prices[CURVEPOINTS];
-    int good,n,count,most=1,top,tick,value,x,y;
-    char num_buf[16],text[NEWSLEN*2];
-
-    if (!county->have[curve_good]) { step_curve_good(county,1); }
-    good=curve_good;
-    x=gfx_draw_string(GRAPHLEFT,GRAPHTOP-15,good_table[good].name,good_table[good].color);
-    gfx_draw_string(x+8,GRAPHTOP-15,"supply and demand",WHITE);
-    gfx_rect(GRAPHLEFT,GRAPHTOP,GRAPHW,GRAPHH,WHITE);
-    if (!county->curves_ready) {
-        gfx_draw_wrapped(GRAPHLEFT+10,GRAPHTOP+10,50,"The curves show up after the next harvest.",GRAY);
-        return GRAPHTOP+GRAPHH+20;
-    }
-
-    /* the price goes up the side and loads go across. Wide enough that this year sits about in the middle */
-    top=highest_price(good);
-    for (n=0;n<CURVEPOINTS;n++) {
-        if (curve_pct[n]==FARMPREMIUM||(curve_pct[n]==100&&!good_table[good].is_crop)) {
-            most=bigger(most,bigger(county->curve_sell[good][n],county->curve_buy[good][n]));
-        }
-    }
-    most=bigger(most,county->past_sold[0][good]);
-    tick=nice_step((most*17/10+399)/400);
-    most=tick*400;
-    for (value=0;value<=4;value++) {
-        x=GRAPHLEFT+value*(GRAPHW-1)/4;
-        for (y=GRAPHTOP;y<GRAPHTOP+GRAPHH;y+=4) { gfx_put_pixel(x,y,BLUE); }
-        int_to_str(value*tick,num_buf);
-        gfx_draw_raw(x-((value==4)?8*(int)my_strlen(num_buf):0),GRAPHTOP+GRAPHH+5,num_buf,WHITE);
-    }
-    gfx_draw_string(GRAPHLEFT+GRAPHW/8-16,GRAPHTOP+GRAPHH+5,"loads",GRAY);
-    tick=nice_step((top+3)/4);
-    for (value=0;value<=top;value+=tick) {
-        y=graph_y(value,0,top);
-        for (x=GRAPHLEFT;x<GRAPHLEFT+GRAPHW;x+=4) { gfx_put_pixel(x,y,BLUE); }
-        num_buf[0]='$';int_to_str(value,num_buf+1);
-        gfx_draw_raw(GRAPHLEFT-8-8*(int)my_strlen(num_buf),y-4,num_buf,WHITE);
-    }
-
-    /* every price the town tried this year, then the curves, then where it ended up */
-    for (n=0;n<CLEARROUNDS;n++) { bushels[n]=county->round_buy[good][n];prices[n]=county->round_price[good][n]; }
-    draw_points(bushels,prices,CLEARROUNDS,most,top,GRAY,2);
-    for (n=0;n<CURVEPOINTS;n++) { curve_prices[n]=curve_price(good,n); }
-    draw_points(county->curve_buy[good],curve_prices,CURVEPOINTS,most,top,CYAN,3);
-    draw_points(county->curve_sell[good],curve_prices,CURVEPOINTS,most,top,ORANGE,3);
-    count=0;
-    for (n=county->past_count-1;n>=0;n--) {
-        if (county->past_price[n][good]<=0) { continue; }
-        bushels[count]=county->past_sold[n][good];prices[count]=county->past_price[n][good];count++;
-    }
-    draw_points(bushels,prices,count,most,top,YELLOW,3);
-    if (count>0) {
-        x=curve_x(bushels[count-1],most);y=graph_y(keep_between(prices[count-1],0,top),0,top);
-        gfx_rect_fill(x-3,y-3,7,7,WHITE);
-        num_buf[0]='$';int_to_str(prices[count-1],num_buf+1);
-        gfx_draw_raw(x+6,y-12,num_buf,WHITE);
-    }
-
-    y=GRAPHTOP+GRAPHH+18;
-    x=legend_item(GRAPHLEFT,y,CYAN,"Demand");
-    x=legend_item(x,y,ORANGE,"Supply");
-    legend_item(x,y,YELLOW,"Past years");
-    y+=12;
-    x=legend_item(GRAPHLEFT,y,GRAY,"Prices the town tried");
-    legend_item(x,y,WHITE,"This year");
-    y=gfx_draw_wrapped(GRAPHLEFT,y+16,52,give_about(good),GRAY);
-    for (n=0;n<JOBCOUNT;n++) {
-        if (job_table[n].makes==good&&county->monopoly[n]&&trust_name(county,n)!=NULL) {
-            text[0]='\0';text_add(text,trust_name(county,n));text_add(text," ");text_add(text,tr("makes all of it and"));
-            text_add(text," ");text_add(text,tr(trust_of(county,n)->about));text_add(text,".");
-            y=gfx_draw_wrapped(GRAPHLEFT,y,52,text,ORANGE);
-        }
-    }
-    return y;
-}
-
-/* buttons to flip through the goods on the Curves screen */
-void gui_curve_buttons(int y,int last_code,int next_code) {
-    add_plain_button(UILEFT,y,120,28,"< Last Good",last_code,0);
-    add_plain_button(UILEFT+130,y,120,28,"Next Good >",next_code,0);
-}
-
 /* one of the graphs, with the headlines under it. view is the same as the Year Report's buttons, 3 and up */
 void gui_market_graph(struct market* market,struct crop* crops,struct effect* effects,int view) {
     int values[MAXCROPS*GRAPHYEARS];
@@ -1081,7 +955,6 @@ void gui_market_graph(struct market* market,struct crop* crops,struct effect* ef
             gui_crop_legend(crops,GRAPHTOP+GRAPHH+20);
             break;
         }
-        case 4: { gui_supply_demand(crops);break; }
         case 5: { gui_rival_pie(crops);break; }
         case 6: {
             count=market_history(market,FIELDPOPULATION,values);
@@ -1097,7 +970,7 @@ void gui_market_graph(struct market* market,struct crop* crops,struct effect* ef
         }
         case VIEWGOODS: { news_y=bigger(news_y,gui_goods_table(&market->county)+8);break; }
         case VIEWTOWNSFOLK: { news_y=bigger(news_y,gui_townsfolk_table(&market->county)+8);break; }
-        case VIEWCURVES: { news_y=bigger(news_y,gui_curve_graph(&market->county)+6);break; }
+        case VIEWCURVES: { shown_crops=crops;gui_curve_graph(&market->county);return; } /* takes up the whole side */
         default: {
             count=market_history(market,FIELDFOOD,values);
             line_color[0]=RED;
@@ -1111,7 +984,7 @@ void gui_market_graph(struct market* market,struct crop* crops,struct effect* ef
 
 /* in a Just Watch game, under the report buttons */
 void gui_watch_buttons() {
-    if (!watching) { return; }
+    if (!watching||watch_final) { return; }
     add_plain_button(UILEFT,UITOP+REPORTVIEWS*UIROW,UIBUTTONW/2-4,UIBUTTONH,"Skip to End",ANSEND,0);
     add_plain_button(UILEFT+UIBUTTONW/2+4,UITOP+REPORTVIEWS*UIROW,UIBUTTONW/2-4,UIBUTTONH,"Main Menu",ANSMENU,0);
 }
@@ -1121,14 +994,17 @@ void gui_market_report(struct market* market,struct crop* crops,struct effect* e
 
     if (!gfx_present()) { return; }
     ui_screen("Year Report",YELLOW);
-    for (n=0;n<REPORTVIEWS;n++) { ui_button(UITOP,n,report_labels[n],NULL,view==n+1); }
+    for (n=0;n<REPORTVIEWS;n++) {
+        if(watching&&(n==6||(watch_final&&n==0))) { continue; }
+        ui_button(UITOP,n,n==0?(watching?"Next Year":"Back"):watching&&n==1?"World news":report_labels[n],NULL,view==n+1);
+    }
 
     if (view==VIEWTHISYEAR) {
         /* everything that happened this year, then what folks in town are talking about */
-        y=gui_year_summary(&this_year,UINOTEX+15,UITOP,UIHINTY-8,57);
+        y=watching?UITOP:gui_year_summary(&this_year,UINOTEX+15,UITOP,UIHINTY-8,57);
         gui_headlines(market,crops,effects,UINOTEX+15,y,57,UIHINTY-8);
         if (watching) {
-            ui_hint("Just watching. Continue or Enter is the next year. Skip to End, or typing end, plays to the end.");
+            ui_hint(watch_final?"Explore the final year. Click Finish below to leave.":"Click Next Year or hold Enter to advance. Your current chart or map stays open.");
         } else {
             ui_hint("The buttons on the left show graphs of how things have been going.");
         }
@@ -1136,13 +1012,12 @@ void gui_market_report(struct market* market,struct crop* crops,struct effect* e
         return;
     }
     gui_market_graph(market,crops,effects,view);
-    if (view==VIEWCURVES) { gui_curve_buttons(UITOP+REPORTVIEWS*UIROW,REPORTVIEWS+1,REPORTVIEWS+2);return; }
     gui_watch_buttons();
 }
 
 void market_report_menu(struct market* market,struct crop* crops,struct effect* effects,int money,int year,int* ans) {
     char prompt[500];
-    int view=VIEWTHISYEAR;
+    int view=watching?watch_report_view:VIEWTHISYEAR;
 
     print_market_report(market,crops,effects,year,money);
     /* skipping to the end, it only stops long enough to show the year */
@@ -1154,25 +1029,27 @@ void market_report_menu(struct market* market,struct crop* crops,struct effect* 
     }
     options_prompt(prompt,report_labels,REPORTVIEWS);
     if (watching) {
-        /* "1-Continue, ... 11-Curves. Enter for the next year, end to skip to the end, menu for the main menu: " */
+        /* "1-Continue, ... 10-Jobs. Enter for the next year, end to skip to the end, menu for the main menu: " */
         prompt[my_strlen(prompt)-my_strlen(tr("What do"))-2]='\0';
         text_add(prompt,tr("Enter for the next year, end to skip to the end, menu for the main menu"));text_add(prompt,": ");
     }
     gui_market_report(market,crops,effects,view,money);
+    if (watching&&watch_tab!=TABHOME&&but_iter) {
+        watch_refreshing=1;
+        ui_show_tab(watch_tab);
+        watch_refreshing=0;
+    }
     say(prompt);
     *ans=0;
 
     while (*ans!=1) {
         ui_wait(ans);
-        if (*ans==1) { break; }
+        if (*ans==1) { if (watching) { watch_report_view=view; } break; }
         if (*ans==ANSEND) { watch_to_end=1;break; }
         if (*ans==ANSMENU) { watch_quit=1;break; }
-        /* on the Curves screen, the arrows and picking Curves again flip to another good */
-        if (view==VIEWCURVES&&(*ans==VIEWCURVES||*ans==REPORTVIEWS+1||*ans==REPORTVIEWS+2)) {
-            step_curve_good(&market->county,(*ans==REPORTVIEWS+1)?-1:1);
-            *ans=VIEWCURVES;
-        }
-        if (*ans>REPORTVIEWS||*ans<0) {
+        /* a good's picture, or its number typed in */
+        if (*ans>=ICONCODE&&*ans<ICONCODE+THINGCOUNT) { curve_good=*ans-ICONCODE;*ans=VIEWCURVES; }
+        if (*ans>REPORTVIEWS||*ans<0||(watching&&*ans==7)) {
             feedback_update("Num too large.\n");
         } else {
             view=*ans;

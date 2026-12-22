@@ -22,10 +22,9 @@ Exchange goes to the Exchange screen, for shares and futures.
 #define BANKINTEREST 4
 #define BANKPRICES 5
 #define BANKLEDGER 6
-#define BANKEXCHANGE (BANKVIEWS+1)
-#define BANKOPTIONS (BANKVIEWS+2)
+#define BANKOPTIONS (BANKVIEWS+1)
 
-const char* bank_labels[BANKOPTIONS]={ "Back","MV = PQ","Money Supply","Inflation","Interest","Prices","Ledger","Exchange" };
+const char* bank_labels[BANKOPTIONS]={ "Back","MV = PQ","Money Supply","Inflation","Interest","Prices","Ledger" };
 const char* bank_abouts[BANKOPTIONS]={
     "Back to town",
     "Money x velocity = prices x output",
@@ -33,15 +32,8 @@ const char* bank_abouts[BANKOPTIONS]={
     "The Phillips curve: prices and drifters",
     "Interest rates and the loan curves",
     "Prices in town and back east",
-    "Where every cent came from and went",
-    "Shares and futures"
+    "Where every cent came from and went"
 };
-
-/* "2.9" for 29, "-0.4" for -4 */
-void text_add_tenths(char* text,int tenths) {
-    if (tenths<0) { text_add(text,"-");tenths=-tenths; }
-    text_add_int(text,tenths/10);text_add(text,".");text_add_int(text,tenths%10);
-}
 
 /* "+3.1%" for 31 tenths of a percent */
 void text_add_change(char* text,int tenths) {
@@ -204,7 +196,7 @@ const char* prices_about="Prices is what the money in town can pay for: the mone
 void print_prices(struct bank* bank) {
     char text[200];
     int n;
-    say("\nPrices in town and back east, with 1800 as 1.00\n");
+    say("\nTown and back east prices, 1.00 is normal for 1800\n");
     print_column("Year",6);print_column("Town",8);say("Back east\n");
     for (n=bank->past_count-1;n>=0;n--) {
         text[0]='\0';text_add_int(text,bank->past_year[n]);print_raw_column(text,6);
@@ -309,7 +301,7 @@ the right one is output across and prices up. The dotted boxes are the oldest ye
 int gui_bank_money(struct bank* bank) {
     int old=bank->past_count-1,money,velocity,output,level,old_money,old_velocity,old_output,old_level;
     int widest,tallest,across,up,right_x,y,x,width,height;
-    char across_text[40],up_text[40],area[40];
+    char across_text[60],up_text[160],area[60];
 
     gfx_draw_string(GRAPHLEFT,GRAPHTOP-15,"MV = PQ: both boxes are what the town spent",WHITE);
     if (old<0) { return gui_bank_note(GRAPHTOP+10,"The bank's first year isn't over yet.",GRAY); }
@@ -531,7 +523,7 @@ int gui_bank_prices(struct bank* bank) {
         values[i]=bank->past_level[n]/10;
         values[count+i]=bank->past_world[n]/10;
     }
-    gui_line_graph(values,2,count,colors,"Prices in town and back east, with 1800 as 100","",(count>0)?bank->past_year[count-1]:0);
+    gui_line_graph(values,2,count,colors,"Town and back east prices, 100 is normal for 1800","",(count>0)?bank->past_year[count-1]:0);
     x=legend_item(GRAPHLEFT,y,RED,"Town");
     legend_item(x,y,ORANGE,"Back east");
     y=gui_bank_note(y+16,prices_about,GRAY);
@@ -625,8 +617,7 @@ void bank_menu(struct game* game,int* ans) {
         if (*ans<1||*ans>BANKOPTIONS) {
             feedback_update("Num too large.\n");
         } else {
-            if (*ans-1==BANKEXCHANGE) { free_buttons();gui_basic_utils(game->money,game->year);exchange_menu(game,ans);say("\n=== ");say("Bank");say(" ===\n"); }
-            else { view=*ans-1; }
+            view=*ans-1;
             print_bank_view(&county->bank,view);
             free_buttons();
             gui_basic_utils(game->money,game->year);

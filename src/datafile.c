@@ -102,12 +102,12 @@ void data_columns(char* line,struct game* game,int names) {
     data_column(line,names,"Going Wage","",DATAHUNDREDTHS,labor.going);
     data_column(line,names,"Your Pay","",DATAINT,pay_steps[labor.pay]);
     data_column(line,names,"Morale","",DATAINT,labor.morale);
-    data_column(line,names,"Hands Hired","",DATATENTHS,labor.hired);
-    data_column(line,names,"Family Hands","",DATATENTHS,family_tenths(game->year));
+    data_column(line,names,"Workers Hired","",DATATENTHS,labor.hired);
+    data_column(line,names,"Family Workers","",DATATENTHS,family_tenths(game->year));
     data_column(line,names,"Crew Work","",DATAINT,labor.work);
     data_column(line,names,"Kids at Home","",DATAINT,kids_at_home());
-    data_column(line,names,"Town Farmhands","",DATATENTHS,game->market->county.people[JOBFARMHANDS]);
-    data_column(line,names,"Farmhand Wealth","",DATAINT,game->market->county.wealth[JOBFARMHANDS]);
+    data_column(line,names,"Town Farm Workers","",DATATENTHS,game->market->county.people[JOBFARMHANDS]);
+    data_column(line,names,"Farm Worker Wealth","",DATAINT,game->market->county.wealth[JOBFARMHANDS]);
     /* what shipping a harvest cost every way, at 1800 prices. 0 when it wasn't running */
     index=keep_between(game->year-1800,0,FREIGHTYEARS-1);
     for (n=0;n<ROUTES;n++) { data_column(line,names,route_table[n].name,"Freight",DATAHUNDREDTHS,freight.past_cost[n][index]); }

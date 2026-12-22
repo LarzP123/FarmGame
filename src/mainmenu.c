@@ -127,6 +127,7 @@ int main_menu(int* ans) {
     say("\nGrow crops. Get rich. Watch out for locusts.\n\n");
     options_prompt(prompt,title_options,MENUCOUNT);
     gui_title_screen(title_options,MENUCOUNT);
+    ui_back=0;
     return wait_for_pick(prompt,MENUCOUNT,ans);
 }
 
@@ -156,6 +157,7 @@ int menu_screen(const char* title,const char* text,const char** options,const ch
     }
     options_prompt(prompt,options,option_count);
     gui_menu(title,text,options,abouts,option_count);
+    if (same_text(options[0],"Back")||same_text(options[0],"Main Menu")) { ui_back=1; }
     return wait_for_pick(prompt,option_count,ans);
 }
 
@@ -163,25 +165,26 @@ int menu_screen(const char* title,const char* text,const char** options,const ch
 
 const char* howto_titles[HOWTOPAGES]={ "The Basics","Crops and Minerals","The Market","Random Events","The General Store" };
 const char* howto_pages[HOWTOPAGES]={
-    "It's 1800 and you just got your first farm. Every year goes like this:\n"
+    "You start alone on one farm in 1800. You cover two of its four jobs.\n"
     "1. Something might happen. Bandits, droughts, rich uncles, who knows.\n"
     "2. Your farms harvest and you get paid for whatever they grew.\n"
-    "3. You pay to run your farms.\n"
-    "4. The Year Report shows what your farms made, the news, and what's going on in town.\n"
-    "5. In Town you can buy a farm, sell a farm, go to the General Store, or save.\n"
+    "3. You pay to run your farms. Income & costs at the Farmhouse shows every dollar in and out.\n"
+    "4. At the Farmhouse, compare your harvest with costs and see how prices changed.\n"
+    "5. Post a flier in Workers. Spend each season at home, fishing, at Market or in the Tavern.\n"
     "6. You pick what every farm plants next year, or hit Plant for Me and it picks the best crop for you.\n\n"
-    "Type the number of what you want in the terminal, or click a button. "
-    "The tabs along the top let you look at This Year, your Farms, the Market and your History from any screen. "
-    "Click the first tab to go back to what you were doing. "
+    "Your 12 places are shared by kids and hired workers. Click someone to visit or set a child's school and work plan. "
+    "You can buy up to seven farms. Get a reaper and a tractor to save two jobs per farm. "
+    "Use the Workers tab during an event to check your crew before deciding. "
+    "Esc closes More or takes you back. In planting, it undoes a pick until the last farm starts the next harvest. "
     "When the game is over you get a rank for how rich you are.\n\n"
     "The game saves itself at the start of every year. Load Game on the main menu picks up where you left off "
     "and prints everything that happened back out in the terminal.",
 
     "Every farm has 5 minerals: N, K, Mo, P and C. Every crop adds 10% of one and uses up 10% of another. "
     "You can't plant a crop on a farm that is out of what it uses up.\n\n"
-    "Beans, Corn, Squash and Potatoes go in a circle, so if you rotate them a farm can go forever. "
+    "Beans, Corn, Squash and Potatoes go in a circle, so if you rotate them a farm can go forever. Tobacco wears the soil out. "
     "Corn pays the best but eats Nitrogen, and only Beans put it back.\n\n"
-    "Crops grow better when there's lots of what they use up, from 90% up to 120%. "
+    "Minerals let you plant. Each crop has a preferred soil moisture. Rest restores water. "
     "If nothing will grow, let the farm rest for a year.",
 
     "Crop prices come from supply and demand. Everybody in town eats, and rival farmers grow crops too. "
@@ -191,11 +194,11 @@ const char* howto_pages[HOWTOPAGES]={
     "Every farm you own makes the next one cost $10 more.",
 
     "Lots of things can happen: droughts, locusts, card games, snake oil, new crops showing up, "
-    "and real history like the Gold Rush. Some events ask you what to do. The rest wait for you as News in the Year Report.\n\n"
+    "and real history like the Gold Rush. Some events ask you what to do, and then a screen shows what came of it. The rest wait for you as News in the Year Report.\n\n"
     "Some things stick around for a while. They show up as Ongoing in the Year Report. "
     "A few stay until you do something about them, like a Dry Creek that needs an Aqueduct.",
 
-    "Pick General Store in Town. New things show up as the years go by, "
+    "Pick Equipment & supplies at the Farmhouse. New things show up as the years go by, "
     "and every game gets a different set.\n\n"
     "Tools make harvests bigger. Fertilizer keeps minerals up. Mills and kitchens make one crop sell for more. "
     "A Guard Dog keeps the bandits away.\n\n"
@@ -347,16 +350,16 @@ void how_to_play(int* ans) {
 /* ─── starting a game ───────────────────────────────────────────── */
 
 const char* play_options[]={ "Play","Just Watch" };
-const char* play_abouts[]={ "You make every choice","The farm runs itself. Hit Enter for the next year, or type end to skip to the end" };
+const char* play_abouts[]={ "You make every choice","Observe world events and markets without a farm or family." };
 
 /* everybody starts about the same: around $50 and a farm with a little of every mineral. Every game goes from 1800 to 1922 */
 /* ─── before you came ───────────────────────────────────────────── */
 
-#define WARMYEARS 20        /* the town gets along without you for this many years before 1800 */
-#define WARMPOPULATION 700  /* and starts out this small, so it's about its usual 1000 by the time you get there */
+#define WARMYEARS 50        /* the town gets along without you for this many years before 1800 */
+#define WARMPOPULATION 430  /* and starts out this small, so it's about its usual 1000 by the time you get there */
 #define BEFOREOPTIONS 4
 
-const char* before_labels[BEFOREOPTIONS]={ "Start Farming","Crop Prices","Food Prices","Town Population" };
+const char* before_labels[BEFOREOPTIONS]={ "Start Watching","Crop Prices","Food Prices","Town Population" };
 
 /* the town runs on its own the way it will once you're there: the weather, the harvests, the prices, people moving in
 and out. That way the graphs have the years from before you came in them */
@@ -374,7 +377,7 @@ void warm_up(struct game* game) {
     market->news_count=0;market->county.news_count=0;
 }
 
-/* "Twenty years of the town before you came. People then: 700. People now: 1012. Food cost the most in 1791." */
+/* "Fifty years of the town before you came. People then: 700. People now: 1012. Food cost the most in 1791." */
 void before_text(struct game* game,char* text) {
     struct market_year *year_iter;
     int first=0,worst=0,worst_year=1800;
@@ -383,7 +386,7 @@ void before_text(struct game* game,char* text) {
         if (year_iter->food_index>worst) { worst=year_iter->food_index;worst_year=year_iter->year; }
     }
     text[0]='\0';
-    text_add(text,tr("Twenty years of the town before you came."));text_add(text," ");
+    text_add(text,"Fifty years of the town before you came, back to 1750.");text_add(text," ");
     text_add(text,tr("People then"));text_add(text,": ");text_add_int(text,first);text_add(text,". ");
     text_add(text,tr("People now"));text_add(text,": ");text_add_int(text,game->market->population);text_add(text,". ");
     text_add(text,tr("Food cost the most in"));text_add(text," ");text_add_int(text,worst_year);text_add(text,".");
@@ -396,6 +399,7 @@ void gui_before(struct game* game,int view) {
     char text[400];
     if (!gfx_present()) { return; }
     ui_screen("Before You Came",GOLD);
+    watch_next_button();
     for (n=0;n<BEFOREOPTIONS;n++) { ui_button(UITOP,n,before_labels[n],NULL,view==n); }
     switch (view) {
         case 2: {
@@ -421,10 +425,11 @@ void gui_before(struct game* game,int view) {
     ui_hint("The town was here before you were. The Market's graphs go back to then too.");
 }
 
-/* the first thing you see: how the town did before you got there. You stay till you pick Start Farming */
+/* Keep the selected historical chart as the observer enters 1800. */
 void before_you_came(struct game* game,int* ans) {
     char prompt[300],text[400];
     int view=1;
+    const int report_view[BEFOREOPTIONS]={ VIEWTHISYEAR,3,8,6 };
     const int graphs[BEFOREOPTIONS]={ 2,2,1,5 }; /* print_market_graph's numbers for the terminal */
     say("\n=== ");say(tr("Before You Came"));say(" ===\n");
     before_text(game,text);say(text);say("\n");
@@ -449,6 +454,7 @@ void before_you_came(struct game* game,int* ans) {
         *ans=0;
         say(prompt);
     }
+    watch_report_view=report_view[view];
     free_buttons();
 }
 
@@ -463,13 +469,14 @@ void new_game_setup(struct game* game,int* ans) {
     new_game(game);
     game->last_year=LASTYEAR;
     pick=menu_screen("How do you want to play?",
-        "In Just Watch the farm plants its best crops, buys a farm when it has plenty of money and says no to everything else. Every year goes into farmgame_data.csv either way.",
+        "Play a family through the seasons or follow the world and its markets year by year.",
         play_options,play_abouts,2,ans);
     watching=(pick==2);
     game->money=rand_range(35,65);
     for (n=0;n<MINERALCOUNT;n++) { game->farms->minerals[n]=rand_range(1,3); }
     warm_up(game);
-    before_you_came(game,ans);
+    /* Interactive games go straight to the first season. Market keeps the history. */
+    if (watching) { before_you_came(game,ans); }
 }
 
 /* ─── the end of the game ───────────────────────────────────────── */
@@ -488,7 +495,7 @@ const int rank_worth[RANKCOUNT]={ 0,300,1500,6000,20000,50000,0 }; /* for a whol
 
 /* war bonds the government hasn't paid back yet count too */
 int net_worth(struct game* game) {
-    return game->money+50*count_farms(game->farms)+nation.bonds+shares_worth();
+    return game->money+50*count_farms(game->farms)+nation.bonds+shares_worth()+margins_held();
 }
 
 int game_rank(struct game* game) {
@@ -539,9 +546,17 @@ int game_over(struct game* game,int* ans) {
     const unsigned int money_color[1]={ GREEN };
 
     year_text[0]='\0';
-    text_add(year_text,tr("It's"));text_add(year_text," ");text_add_int(year_text,game->last_year+1);
-    text_add(year_text,". ");text_add(year_text,tr("Time to retire"));text_add(year_text,"!");
+    if (life.line_ended) {
+        text_add(year_text,"No son to inherit  /  ");text_add_int(year_text,game->year);
+    } else {
+        text_add(year_text,tr("It's"));text_add(year_text," ");text_add_int(year_text,game->last_year+1);
+        text_add(year_text,". ");text_add(year_text,tr("Time to retire"));text_add(year_text,"!");
+    }
     game_stats(stats,game);
+    if (life.line_ended) {
+        text_add(stats,"\n\nYou died at age ");text_add_int(stats,farmer_age(game->year));
+        text_add(stats,".\nGenerations played  ");text_add_int(stats,life.generation+1);
+    }
 
     clear_screen();
     say("\n=== ");say(year_text);say(" ===\n");
@@ -550,7 +565,7 @@ int game_over(struct game* game,int* ans) {
     print_market_graph(game->market,game->crops,6);
     options_prompt(prompt,over_options,2);
 
-    gui_basic_utils(game->money,game->last_year+1);
+    gui_basic_utils(game->money,game->last_year+!life.line_ended);
     if (gfx_present()) {
         ui_screen(year_text,YELLOW);
         gfx_draw_wrapped(UILEFT,UITOP,30,stats,WHITE);

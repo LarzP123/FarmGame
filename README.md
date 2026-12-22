@@ -1,11 +1,36 @@
 # Demo Farm Game
 This is a terminal-based farm game for Windows machines written in C90.
 
-The main gameplay loop features choosing crops.
+After each harvest, the Farmhouse shows what you earned, your costs, and how the weather and crew affected the season.
+Compare crop prices with last year's prices and the estimated income on your first field. The green pick is the
+highest estimated return among crops you can plant. Weather, rivals and events can change the actual harvest.
 
-Possible additions may be purchasing/selling of farms or random encounters
+Start at 18 on one farm with no employees. After harvest you have four turns, from fall through summer.
+Spend one outing each season. Advance using the lower right button and plant at the end of summer.
+Autosaves and manual save slots replay the year from its start.
 
-Ideally all gameplay should be doable and user friendly within the terminal
+- **Tavern** costs the posted fee and 8 work points on entry. Meet someone or ask Henry about local opportunities.
+- **You & family** lets you propose at 3 bond, check a bride price, talk about children or have supper together.
+  Output declines with age. When the farmer dies, choose a living son to inherit. A caretaker works until a young
+  heir turns 18. Without a son the campaign ends.
+  It opens a family tree. Click anybody on it. Cousins come through town now and then, and you can hire one who's in town
+  and wants the job. Write them a letter to get them to visit.
+- **Workers** lets you post a flier, meet applicants, visit someone or set wages. Ask around in town for a referral.
+- **Animals** has 3 pens, the pantry and every price on one screen. Animals grow for 7 seasons and most of them eat.
+  The butcher pays a little less for every 10 portions you sell in the same season. An ice saw slows spoilage and lets
+  you fish in winter.
+- **Market** costs 4 work points. The smith sells tools, the postmaster knows who wants work, and there's fertilizer.
+- **Income & costs** lists every reason your money went up or down this year. **This Year** shows the same thing any time.
+- When you pick something in an event, a screen says what happened and what's different on the farm now.
+- **More** has a Futures Market for selling goods ahead of time or betting on their price, and for buying shares.
+- In Nation, **Supply & demand** shows who makes and who uses every good, what it costs around the country, and the trade
+  with Cuba, Canada, Mexico and Europe. The tariff, an embargo or a war changes what crosses the border.
+- While it's still Native land around the farm, Ojibwe or Lakota visitors might stop by. You need a translator, or luck.
+- **More** opens Nation, weather and other reports. In History select a line marked > to read the original event.
+- **Just Watch** follows the world and markets without managing a household.
+During an event, the same tab shows the full roster and highlights the person involved. Press Esc to return.
+Use **Pay & school** for employment reports, family plans and schooling.
+You can still buy land and equipment before you plant. Watch the next harvest to see how those decisions played out.
 
 ![Sample Image of Menu to Buy/Sell Farms](sampleimages/BuyFarm.PNG)
 
@@ -26,21 +51,21 @@ and you can't plant a crop if its farm is out of what it uses up.
 The four of them go in a circle, so if you rotate Beans, Corn, Squash, Potatoes a farm can go forever.
 Corn pays the best but eats Nitrogen, and only Beans put it back.
 
-- Crops grow better in rich soil. If a farm has 10% of what a crop uses up the harvest is 90%. At 40% or more it's 120%
+- A crop needs one unit of its mineral. Surplus minerals do not raise its yield. Soil moisture affects each crop differently.
 - If nothing will grow, let the farm rest for a year. It makes nothing, but its 2 lowest minerals go up 10%
 - C holds the dirt together. In a drought a planted farm with under 50% C loses 10% of a mineral to the wind, and in a flood
   it loses 10% of its N. Resting farms are covered in grass and don't lose anything (see Weather)
 - Minerals can't go over 100%
 - New crops from random events fit in too. Wheat and Cotton eat Nitrogen, Peanuts make it, and Tobacco wears out the K
 - Every farm you own makes the next one cost $10 more, and every farm costs $1 more a year to run for every other farm you have
-- You can have up to 26 farms, one for every letter
+- You can own up to seven farms. Older saves keep any extra land and plant those fields automatically.
 
 # How the Economy Works
 
 Crop prices are set by supply and demand across the whole county, so if you watch the market you can see what's coming.
 Everything for it is in `src/county.c`.
 
-- The town is about a thousand people you'll never meet, split up by job: Farmhands, Dairy Maids, Fishermen, Lumberjacks,
+- The town is about a thousand people you'll never meet, split up by job: Farm workers, Dairy Maids, Fishermen, Lumberjacks,
 Coal Miners, Iron Miners, Shepherds, a bunch of workshops, Shopkeepers, Rich People and Drifters. Poor, middle and rich people
 want different things. Everybody eats first, buys everyday things like Clothes and Coal next, and fun things like Whiskey,
 Pie and Cigars with whatever's left. Rich people doing well buy a lot more of the fun things.
@@ -72,7 +97,7 @@ average to ones that pay better. More farmhands means more rival farms, so cheap
 The town has real money, and every cent of it is counted. Everything for it is in `src/bank.c`, and the Bank screens are in `src/bankscreen.c`.
 
 - Every job has its own cash, in their pockets or in the bank. Everybody spends about what they expect to make, plus some of
-what they have over what they like to keep on hand. Poor people keep about 3 months of pay, rich people more, and
+what they have above their cash reserve. Poor people keep about 3 months of pay, rich people more, and
 scared people keep more than that. How many times a dollar gets spent in a year is the velocity of money.
 - The price level comes from MV = PQ: the money times the velocity, over how much the town makes. Every good's normal
 price goes with it, and then every good goes above or below normal with its own supply and demand. More money than
@@ -99,12 +124,13 @@ a year, more when rates are high. A loan puts new money in checking without any 
 law won't let it go over 12%. When you spend money you don't have, the bank lends it to you only as far as it has room.
 - If you owe the bank more than 80% of what your land would sell for, it forecloses: it sells your newest farm, and the
 next one, until you owe less than that. It always leaves you one farm, and writes off what that one can't cover.
-- The Bank button in Town and the Bank tab have MV = PQ drawn as two boxes with the same area (the money times how many
+- More > Bank & Exchange shows MV = PQ drawn as two boxes with the same area (the money times how many
 times it got spent, and prices times how much got bought), M0 to M3 and velocity every year, the
 Phillips curve with a dot for every year, the loan supply and demand curves at 12 interest rates with every past year
 under them, prices in town and back east, and a ledger of where every cent came from and went this year.
 
-Every year goes Events, Report, Town, Plant, and the bar across the top of the window shows which part you're on.
+The bar across the top tracks Harvest, Farmhouse and Plant. Events that need an answer show the last known prices
+and your household while the harvest is in progress. The full Year Report is under More.
 Under it, every screen has tabs. The first tab is the screen the game is waiting on, and the others let you look around
 without losing your place:
 
@@ -114,7 +140,12 @@ without losing your place:
 - History: everything you did, newest first. Farms bought and sold, what got planted, what you bought at the General Store,
 what you picked when something happened, and how every harvest went. It's saved with the game.
 
-Click the first tab to go back. The tabs are only in the window, the terminal asks the same questions it always did.
+Click Back or press Esc to return from a tab. More opens a dropdown. Click outside it, click More again or press Esc
+to close it. From the Farmhouse its entries open the full menus. During a task they show read-only reports.
+In the terminal, type 8 at the Farmhouse to open More, then 1 to go back.
+
+Plant crops lets you choose a crop or rest each farm. Esc undoes your previous pick, then returns to the Farmhouse.
+The last pick or Plant for Me commits the season. The final harvest offers Finish game to see your rank.
 
 - The Year Report starts on This Year: what every farm made, what it all cost, and any news that didn't need an answer.
 It also has graphs of crop prices, supply vs demand, what the rivals are planting next year, the town's population,
@@ -125,7 +156,7 @@ Jobs lists every job with how many people do it, their pay, how well they ate an
 good's real demand and supply curves: after the harvest the town works out demand and supply
 at 12 different prices, and draws a dot at each one. It also shows every price the town tried that year on the
 way to the real one, and where the price ended up the last 12 years.
-- In Town you can buy or sell as many farms as you can afford, go to the General Store, or save.
+- At the Farmhouse you can buy or sell land, go to the General Store, or save.
 - When planting, every crop shows about what it would make on that farm next year, read off the town's demand curve, counting what the rivals plan to plant
 and how many of your own farms are already growing it. Plant for Me plants the best crop on that farm and every farm after it.
 
@@ -248,7 +279,16 @@ only notice with State Lines on:
     US decades later.
   - Quebec can win its rebellion in 1837, and then Britain might sell the rest of Canada to the US. Winning the War of 1812
     or an invasion of Canada now and then means the US keeps it, sometimes all but Quebec, and Quebec can even leave the
-    US later.
+    US later. Britain may also recognize an independent Canada in 1867 or accept a peaceful Quebec
+    referendum in 1875. The referendum leaves the rest of British Canada outside the purchase negotiations.
+  - Britain can trade the entire northern Oregon claim for Columbia River trading rights. The northern
+    limit at 54 degrees 40 minutes is near the top edge of the map.
+  - France can keep Louisiana, sell the entire territory, sell only the interior or recognize a new republic.
+    A large republic faces a US decision in 1825. A treaty leaves it intact. A US victory in the Louisiana
+    War leaves the republic with New Orleans and the delta.
+  - In 1848 a rebellion can establish New Africa in Mississippi and Alabama if both still allow slavery.
+    The new republic abolishes slavery. During the Civil War, the Pacific Republic can form and hold
+    a single vote after the fighting ends to decide whether to rejoin the Union.
 - Tension between the North and the South goes from 0 to 100. Slave states and free states coming in unevenly, new land in
 the West, a high tariff and elections push it up, and compromises like the Missouri Compromise bring it down. When it gets
 too high the South may leave the Union. Most of the time that's a Civil War the Union wins in 2 to 6 years, but sometimes
@@ -263,26 +303,22 @@ and army contracts, or once in a while go after Britain in Canada instead. When 
 crash. Congress can also pass an income tax (the farm tax gets cut in half, and you pay 2% of what you make over $100 at
 1800 prices), set up the Federal Reserve (a run can't sink a bank that's still good for its money), pass Prohibition
 (people buy a lot less Whiskey, so the moonshiners need less Corn) and let women vote. Each one comes around its real year
-but not always on it. The tariff gets voted on again in 1909, 1913 and 1921. Very rarely Quebec breaks away from Canada
-and puts a tiny tariff on American wheat.
-- How often things go which way, from 3000 runs of just the country from 1800 to 1921: a war in Europe 69%, the US in the
-World War 39%, an invasion of Canada 5%, Quebec breaking away 7%, a Civil War 70%, the South leaving in peace 12%, a
-last-minute deal 12%, the North leaving 4% (with a war about half the time), Prohibition 58% and the income tax 88%.
-The borders: the Upper Peninsula in Wisconsin 24%, one Dakota 36%, West Virginia 60%, the Eastern Shore in Maryland 8%,
-Maryland, Kentucky or Missouri joining the South about 20% each, Mexico keeping Arizona and New Mexico 6%, two Californias
-12%, Texas without the land west of the Pecos 7% (and without the Panhandle too 2%), Baja California in the US 7%, a
-square Utah 17%, Deseret 3% (down to Mexico 1%), and the US with Canada 7% (all of it 2%).
+but not always on it. The tariff gets voted on again in 1909, 1913 and 1921. An independent Quebec
+puts a tiny tariff on American wheat.
+- In 22,000 seeded country simulations through 1921 with cotton held at 100%, the North seceded in 5.03%
+of runs and remained independent in 4.82%. The Pacific Republic formed in 12.31% and survived in 6.12%.
+The US held all Canada in 4.10% and Canada except Quebec in 8.16%. New Africa formed in 2.09%.
 - What it does to your farm:
   - Prices back east go up in a war and take years to come back down. The 1800 baseline in `src/bank.c` has no wars in it.
-  - The armies buy food and farm hands leave to fight, so food sells for more and farms cost more to run.
+  - The armies buy food and farm workers leave to fight, so food sells for more and farms cost more to run.
   - Every farm pays a federal tax. The country splits what it spends over all its states, so more states means less for each
     farm, and wars and the debt they leave make it more.
   - The tariff is how much pricier things from back east have to get before merchants ship them in.
   - The embargo makes crops sell for less back east, and a blockade of the South makes Cotton and Tobacco pricey.
-  - Wars ask you things: buy war bonds and get a third more back after the war, pay for a substitute when a farm hand gets
-    drafted (or let him go and be a hand short until the war's over), sell to the army for 2 years, or sell to smugglers
+  - Wars ask you things: buy war bonds and get a third more back after the war, pay for a substitute when a farm worker gets
+    drafted (or let him go and be a worker short until the war's over), sell to the army for 2 years, or sell to smugglers
     during the embargo.
-- Pick 8-Nation in town, or the Nation tab, for the map, a graph of tension with free and slave states, every war so far
+- Pick More > Nation & weather for the map, a graph of tension with free and slave states, every war so far
 and how it came out, a graph of the tariff, war prices and taxes, and the Weather map and Rain graph (see Weather).
 - Old saves get the country the way it really went up to the year they were saved in.
 
@@ -301,11 +337,11 @@ Every year each of the 8 parts of the country gets its own rain, and the Pacific
 - **The Plains get plowed up** as they fill with farms, and a lot faster when Wheat sells high, like in a war in Europe.
 - **Dust storms:** plowed-up Plains plus two dry years in a row, and the dirt blows away for 3 to 6 years. While they last:
   - Wheat sells for a lot more back east.
-  - Families blown off the Plains come to town looking for work, so hands are cheaper.
+  - Families blown off the Plains come to town looking for work, so workers are cheaper.
   - Now and then a black blizzard of dirt rolls over your county. On the Plains it hits a lot harder.
   It's rare: about 1 game in 11, almost always after a war in Europe.
 - **Events:** the old Drought, Flood and Perfect Rain only happen in a year the rain goes that way.
-- **Where to see it:** under 8-Nation in town, or the Nation tab.
+- Open More > Nation & weather to see the weather and rain maps.
   - **Weather** is the same map colored by this year's rain, with each area's number on it and the country lines on top.
   - **Rain** graphs the rain here and on the Plains every year, with the El Nino and La Nina years along the bottom and dust
     storm years along the top.
@@ -313,29 +349,36 @@ Every year each of the 8 parts of the country gets its own rain, and the Pacific
 
 # Workers
 
-Every farm needs hands, and where your farm is everyone who works has to be paid. Slavery is against the law here. The numbers are in
-`src/workers.c`, what happens every year is in `src/labor.c`, and the Workers screens are in `src/laborscreen.c`.
+You cover two jobs across all your land. Each farm needs four jobs at first, so hiring a worker on the first farm
+raises coverage from 50% to 75%. Your personality, equipment, bonds and events also affect the harvest.
 
-- Every farm needs 4 hands. A Mechanical Reaper and a Steam Tractor each do one hand's work on every farm.
-- The going wage starts at $2.50 a hand a year, so 4 hands cost what running a farm always did. After that it follows how
-well the town's farmhands are getting by. When fewer of them are around, the rival farms shrink, crops sell for more, and the
-hands who are left want more.
-- You pick what you pay, from 70% to 130% of the going wage. Pay less and the crew gets fed up. Pay more and they work harder,
-stay, and are easy to find. Morale goes from 0 to 100. When it's low the hands threaten to walk off: give them a raise, pay a
-bonus, talk them round, or say no and watch some of them go.
-- Farms that are short-handed grow less. When hands are leaving town for gold, free land or the railroad, or there's a big war,
-they're harder to find.
-- You're a different farmer every game: Kindly, Stern, Thrifty, Jolly, Stubborn or Pious, and it changes how the hands feel
+- **Workers** lists up to 12 people. Children and hired workers share those places. Students, drafted workers and
+  an expected baby keep their places. Children who have moved away still appear in the family report.
+- You can recruit one regular worker at the Farmhouse each year when you have work to offer.
+  Some events let you welcome a pair of workers. Seasonal help adds 6 work points for one harvest.
+- Select a row to visit one person each year. Their favorite activity earns 2 bond. Planning crops together
+  earns 1 bond and adds 3 work points next harvest. A worker or child who helps adds 1 work point at 3 bond
+  and 2 at 5. Close workers turn down rival offers and close children are less likely to leave.
+- Each profile keeps the last shared memory. History records earlier visits. The longest-serving active worker leads the crew.
+  Ambitious leaders ask for raises more often, sociable leaders boost crew nights and steady leaders soften missed raises.
+- The Mechanical Reaper becomes available in 1834 and the Steam Tractor in 1868. Each takes over one job per farm.
+  With both machines, seven farms need 14 jobs, within reach of you and 12 full-time workers.
+- The going wage starts at $2.50 per worker per year and follows the local economy. You choose 70% to 130% of
+  that rate. Higher pay improves morale. Workers with low morale may threaten to quit.
+- You're a different farmer every game: Kindly, Stern, Thrifty, Jolly, Stubborn or Pious, and it changes how the workers feel
 about you.
-- Your kids eat and need clothes from the day they're born. They help a little from 8 and work like a full hand from 16.
+- Choose **Pay & school** and then **School & work** for the family plan. Open a child in **Workers** to set an
+  individual plan or switch back to the family plan. These decisions leave your yearly visit available.
+  New families start with school from ages 6 through 13 and part-time help from 8. Switch to farm work at
+  age 5, 8, 10, 12 or 14. Age 5 skips school and starts light chores. Everyone can work full-time from 16.
+  Four years of school add a work bonus from age 13. Eight years add another point.
 Every kid has a name and a personality (Hard-working, Lazy, Clever, Restless, Homebody, Strong, Bookish, Mischievous or
 Charming), and most grow up and leave: to the mill, out west, to sea, to the circus. Some send money home. School takes young
 kids out of the fields part of the year, but the ones who go help the farms more when they grow up, and a bookish one might
-go to college. Your state makes school the law around 1877.
-- 16 kinds of events with your crew: the railroad hiring them away, a hand kicked by a mule, harvest dances, hands asleep in
-the hayloft, a bunkhouse, Sundays off, newcomers from Europe, weddings, a steam threshing crew, a labor union, barn raisings,
-a chicken thief, a singing hand, a rival farmer offering more, heat waves and a fishing trip.
-- Hands come to town and leave it every year, and the Crew screen shows why:
+go to college. The school board sends a reminder in the late 1800s. Your choices stay in effect.
+- Events involve people you know. A worker with dysentery may need a doctor or help with chores. A child with
+  measles might need you at their bedside. How you respond affects your bonds, cash and harvest.
+- Workers come to town and leave it every year, and the Crew screen shows why:
   - Newcomers from Europe come in waves: after the wars with Napoleon, in the 1830s, after the potato famine and 1848, after
     the Civil War and in the 1880s.
   - Poor families keep moving north from the slave states, because it's hard to earn a living where planters use the unpaid
@@ -346,10 +389,10 @@ a chicken thief, a singing hand, a rival farmer offering more, heat waves and a 
     leaves the country, nobody here has to send anyone back, so more stay.
   - Once slavery ends, some of the people freed come north looking for work.
   - Soldiers come home after a big war looking for work.
-  - Free land out west, the Homestead Act, gold and the railroads pull hands away, so wages go up.
+  - Free land out west, the Homestead Act, gold and the railroads pull workers away, so wages go up.
 - The events about slavery are told plainly. There's no way to own anyone, and nothing pays you for turning anyone in.
-- Pick 9-Workers in town, or the Workers tab, for your crew, your family and a graph of wages. In town you can change what you
-pay and switch more kids and school on and off. Old saves start with no kids, so they cost what they did.
+- Pick **Pay & school** for family plans, schooling, wage changes and reports. Older saves keep their children
+  and convert aggregate labor to named workers, rounded to the nearest whole person up to the remaining places.
 
 # Shipping
 
@@ -395,13 +438,13 @@ Every harvest has to get somewhere. The routes and teams are in `src/freight.c`,
   a war can shut the Mississippi, and the Great Epizootic can give every horse in the country the flu in the early 1870s.
 - When the railroad comes it wants to go across one of your farms, and new people and farmers pour into town. The Workers'
   railroad jobs come when this game's railroad is being built.
-- Pick 10-Shipping in town, or the Shipping tab, for the routes, what every crop brings, a graph of freight costs and your
+- Pick More > Shipping for the routes, what every crop brings, a graph of freight costs and your
   team. In town you can pick how you ship and buy a new team. Old saves get the routes on the years they really came.
 
 # Random Events
 
 Every year something might happen. There are 110 events in `src/events.c` and some of them ask you to make a choice. The
-Farm Hands Strike is off now, since the Workers have their own, and so are the Erie Canal and Railroad Comes to Town, since
+Workers Strike is off now, since the Workers have their own, and so are the Erie Canal and Railroad Comes to Town, since
 they're in Shipping now. The Railroad Survey only happens while the railroad is being built.
 
 - Money: bandits, rich uncles, card games with strangers, snake oil salesmen, barn fires, bake sales
@@ -410,7 +453,7 @@ they're in Shipping now. The Railroad Survey only happens while the railroad is 
 off the dry Plains, clover and windbreaks that hold the dirt down, dry farming, and the Weather Bureau's flags. During dust
 storms: black blizzards, brown snow and families whose farms blew away. They only happen when the weather goes their way
 - Land: land booms and busts change what farms cost. Strike oil and somebody might buy the farm
-- New crops: Wheat, Tomatoes, Cotton, Peanuts, Pumpkins and Tobacco can show up in the county (up to 8 crops)
+- New crops: Wheat, Tomatoes, Cotton, Peanuts and Pumpkins can show up in the county (up to 8 crops). Tobacco is there from the start
 - Market: fads, health scares, army contracts, cheap imports that crash a crop to $0
 - The 1900s: mail-order catalogs, the party line, picture shows, the county agent, tractor shows, barnstormers, bootleggers
 during Prohibition, the Chautauqua tent, tin can tourists, the radio and the county corn show
@@ -424,8 +467,8 @@ and a farm with a Dry Creek won't grow anything until you buy it an Aqueduct.
 
 # The General Store
 
-Pick 4-General Store on the buy/sell farms menu. There are 28 things in `src/items.c`, and every game is different.
-Each thing only has a chance of showing up, it shows up in a random year after it was invented, and prices change a little.
+Pick 4-Equipment & supplies at the Farmhouse. There are 28 things in `src/items.c`, and every game is different.
+Most items arrive in a random year or may never show up. The reaper and tractor arrive on schedule. Prices vary.
 
 - Tools and Machines: Seed Drill, Mule, Steel Plow, Mechanical Reaper, Steam Tractor, Telegraph. They make every harvest bigger.
 The machines get made in town, see How Machines Get Made
@@ -441,8 +484,8 @@ that makes it happen.
 
 # Saving
 
-The game saves itself at the start of every year to `farmgame_autosave.csv`. Pick 5-Save Game on the buy/sell farms menu to copy
-that into one of 3 slots, or 6-Quit to Menu to stop playing. Load Game on the main menu lists every save with its year, money and
+The game saves itself at the start of every year to `farmgame_autosave.csv`. Pick 9-Save Game at the Farmhouse to copy
+that into one of 3 slots, or 10-Quit to Menu to stop playing. Load Game on the main menu lists every save with its year, money and
 farms. Saves are from the start of a year, so you play that year over again after loading.
 
 A save is one `.csv` (`farmgame_save1.csv` and so on). On top it has every year so far, one row a year, the same as
@@ -511,23 +554,34 @@ Start-Process "cmd.exe" -ArgumentList "/c `"$outPath`""
 The game starts at the main menu. Pick New Game, then how you want to play. Every game runs from 1800 to 1922.
 Every game starts about the same, with around $50 and one farm with a little of every mineral. How to Play explains everything.
 The town was there before you were. It runs on its own from 1780 to 1799, with the weather, harvests, prices and people
-moving in and out, and the first thing you see is Before You Came: its crop prices, food prices and population from those
-years. The Market's graphs go back to 1780 too. Your Money starts in 1800, since that's when you got there.
+moving in and out. Play starts with the first harvest. Just Watch opens Before You Came first.
+The Market's graphs go back to 1780 in both modes. Your Money starts in 1800, since that's when you got there.
 When the game is over you get a rank from Flat Broke all the way up to Emperor of Agriculture, based on your money and farms.
 
 ## Just Watch and the data file
 
-Pick Just Watch instead of Play and the farm runs itself. It plants the best crops, buys another farm when it has plenty of
-money and a good year behind it, and says no to every event. The Year Report still stops every year so you can look at the
-graphs. Hit Enter (or Continue) for the next year, type `end` (or click Skip to End) to play straight to the end, or type
+The simulation pauses in the final year, including after Skip to End. Browse the reports and maps,
+then click Finish at the bottom right. Repeated Next Year clicks and Enter cannot dismiss this screen.
+
+Britain can join the Confederacy at the outbreak of the Civil War. The northern front lasts until
+the Civil War ends. A surviving Confederacy can use British financing to acquire Cuba. If it holds
+Texas, it can also take Tamaulipas and then Nuevo Leon and Coahuila in a second crisis.
+
+Border treaties vary from campaign to campaign. Watch the Great Lakes, Oregon Country, Texas and Baja California.
+Congress can decline to buy Louisiana, and the Union can recognize a separate Confederacy without a war.
+The country map labels Cuba's government. The demographics map shows Mormon communities that can branch
+off to Wisconsin or northern Mexico as the main party travels west.
+
+Pick Just Watch to follow the world without running a farm. Click **Next Year** in the upper right or hold Enter
+to advance with the current map, report or chart open. Esc returns to your report. Type `end` (or click Skip to End) to play straight to the end, or type
 `menu` to go back to the main menu.
 
-Every game, played or watched, writes `farmgame_data.csv` next to the game with one row a year. It has about 330 columns:
+Each played campaign writes `farmgame_data.csv` next to the game with one row a year. It has about 330 columns:
 - your money, net worth, farms and debt;
 - the town's people and rival farms;
 - the bank: rates, inflation, the price level, M0 to M3, velocity and loans;
 - the country: tension, free and slave states, territories, wars, war prices, the tariff and taxes;
-- your workers: the going wage, what you pay, morale, hands hired, how much your family works, and the town's farmhands;
+- your workers: the going wage, what you pay, morale, workers hired, how much your family works, and the town's farmhands;
 - shipping: what a harvest costs every way at 1800 prices (0 when it wasn't running), how you ship (0 the best way, 1 sell
   in town, 2 to 6 always by wagon road, flatboat, steamboat, canal or railroad), your team (0 Horses, 1
   Oxen, 2 Mules, 3 Steam Wagon, 4 Motor Wagon), the percents the merchants ship in over and out under, and what you shipped

@@ -1,0 +1,289 @@
+#ifndef KINSHIP
+#define KINSHIP
+
+/* The roll belongs to the household, not to a menu. Remember the parent
+   at conception even if a worker later leaves, is drafted or retires. */
+void expect_baby(int year) {
+    int i,n=0,possible[CREWCAP];
+    struct person* parent=&life.self;
+    for (i=0;i<roster.count;i++) {
+        struct hand* h=&roster.people[i];
+        if (!h->away&&!h->person.female&&year-h->person.born>=18) { possible[n++]=i; }
+    }
+    if (n&&rand_range(1,1000)<=(life.trust<=1?12:3)) {
+        parent=&roster.people[possible[rand_range(0,n-1)]].person;
+    }
+    life.other_parent[0]=parent->side[0];life.other_parent[1]=parent->side[1];
+    labor.baby_due=year+1;
+    add_early_news("A baby is on the way!");
+}
+
+void remember_home(const char* text,unsigned int color) {
+    history_add(color,text);add_early_news(text);
+}
+void lose_wife(struct game* g,int childbirth,int* ans) {
+    int i=house.partner;
+    char text[200];
+    text[0]='\0';text_add(text,local_name(i));
+    text_add(text,childbirth?" died soon after the delivery. No one knows why.":" died in her sleep. The house feels very quiet.");
+    remember_home(text,ORANGE);kid_news(g,"A death in the family",ORANGE,text,ans);
+    life.widowed=1;life.trust=0;house.married=0;house.bond=0;labor.more_kids=0;
+    labor.baby_due=0;
+    new_contact(i,g->year,(life.town[i].name+3)%12);
+}
+
+void welcome_baby(struct game* g,int* ans) {
+    struct person* mother=&life.town[house.partner].person;
+    struct person parent=life.self;
+    char text[200];
+    int slot;
+    labor.baby_due=0;
+    slot=add_kid(g->year);
+    if (slot<0) { return; }
+    if (life.other_parent[0]||life.other_parent[1]) {
+        parent.side[0]=life.other_parent[0];parent.side[1]=life.other_parent[1];
+        inherit_person(&labor.kids[slot].person,&parent,mother,g->year,labor.kids[slot].name%2);
+    }
+    life.other_parent[0]=life.other_parent[1]=0;
+    if (pregnancy_loss(mother,&labor.kids[slot].person)) {
+        labor.kid_count--;
+        copy_string(text,"The baby did not survive the night. Nobody could tell the family why.");
+        remember_home(text,ORANGE);kid_news(g,"A loss at home",ORANGE,text,ans);
+    } else {
+        copy_string(text,labor.kids[slot].person.female?"A daughter was born! You named her ":"A son was born! You named him ");
+        text_add(text,kid_names[labor.kids[slot].name]);text_add(text,".");
+        remember_home(text,GOLD);kid_news(g,"New Baby",GOLD,text,ans);
+    }
+    if (rand_range(1,1000)<=(mother_age(g->year)>=38?18:7)) { lose_wife(g,1,ans); }
+}
+
+/* Resolve a duel as a simultaneous three-way choice. A tell is usually
+   reliable. The player can always settle without risking an injury. */
+int showdown(struct game* g,int* ans) {
+    const char* moves[]={ "Settle and pay support","Draw  (beats Feint)","Feint  (beats Wait)","Wait  (beats Draw)" };
+    const char* signs[]={ "Draw","Feint","Wait" };
+    struct event_info event;
+    int guess=rand_range(0,2),move=rand_range(1,100)<=70?guess:(guess+rand_range(1,2))%3,pick;
+    char text[260];
+    labor_event(&event,"High noon",ORANGE);
+    copy_string(text,"Her father calls you out behind the mill. The barkeep thinks he'll choose ");
+    text_add(text,signs[guess]);text_add(text,". Win and he backs down. Tie and pay support. Lose and you also lose 12% of this harvest.");
+    pick=show_event(&event,text,moves,4,ans)-2;
+    if (pick<0) { return 1; }
+    if ((pick+1)%3==move) {
+        remember_home("You won the showdown. Her family refuses your money.",GOLD);return 0;
+    }
+    if (pick==move) { remember_home("A standoff. The sheriff made you agree to support.",ORANGE);return 1; }
+    life.self.scar=1;labor.bonus-=12;
+    remember_home("You were wounded at the mill. -12% harvest and support due.",RED);return 1;
+}
+
+void tavern_baby(struct game* g,int* ans) {
+    int i=life.pending,pick,can_marry;
+    struct contact* c;
+    struct event_info event;
+    const char* options[3]={ "Agree to support","Refuse and face her father","Agree to a hurried wedding" };
+    char text[280];
+    if (i<0) { return; }
+    life.pending=NOPERSON;
+    c=&life.town[i];
+    if (house.married&&house.partner==i) {
+        if (!labor.baby_due&&crew_space()&&labor.kid_count<MAXKIDS) { welcome_baby(g,ans); }
+        return;
+    }
+    c->child_name=family_name(c->person.origin);
+    inherit_person(&c->child,&life.self,&c->person,g->year,c->child_name%2);
+    if (pregnancy_loss(&c->person,&c->child)) {
+        kid_news(g,"A letter from town",ORANGE,"The baby did not survive. Nobody knows why.",ans);return;
+    }
+    can_marry=!house.married&&crew_space()&&labor.kid_count<MAXKIDS;
+    text[0]='\0';
+    if (c->person.origin==FRENCH) { text_add(text,"\"Il faut penser au bien de notre enfant. Tu vas nous aider ?\"\n"); }
+    text_add(text,local_name(i));text_add(text," brought your ");
+    text_add(text,c->child.female?"daughter ":"son ");text_add(text,kid_names[c->child_name]);
+    text_add(text," to the farm. She asks for $");text_add_int(text,bigger(1,town_dollars(3)));
+    text_add(text," a year at today's prices until age 18.");
+    if (can_marry) { text_add(text," Her father insists on a wedding. She'll agree if you do."); }
+    else { text_add(text," Her father is waiting outside."); }
+    if (house.married) { life.trust=0;house.bond=1;life.town[house.partner].bond=1; }
+    labor_event(&event,"A knock at the door",GOLD);
+    pick=show_event(&event,text,options,can_marry?3:2,ans);
+    if (pick==3) {
+        int slot=add_kid(g->year);
+        labor.kids[slot].name=c->child_name;labor.kids[slot].person=c->child;
+        marry_contact(i);remember_home("A hurried wedding. Mother and baby moved to the farm.",GOLD);
+    } else {
+        c->support_start=g->year;c->pay_support=pick==1||showdown(g,ans);
+        if (!house.married&&house.partner==i) { house.bond=0;c->bond=0; }
+        text[0]='\0';text_add(text,kid_names[c->child_name]);text_add(text," lives in town with ");text_add(text,local_name(i));
+        text_add(text,".");remember_home(text,ORANGE);
+    }
+}
+void pay_support(struct game* g) {
+    int due=support_bill(g->year);
+    if (due) {
+        g->money-=due;year_cost_add("Child support",due);town_pay(JOBFARMHANDS,due);
+    }
+}
+
+const char* suitors[]={ "Albert","Frank","George","Roy","James","Henry",
+    "Hans","Ludwig","Wilhelm","Otto","Jakob","Ernst",
+    "Patrick","Michael","Seamus","Brendan","Cormac","Owen",
+    "Henri","Marcel","Pierre","Jean","Louis","Jules"};
+int courtship(struct game* g,struct kid* k,int* ans) {
+    struct event_info e;
+    const char* options[]={ "Invite them to supper","Let her decide","Object to the match" };
+    char text[260];
+    int choice;
+    if (k->kin||!k->person.female||kid_age(k,g->year)<18||k->suitor<0) { return 0; }
+    if (k->suitor>0) {
+        if (g->year<=k->asked) { return 0; }
+        text[0]='\0';add_kid_name(text,k);
+        if (rand_range(1,100)<=55) {
+            k->status=KIDGONE;k->left=g->year;k->place=1;
+            text_add(text,"married ");text_add(text,suitors[k->suitor-1]);text_add(text," and moved down the road.");
+        } else { text_add(text,"called off the match and came home for harvest."); }
+        k->suitor=-1;remember_home(text,GOLD);kid_news(g,"News of your daughter",GOLD,text,ans);return 1;
+    }
+    if (rand_range(1,100)>35) { return 0; }
+    k->suitor=town_origin(g->year)*6+1+rand_range(0,5);k->asked=g->year;
+    text[0]='\0';
+    if (k->suitor>18) { text_add(text,"\"Monsieur, puis-je inviter votre fille au bal dimanche ?\"\n"); }
+    text_add(text,suitors[k->suitor-1]);text_add(text," asks to court your daughter ");
+    text_add(text,kid_names[k->name]);text_add(text,". She's interested, but wants to hear what you think.");
+    labor_event(&e,"A Sunday caller",GOLD);kid_in_event=k;
+    choice=show_event(&e,text,options,3,ans);kid_in_event=NULL;
+    if (choice==3) { k->suitor=-1;remember(&k->friend,g->year,MEMOBJECT,-1); }
+    else { remember(&k->friend,g->year,MEMCOURT,choice==1?1:2); }
+    return 1;
+}
+
+struct heir_option { int name,index;struct person* person; };
+int select_heir(struct game* g,struct heir_option* sons,int count,int* ans);
+
+int final_year_of_life(int age) {
+    if (age<55) { return 0; }
+    return age>=90||rand_range(1,1000)<=(age<65?12:age<75?42:age<83?110:240);
+}
+
+void remove_child(int idx) {
+    int j;
+    for (j=idx+1;j<labor.kid_count;j++) { labor.kids[j-1]=labor.kids[j]; }
+    labor.kid_count--;
+}
+
+int list_sons(struct heir_option* sons) {
+    int n=0,i;
+    for (i=0;i<labor.kid_count;i++) {
+        struct kid* k=&labor.kids[i];
+        if (k->kin||k->person.female) { continue; }
+        sons[n].index=i;sons[n].person=&k->person;sons[n++].name=k->name;
+    }
+    for (i=0;i<LOCALS;i++) {
+        struct contact* c=&life.town[i];
+        if (!c->support_start||c->child.female) { continue; }
+        sons[n].index=-1;sons[n].person=&c->child;sons[n++].name=c->child_name;
+    }
+    return n;
+}
+
+void inherit_farm(struct game* g,int* ans) {
+    struct heir_option sons[CREWCAP+LOCALS];
+    int count=list_sons(sons),i,pick;
+    char text[160];
+    text[0]='\0';text_add(text,life.heir<0?"The first farmer":farmer_name());
+    text_add(text," died at age ");text_add_int(text,farmer_age(g->year));text_add(text,".");
+    remember_home(text,ORANGE);
+    if (!count) { life.line_ended=1;return; }
+    pick=select_heir(g,sons,count,ans);
+    life.self=*sons[pick].person;life.heir=sons[pick].name;life.generation++;
+    if (sons[pick].index>=0) { remove_child(sons[pick].index); }
+    for (i=labor.kid_count-1;i>=0;i--) {
+        struct kid* k=&labor.kids[i];
+        if (k->status==KIDGONE) { remove_child(i);continue; }
+        k->kin=1;k->suitor=0;
+    }
+    for (i=0;i<LOCALS;i++) { new_contact(i,g->year,(life.town[i].name+3)%12); }
+    life.last_outing=0;life.trust=3;life.widowed=0;life.pending=NOPERSON;
+    life.dad=0;
+    /* their cousins are other people. The ones who work here stay as workers */
+    for (i=0;i<COUSINS;i++) { new_cousin(i,g->year); }
+    house.partner=house.married=house.bond=0;
+    labor.baby_due=labor.more_kids=0;labor.farmer=rand_range(0,FARMERTRAITS-1);
+    text[0]='\0';text_add(text,farmer_name());text_add(text," inherited the farm.");
+    if (farmer_age(g->year)<18) { text_add(text," A caretaker helps until age 18."); }
+    remember_home(text,GOLD);gui_basic_utils(g->money,g->year);
+}
+
+/* cousins come through town now and then, and more when you write to them */
+void cousins_year(struct game* g) {
+    int i;
+    char text[170];
+    for (i=0;i<COUSINS;i++) {
+        struct cousin* c=&life.cousins[i];
+        if (hand_index(c->id)>=0) { continue; }
+        if (g->year-c->person.born>=58) { new_cousin(i,g->year);continue; }
+        c->here=0;
+        if (rand_range(1,100)>(c->wrote==g->year-1&&c->wrote?75:14+c->bond*3)) { continue; }
+        c->here=g->year;
+        text[0]='\0';text_add(text,"Your cousin ");add_hand_name(text,c->id);
+        text_add(text," is staying at the boarding house in town. Meet them under You & family.");
+        remember_home(text,GOLD);
+    }
+}
+
+void people_year(struct game* g,int* ans) {
+    int i,age,rested=1;
+    char text[170];
+    for (i=roster.count-1;i>=0;i--) {
+        struct hand* h=&roster.people[i];
+        if (h->away) { continue; }
+        if (g->year-h->person.born>=68) {
+            text[0]='\0';add_hand_name(text,h->id);text_add(text," retired after ");
+            text_add_int(text,g->year-h->since);text_add(text," years on your farm.");
+            release_hand(i);remember_home(text,GOLD);
+        } else if (rested&&poor_sleep(&h->person)&&rand_range(1,100)<=20) {
+            text[0]='\0';add_hand_name(text,h->id);text_add(text," slept poorly. -2% this harvest.");
+            labor.bonus-=2;rested=0;remember_home(text,ORANGE);
+        }
+    }
+    if (g->year-life.applicant.born>=55) {
+        roster.next=next_hand_id(roster.next);
+        new_applicant(roster.next,g->year);
+    }
+    if (poor_sleep(&life.self)&&rand_range(1,100)<=18) {
+        labor.bonus-=2;remember_home("A sleepless night. -2% this harvest.",ORANGE);
+    }
+    /* This tiny domestic detail never changes work, money or relationships. */
+    if (rand_range(1,3000)==1) {
+        add_early_news(copies(&life.self,WAXBIT)?"You noticed a little sticky earwax on the washcloth.":"A fleck of dry earwax fell on your collar.");
+    }
+    for (i=0;i<LOCALS;i++) {
+        struct contact* c=&life.town[i];
+        if (c->support_start&&final_year_of_life(g->year-c->child.born)) {
+            text[0]='\0';text_add(text,kid_names[c->child_name]);text_add(text," died in town.");
+            remember_home(text,ORANGE);c->support_start=0;c->pay_support=0;
+        }
+        if (c->support_start||life.pending==i||(house.bond&&house.partner==i)) { continue; }
+        if (g->year-c->person.born>=50) { new_contact(i,g->year,(c->name+3)%12); }
+    }
+    for (i=labor.kid_count-1;i>=0;i--) {
+        if (final_year_of_life(kid_age(&labor.kids[i],g->year))) {
+            text[0]='\0';add_kid_name(text,&labor.kids[i]);text_add(text,"passed away.");
+            remember_home(text,ORANGE);remove_child(i);
+        }
+    }
+    if (house.bond&&final_year_of_life(mother_age(g->year))) {
+        if (house.married) { lose_wife(g,0,ans); }
+        else {
+            i=house.partner;house.bond=0;
+            remember_home("The person you were courting passed away.",ORANGE);
+            new_contact(i,g->year,(life.town[i].name+3)%12);
+        }
+    }
+    cousins_year(g);
+    age=farmer_age(g->year);
+    if (age==18&&life.generation) { remember_home("You turned 18. The farm is yours to run.",GOLD); }
+    if (final_year_of_life(age)) { inherit_farm(g,ans); }
+}
+#endif

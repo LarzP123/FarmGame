@@ -232,6 +232,8 @@ static int button_detect(int* ans) {
         }
         but_iter=but_iter->next_button;
     } while (but_iter!=NULL&&but_iter!=but_head);
+    /* A click on empty space must not carry over to the next screen. */
+    click_x=click_y=0;
     return 0;
 }
 
@@ -312,7 +314,7 @@ each one, and a gray hint along the bottom.
 
 /* what the header shows. play_game keeps these up to date. ui_step is -1 when there's no game going */
 int ui_last_year=0,ui_farms=0,ui_step=-1;
-const char* ui_steps[UISTEPS]={ "Events","Report","Town","Plant" };
+const char* ui_steps[UISTEPS]={ "Harvest","Report","Farmhouse","Plant" };
 
 /* ─── tabs ──────────────────────────────────────────────────────── */
 /*
@@ -328,10 +330,12 @@ They're only in the GUI. The terminal asks the same questions it always did.
 #define TABMARKET 3
 #define TABBANK 4
 #define TABNATION 5
-#define TABWORKERS 6
+#define TABLABOR 6
 #define TABSHIPPING 7
 #define TABHISTORY 8
-#define TABCOUNT 9
+#define TABWORKERS 9
+#define TABTRADE 10
+#define TABCOUNT 11
 #define TABCODE -1000  /* tabs give TABCODE-tab, so they never get mixed up with a number or a farm letter */
 #define VIEWCODE -1100 /* buttons inside the other tabs give VIEWCODE-n */
 #define VIEWCODES 100
@@ -339,8 +343,30 @@ They're only in the GUI. The terminal asks the same questions it always did.
 #define TABH 30
 #define TABTITLELEN 36
 
-const char* tab_labels[TABCOUNT]={ "","This Year","Farms","Market","Bank","Nation","Workers","Shipping","History" };
+#define MORECODE -1200
+#define MORECOUNT 6
+#define MOREWIDTH 242
+#define MORELEFT (SCREENW-UILEFT-MOREWIDTH)
+#define MORETOP (TABY+TABH)
+#define MOREHEIGHT (MORECOUNT*UIROW+34)
+#define TOWNREPORT 31
+#define TOWNBANK 32
+#define TOWNNATION 33
+#define TOWNSHIP 34
+#define TOWNTRADE 35
+
+/* More opens the working menus at the farmhouse and read-only pages mid-task. */
+const char* tab_labels[TABCOUNT]={ "","This Year","Farms","Prices","Bank","Nation","Pay & school","Shipping","History","Workers","Futures Market" };
+const int more_tabs[MORECOUNT]={ TABTHISYEAR,TABTRADE,TABBANK,TABNATION,TABSHIPPING,TABLABOR };
+const int more_actions[MORECOUNT]={ TOWNREPORT,TOWNTRADE,TOWNBANK,TOWNNATION,TOWNSHIP,3 };
+const char* more_labels[MORECOUNT]={ "Year Report","Futures Market","Bank","Nation & weather","Shipping","Pay & school" };
+const char* more_details[MORECOUNT]={ "Costs, news and charts","Trade goods and shares","Money, interest, prices","Maps, taxes and rain","Routes and freight teams","Wages and family plans" };
+int ui_at_town=0,ui_back=0;
 int ui_tab=TABHOME,ui_tabs_end=0;
+int watching=0,watch_tab=TABHOME,watch_refreshing=0;
+int watch_final=0;
+#define WATCHNEXTX 634
+#define WATCHNEXTW 136
 char ui_home_title[TABTITLELEN+1]="";
 unsigned int ui_home_color=YELLOW;
 unsigned int *ui_home_frame=NULL; /* the screen the game is waiting on, kept while you look at the other tabs */
@@ -350,7 +376,7 @@ void(*ui_draw_view)(int tab,int click)=NULL; /* draws the other tabs. They need 
 /* one tab. The one you're looking at is open at the bottom, so it joins the screen under it */
 void add_tab(int left_x,int width,const char* label,int tab,unsigned int color) {
     int text_x=left_x+(width-8*(int)my_strlen(label))/2; /* in the middle, so tight tabs in long languages don't spill over */
-    add_hitbox(left_x,TABY,width,TABH,TABCODE-tab);
+    add_hitbox(left_x,TABY,width,TABH,tab==MORECODE?MORECODE:TABCODE-tab);
     if (tab!=ui_tab) {
         gfx_rect_fill(left_x,TABY+4,width,TABH-4,NAVY);
         gfx_rect(left_x,TABY+4,width,TABH-4,GRAY);
@@ -361,33 +387,148 @@ void add_tab(int left_x,int width,const char* label,int tab,unsigned int color) 
     gfx_draw_raw(text_x,TABY+11,label,color);
 }
 
+void watch_next_button(void) {
+    if (watch_final) {
+        gfx_draw_raw(WATCHNEXTX+20,TABY+11,"Final year",GOLD);
+        add_plain_button(634,574,136,24,"Finish",1,0);
+        return;
+    }
+    add_hitbox(WATCHNEXTX,TABY,WATCHNEXTW,TABH,1);
+    gfx_rect_fill(WATCHNEXTX,TABY,WATCHNEXTW,TABH,GOLD);
+    gfx_draw_raw(WATCHNEXTX+16,TABY+11,"Next Year  >",BLACK);
+}
+
+/* Stable positions even for a long event title or a translated label. */
 void ui_tab_bar() {
-    int tab,x=UILEFT,width,pad=20,total=0,sel_x=0,sel_w=0,room,n;
-    char home[TABTITLELEN+1];
-    const char* label;
-    for (tab=0;tab<TABCOUNT;tab++) { total+=8*(int)my_strlen((tab==TABHOME)?ui_home_title:tr(tab_labels[tab]))+pad+4; }
-    if (total>SCREENW-2*UILEFT) { pad=8; } /* long titles in some languages */
-    /* a really long title gets cut so the last tab still fits on the screen */
-    room=SCREENW-UILEFT-pad;
-    for (tab=1;tab<TABCOUNT;tab++) { room-=8*(int)my_strlen(tr(tab_labels[tab]))+pad+4; }
-    for (n=0;n<TABTITLELEN&&ui_home_title[n]!='\0'&&n<room/8;n++) { home[n]=ui_home_title[n]; }
-    home[n]='\0';
-    if (ui_home_title[n]!='\0'&&n>0) { home[n-1]='.'; }
-    for (tab=0;tab<TABCOUNT;tab++) {
-        label=(tab==TABHOME)?home:tr(tab_labels[tab]);
-        width=8*(int)my_strlen(label)+pad;
-        add_tab(x,width,label,tab,(tab==TABHOME)?ui_home_color:((tab==ui_tab)?YELLOW:WHITE));
-        if (tab==ui_tab) { sel_x=x;sel_w=width; }
-        x+=width+4;
+    const int tabs[]={ TABHOME,TABTHISYEAR,TABFARMS,TABMARKET,TABWORKERS,TABHISTORY,MORECODE };
+    const int play_widths[]={ 196,100,76,84,80,84,96 };
+    const int watch_widths[]={ 114,88,60,68,76,74,96 };
+    const int* widths=watching?watch_widths:play_widths;
+    int i,n,tab,x=UILEFT,selected;
+    const char *label;
+    char short_label[TABTITLELEN+1],back[TABTITLELEN+1];
+    gfx_hline(0,SCREENW-1,TABY+TABH-1,WHITE);
+    for (i=0;i<7;i++) {
+        tab=tabs[i];
+        selected=tab==ui_tab;
+        if (tab==TABHOME) {
+            label=selected?ui_home_title:"< Back";
+            if (watching) { label=selected?"Year Report":"< Report"; }
+            else if (!selected&&my_strlen(ui_home_title)<=13) {
+                copy_string(back,"< Back to ");
+                copy_string(back+10,ui_home_title);
+                label=back;
+            }
+        } else if (tab==MORECODE) {
+            label="More  ";
+            selected=ui_tab==TABTRADE||ui_tab==TABBANK||ui_tab==TABNATION||ui_tab==TABSHIPPING||ui_tab==TABLABOR;
+        } else { label=tr(tab_labels[tab]); }
+        for (n=0;label[n]&&n<(widths[i]-12)/8;n++) { short_label[n]=label[n]; }
+        short_label[n]='\0';
+        if (label[n]) { short_label[n-1]='.'; }
+        add_tab(x,widths[i],short_label,tab,tab==TABHOME?(selected?ui_home_color:GOLD):(selected?YELLOW:WHITE));
+        if (tab==MORECODE) {
+            for (n=0;n<5;n++) { gfx_hline(x+64+n,x+72-n,TABY+15+n,selected?YELLOW:WHITE); }
+        }
+        if (tab==ui_tab) { gfx_hline(x+1,x+widths[i]-2,TABY+TABH-1,BLACK); }
+        x+=widths[i]+4;
     }
     ui_tabs_end=x;
-    gfx_hline(0,SCREENW-1,TABY+TABH-1,WHITE);
-    gfx_hline(sel_x+1,sel_x+sel_w-2,TABY+TABH-1,BLACK);
+    if (watching) { watch_next_button(); }
+}
+
+/* ─── hover boxes ───────────────────────────────────────────────── */
+/*
+A screen can say what something means when the mouse is over it. add_tip marks a spot, and ui_wait shows the box and puts
+the pixels under it back when the mouse moves away. They get cleared along with the buttons.
+*/
+#define TIPMAX 110
+#define TIPTITLE 48
+#define TIPTEXT 260
+#define TIPW 316
+#define TIPH 132
+#define TIPCHARS 37
+struct tip {
+    int left_x,top_y,right_x,bot_y;
+    char title[TIPTITLE];
+    char text[TIPTEXT];
+};
+struct tip tips[TIPMAX],ui_home_tips[TIPMAX];
+int tip_count=0,ui_home_tip_count=0;
+int tip_shown=-1,tip_x=0,tip_y=0,tip_h=0;
+static unsigned int tip_pixels[TIPH][TIPW];
+
+void add_tip(int left_x,int top_y,int width,int height,const char* title,const char* text) {
+    struct tip *tip;
+    int n;
+    if (tip_count>=TIPMAX) { return; }
+    tip=&tips[tip_count++];
+    tip->left_x=left_x;tip->top_y=top_y;tip->right_x=left_x+width;tip->bot_y=top_y+height;
+    for (n=0;title[n]!='\0'&&n<TIPTITLE-1;n++) { tip->title[n]=title[n]; }
+    tip->title[n]='\0';
+    for (n=0;text[n]!='\0'&&n<TIPTEXT-1;n++) { tip->text[n]=text[n]; }
+    tip->text[n]='\0';
+}
+
+/* how many lines gfx_draw_wrapped would use */
+int wrapped_lines(const char* text,int max_chars) {
+    int lines=1,length=0,word;
+    text=tr(text);
+    while (*text) {
+        for (word=0;text[word]!=' '&&text[word]!='\0'&&text[word]!='\n';word++) { }
+        if (length>0&&length+word>max_chars) { lines++;length=0; }
+        length+=word;text+=word;
+        if (*text=='\n') { lines++;length=0;text++; }
+        if (*text==' ') { if (length>0) { length++; } text++; }
+    }
+    return lines;
+}
+
+/* puts back what was under the box */
+void tip_hide() {
+    int row;
+    if (tip_shown<0) { return; }
+    tip_shown=-1;
+    if (!g_running) { return; }
+    for (row=0;row<tip_h;row++) { my_memcpy(frame_buffer+(tip_y+row)*SCREENW+tip_x,tip_pixels[row],4*TIPW); }
+}
+
+/* shows the box for whatever's under the mouse */
+void tip_update() {
+    struct tip *tip;
+    int n,row,found=-1;
+    if (!g_running) { return; }
+    for (n=0;n<tip_count;n++) {
+        tip=&tips[n];
+        if (mouse_x>=tip->left_x&&mouse_x<tip->right_x&&mouse_y>=tip->top_y&&mouse_y<tip->bot_y) { found=n; }
+    }
+    if (found==tip_shown) { return; }
+    tip_hide();
+    if (found<0) { return; }
+    tip=&tips[found];
+    /* just tall enough for the words */
+    tip_h=34+12*wrapped_lines(tip->text,TIPCHARS);
+    if (tip_h>TIPH) { tip_h=TIPH; }
+    /* under the thing, or over it when there's no room */
+    tip_x=tip->left_x;
+    if (tip_x+TIPW>SCREENW-6) { tip_x=SCREENW-6-TIPW; }
+    if (tip_x<0) { tip_x=0; }
+    tip_y=tip->bot_y+4;
+    if (tip_y+tip_h>SCREENH-4) { tip_y=tip->top_y-tip_h-4; }
+    if (tip_y<0) { tip_y=0; }
+    for (row=0;row<tip_h;row++) { my_memcpy(tip_pixels[row],frame_buffer+(tip_y+row)*SCREENW+tip_x,4*TIPW); }
+    gfx_rect_fill(tip_x,tip_y,TIPW,tip_h,NAVY);
+    gfx_rect(tip_x,tip_y,TIPW,tip_h,GOLD);
+    gfx_draw_string(tip_x+10,tip_y+10,tip->title,GOLD);
+    gfx_draw_wrapped(tip_x+10,tip_y+28,TIPCHARS,tip->text,WHITE);
+    tip_shown=found;
 }
 
 /* clears everything under the header and puts the title at the top. In a game the title is the first tab */
 void ui_screen(const char* title,unsigned int color) {
     int n;
+    tip_count=0;
+    ui_back=(ui_step==2&&!ui_at_town)?1:0;
     if (ui_step<0) {
         gfx_clear(0); /* outside of a game there's nothing in the header to keep */
         /* long titles in some languages don't fit big, so they're drawn small */
@@ -405,6 +546,7 @@ void ui_screen(const char* title,unsigned int color) {
 
 /* clears the screen for one of the other tabs */
 void ui_view_screen() {
+    tip_count=0;
     gfx_clear(15);
     ui_tab_bar();
 }
@@ -418,6 +560,7 @@ void ui_show_tab(int tab) {
         my_memcpy(ui_home_frame,frame_buffer,4*SCREENW*SCREENH);
         ui_home_buttons=but_iter;
         but_iter=NULL;
+        my_memcpy(ui_home_tips,tips,sizeof(tips));ui_home_tip_count=tip_count;
     } else {
         free_buttons();
     }
@@ -425,6 +568,7 @@ void ui_show_tab(int tab) {
         my_memcpy(frame_buffer,ui_home_frame,4*SCREENW*SCREENH);
         but_iter=ui_home_buttons;
         ui_home_buttons=NULL;
+        my_memcpy(tips,ui_home_tips,sizeof(tips));tip_count=ui_home_tip_count;
         ui_tab=TABHOME;
         return;
     }
@@ -435,26 +579,111 @@ void ui_show_tab(int tab) {
 /* waits for an answer from the terminal or a button, and draw the buttons first.
 Clicking tabs gets handled in here, so only answers for the screen come back.
 An answer typed in the terminal while you're looking at another tab takes you back to the screen first */
-/* Just Watch: the farm runs itself. Hitting Enter is the next year, and typing end skips to the end */
+/* Just Watch advances one year on Enter, or runs to the end on "end". */
 #define ANSEND 9001  /* they typed end, or clicked Skip to the End */
 #define ANSMENU 9002 /* they typed menu, or clicked Main Menu */
-int watching=0;      /* 1 in a Just Watch game */
 int watch_to_end=0;  /* 1 once they skipped to the end */
 int watch_quit=0;    /* 1 when they want the main menu */
+
+/* Keep the exact pixels under the list, even when a report is already
+   open over a planting choice. Only the list receives clicks until closed. */
+static unsigned int more_pixels[MOREHEIGHT][MOREWIDTH];
+
+void ui_more_draw() {
+    int row,y;
+    for (row=0;row<MOREHEIGHT;row++) {
+        my_memcpy(more_pixels[row],frame_buffer+(MORETOP+row)*SCREENW+MORELEFT,4*MOREWIDTH);
+    }
+    gfx_rect_fill(MORELEFT,MORETOP,MOREWIDTH,MOREHEIGHT,BLACK);
+    gfx_rect(MORELEFT,MORETOP,MOREWIDTH,MOREHEIGHT,WHITE);
+    for (row=0;row<MORECOUNT;row++) {
+        y=MORETOP+5+row*UIROW;
+        gfx_rect_fill(MORELEFT+5,y,MOREWIDTH-10,UIROW-3,NAVY);
+        if (ui_at_town) {
+            gfx_draw_raw(MORELEFT+15,y+7,more_labels[row],GOLD);
+            gfx_draw_raw(MORELEFT+15,y+21,more_details[row],WHITE);
+        } else {
+            gfx_draw_string(MORELEFT+15,y+14,tab_labels[more_tabs[row]],WHITE);
+        }
+    }
+    gfx_draw_raw(MORELEFT+15,MORETOP+MOREHEIGHT-18,ui_at_town?"Close                Esc":"View only    Esc to close",GRAY);
+}
+
+int ui_more_pick(int* ans) {
+    int pick=0,row,y;
+    if (ui_at_town) {
+        say("\n1-Back, 2-Year Report, 3-Futures Market, 4-Bank, 5-Nation, 6-Shipping, 7-Pay & school: ");
+    }
+    *ans=0;
+    if (gfx_present()) { ui_more_draw(); }
+    while (!pick) {
+        if (!gfx_present()&&!ui_at_town) { return 0; }
+        if (watching&&!watch_final&&(enter_pressed||(click_x>WATCHNEXTX&&click_x<WATCHNEXTX+WATCHNEXTW&&click_y>TABY&&click_y<TABY+TABH))) {
+            enter_pressed=0;pick=-1;
+        }
+        else if (escape_pressed) { escape_pressed=0;pick=1; }
+        else if (click_x||click_y) {
+            y=click_y-MORETOP-5;
+            pick=1;
+            if (click_x>=MORELEFT+5&&click_x<SCREENW-UILEFT-5&&y>=0&&y<MORECOUNT*UIROW&&y%UIROW<UIROW-3) {
+                pick=2+y/UIROW;
+            }
+            if (ui_at_town) { print_int(pick);say("\n"); }
+        } else if (*ans!=0) {
+            pick=*ans;
+            if (pick<1||pick>MORECOUNT+1) { pick=1; }
+        }
+    }
+    click_x=click_y=0;
+    if (g_running) {
+        for (row=0;row<MOREHEIGHT;row++) {
+            my_memcpy(frame_buffer+(MORETOP+row)*SCREENW+MORELEFT,more_pixels[row],4*MOREWIDTH);
+        }
+    }
+    if (pick==-1) { return 1; }
+    if (pick==1) { return 0; }
+    return ui_at_town?more_actions[pick-2]:TABCODE-more_tabs[pick-2];
+}
 
 void ui_wait(int* ans) {
     int code;
     while (1) {
         while (*ans==0) {
+            tip_update();
             gfx_present();
-            button_detect(ans);
+            if (watching&&!watch_final&&enter_pressed) {
+                click_x=click_y=0;
+                *ans=1;
+            } else if (escape_pressed) {
+                escape_pressed=0;
+                click_x=click_y=0;
+                *ans=ui_tab==TABHOME?ui_back:TABCODE;
+            } else { button_detect(ans); }
+            enter_pressed=0;
         }
+        tip_hide();
         code=*ans;
+        if (ui_at_town&&code==TABCODE-TABWORKERS) { code=*ans=2; }
+        if (code==MORECODE||(ui_at_town&&code==8)) {
+            code=ui_more_pick(ans);
+            *ans=code;
+            if (!code) { if (ui_at_town) { say("Back at the farmhouse. What do: "); } continue; }
+        }
         if (code<=TABCODE&&code>TABCODE-TABCOUNT) {
-            ui_show_tab(TABCODE-code);
+            ui_show_tab(TABCODE-code==ui_tab?TABHOME:TABCODE-code);
         } else if (code<=VIEWCODE&&code>VIEWCODE-VIEWCODES) {
             if (ui_tab!=TABHOME) { free_buttons();ui_draw_view(ui_tab,code); }
         } else {
+            if (watching&&ui_step==1&&code==1) {
+                /* Discard both old button lists without briefly showing the
+                   old report. Rebuild the selected tab from next year's data. */
+                watch_tab=ui_tab;
+                if (ui_tab!=TABHOME) {
+                    free_buttons();
+                    but_iter=ui_home_buttons;ui_home_buttons=NULL;ui_tab=TABHOME;
+                }
+                return;
+            }
             if (ui_tab!=TABHOME) { ui_show_tab(TABHOME); }
             return;
         }
@@ -480,6 +709,7 @@ void ui_hint(const char* text) {
 }
 
 /* the strip across the top: the year, your money and farms, and where you are in the year */
+int farmer_age(int year);
 void gui_basic_utils(int money,int year) {
     char num_buf[12];
     int text_pos,step,width=0;
@@ -495,20 +725,26 @@ void gui_basic_utils(int money,int year) {
         int_to_str(ui_last_year,num_buf);
         text_pos=gfx_draw_raw(gfx_draw_raw(text_pos,4,"/",GRAY),4,num_buf,GRAY);
     }
+    if (watching) { gfx_draw_raw(200,4,"World observer",GOLD);return; }
     int_to_str(money,num_buf);
     text_pos=gfx_draw_string(text_pos+24,4,"Money",WHITE)+8;
     text_pos=gfx_draw_raw(gfx_draw_raw(text_pos,4,"$",(money<0)?RED:GREEN),4,num_buf,(money<0)?RED:GREEN);
     if (ui_farms>0) {
         int_to_str(ui_farms,num_buf);
         text_pos=gfx_draw_string(text_pos+24,4,"Farms",WHITE)+8;
-        gfx_draw_raw(text_pos,4,num_buf,WHITE);
+        text_pos=gfx_draw_raw(text_pos,4,num_buf,WHITE);
+        if (ui_step>=0&&text_pos<356) {
+            int_to_str(farmer_age(year),num_buf);
+            gfx_draw_raw(gfx_draw_raw(text_pos+20,4,"Age ",WHITE),4,num_buf,GOLD);
+        }
     }
 
     /* "Events > Report > Town > Plant" on the right, with the part of the year you're on lit up */
     if (ui_step<0) { return; }
-    for (step=0;step<UISTEPS;step++) { width+=8*my_strlen(tr(ui_steps[step]))+(step>0?24:0); }
+    for (step=0;step<UISTEPS;step++) { if (step==1&&!watching) { continue; } width+=8*my_strlen(tr(ui_steps[step]))+(step>0?24:0); }
     text_pos=SCREENW-UILEFT-width;
     for (step=0;step<UISTEPS;step++) {
+        if (step==1&&!watching) { continue; }
         if (step>0) { text_pos=gfx_draw_raw(text_pos,4," > ",GRAY); }
         text_pos=gfx_draw_string(text_pos,4,ui_steps[step],(step==ui_step)?YELLOW:GRAY);
     }

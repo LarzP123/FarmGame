@@ -42,7 +42,7 @@ out about even. Then you show up with your farms and mess it all up.
 #define TOWNNEWS 6
 #define NEWSLEN 100
 #define CURVEPOINTS 12
-#define PASTYEARS 12
+#define PASTYEARS 60
 
 #define TIERFOOD 0
 #define TIEREVERY 1
@@ -173,7 +173,7 @@ struct job_info {
 };
 
 const struct job_info job_table[JOBCOUNT]={
-    { "Farmhands",NOGOOD,NOGOOD,0,NOGOOD,0,NOGOOD,0,CLASSPOOR },
+    { "Farm workers",NOGOOD,NOGOOD,0,NOGOOD,0,NOGOOD,0,CLASSPOOR },
     { "Dairy Maids",GOODMILK,NOGOOD,0,NOGOOD,0,NOGOOD,0,CLASSPOOR },
     { "Fishermen",GOODFISH,NOGOOD,0,NOGOOD,0,NOGOOD,0,CLASSPOOR },
     { "Lumberjacks",GOODTIMBER,NOGOOD,0,NOGOOD,0,NOGOOD,0,CLASSPOOR },

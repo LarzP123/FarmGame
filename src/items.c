@@ -82,8 +82,8 @@ const struct item_info items_table[ITEMCOUNT]={
     { "Seed Drill",         'S',GREEN,  AISLETOOLS,     30,1800,60,0, 5,"",0,        "Plants seeds in neat little rows. Every harvest is 5% bigger." },
     { "Mule",               'M',BROWN,  AISLETOOLS,     25,1800,80,0, 5,"",0,        "Stubborn, but strong. Every harvest is 5% bigger." },
     { "Steel Plow",         'P',GRAY,   AISLETOOLS,     60,1837,60,0,10,"",0,        "Cuts right through the sod. Every harvest is 10% bigger." },
-    { "Mechanical Reaper",  'R',RED,    AISLETOOLS,     90,1834,50,0,10,"",0,        "Cuts faster than 10 farm hands. Every harvest is 10% bigger." },
-    { "Steam Tractor",      'T',ORANGE, AISLETOOLS,    200,1868,40,0,25,"",0,        "Every harvest is 25% bigger. It eats $5 of coal a year." },
+    { "Mechanical Reaper",  'R',RED,    AISLETOOLS,     90,1834,100,0,10,"",0,       "Saves one job per farm. Every harvest is 10% bigger." },
+    { "Steam Tractor",      'T',ORANGE, AISLETOOLS,    200,1868,100,0,25,"",0,       "Saves one job per farm. +25% harvest, $5 a year for coal." },
     { "Telegraph",          'T',WHITE,  AISLETOOLS,     60,1844,50,0, 5,"",0,        "Wire the big city to find the best buyer. Harvests sell 5% higher." },
     { "Nitrogen Fertilizer",'N',RED,    AISLESOIL,      80,1840,45,0, 0,"",0,        "Every farm gets topped up to 50% N every year." },
     { "Potash",             'K',GREEN,  AISLESOIL,      60,1800,45,0, 0,"",0,        "Every farm gets topped up to 50% K every year." },
@@ -143,11 +143,15 @@ int item_east_price(struct items* items,int item) {
     return bigger(east_dollars(items->price[item]),1);
 }
 
+struct items* guess_items=NULL; /* the game's, for the Curves screen. create_items sets it */
+
 void create_items(struct items* items) {
     int n,first_year;
+    guess_items=items;
     for (n=0;n<ITEMCOUNT;n++) {
         first_year=(items_table[n].first_year<1800)?1800:items_table[n].first_year;
         items->arrive_year[n]=(rand_range(1,100)<=items_table[n].chance)?first_year+rand_range(0,20):0;
+        if (n==ITEMREAPER||n==ITEMTRACTOR) { items->arrive_year[n]=first_year; }
         items->price[n]=items_table[n].price*rand_range(80,120)/100;
         items->in_stock[n]=0;
         items->owned[n]=0;
@@ -251,7 +255,7 @@ int crop_bonus(struct items* items,struct crop* crop) {
 
 /* what one farm makes this year. The market price, then the Silo, then the mills, the soil, the tools and the crew, then
 the weather */
-int farm_profit(struct items* items,struct effect* effects,struct farm* farm,struct crop* crop) {
+int farm_profit(struct items* items,struct effect* effects,struct farm* farm,struct crop* crop,int growing,int work) {
     int profit=crop->price,before_weather;
     if (items->owned[ITEMSILO]&&profit<crop->base_price/2) { profit=crop->base_price/2; }
     /* a load sells in town or gets shipped, whichever brings more. Cheap Imports make it worth nothing anywhere */
@@ -260,8 +264,9 @@ int farm_profit(struct items* items,struct effect* effects,struct farm* farm,str
     profit=profit*crop_bonus(items,crop)/100;
     profit=profit*soil_percent(farm,crop)/100;
     profit=profit*harvest_bonus(items,farm)/100;
-    profit=profit*work_percent/100;
+    profit=profit*work/100;
     before_weather=profit;
+    profit=part_of(profit,growing,100);
     profit=effect_percent(effects,EFFECTHARVEST,farm->name,profit);
     if (farm_has(farm,ITEMGREENHOUSE)&&profit<before_weather*3/4) { profit=before_weather*3/4; }
     return profit;

@@ -21,7 +21,7 @@ materials. Cheap stuff makes a cheap machine that breaks a lot, and the best stu
 
 #define WORKSHARE 80    /* the work on a machine costs this percent of what regular materials for it cost at normal prices.
                            It's mostly pay, so it goes with prices in town, not with what the materials cost this year */
-#define RECIPECOUNT 5
+#define RECIPECOUNT MACHINECOUNT
 #define USEDYEARS 10    /* the rival farms keep a machine about this long, if it doesn't break first */
 #define SETTLEYEARS 5  /* makers stick with their materials the first few years, while prices in town settle down */
 
@@ -270,6 +270,44 @@ void maker_switch(struct market* market,struct items* items,int maker,int grade,
     add_news(market,text,"","");
 }
 
+/* ─── the market for machines ───────────────────────────────────── */
+
+#define NORMALPROFIT 20 /* about what a maker takes on top */
+
+/* dollars a machine goes for with regular materials at normal prices and the usual profit */
+int machine_normal_price(int recipe) {
+    int n,cents=0;
+    for (n=0;n<3;n++) {
+        if (recipe_good(recipe,n)!=NOGOOD) { cents+=recipe_per(recipe,n)*normal_price(recipe_good(recipe,n)); }
+    }
+    return bigger(part_of(cents+work_cost(recipe),100+NORMALPROFIT,100)/100,1);
+}
+
+/* what the rival farms paid for one on average, since they buy more from the makers they like */
+int machine_price(struct items* items,int recipe) {
+    int n,pull,total=0,sum=0;
+    for (n=0;n<MAKERCOUNT;n++) {
+        pull=maker_pull(items,n);
+        total+=pull;sum+=pull*maker_price(items,recipe_table[recipe].item,n);
+    }
+    return (total>0)?sum/total:item_price(items,recipe_table[recipe].item);
+}
+
+/* Tenths of one kind of machine the rival farms buy in a year at a price, not counting the ones to replace what broke.
+Every farm gets one about every USEDYEARS years, and fewer when they're pricey */
+int machine_wanted(int rival_farms,int recipe,int price) {
+    return part_of(rival_farms*10/USEDYEARS,price_response(machine_normal_price(recipe),price,GIVESOME),100);
+}
+
+int machine_invented(int recipe,int year) {
+    return items_table[recipe_table[recipe].item].first_year<=year;
+}
+
+/* the year the makers last sold, for the Curves screen */
+int machine_year() {
+    return (guess_items!=NULL&&guess_items->past_year[0]>0)?guess_items->past_year[0]:1800;
+}
+
 /* Every year the rival farms buy machines, some of the old ones break, everybody talks about whose broke, and the makers
 change their materials if they have to */
 void makers_year(struct items* items,struct market* market,int year) {
@@ -281,7 +319,10 @@ void makers_year(struct items* items,struct market* market,int year) {
     for (n=0;n<MAKERCOUNT;n++) { items->sold[n]=0;items->broke[n]=0; }
     /* how pricey iron and steel are next to normal */
     costs=(material_price(GOODIRON)*100/normal_price(GOODIRON)+material_price(GOODSTEEL)*100/normal_price(GOODSTEEL))/2;
-    wanted=market->rival_total*10*3/10; /* tenths of machines a year */
+    wanted=0; /* tenths of machines a year, of every kind there is */
+    for (n=0;n<RECIPECOUNT;n++) {
+        if (machine_invented(n,year)) { wanted+=machine_wanted(market->rival_total,n,machine_price(items,n)); }
+    }
     for (n=0;n<MAKERCOUNT;n++) {
         broke=part_of(items->in_use[n],grade_breaks[items->grade[n]]*rand_range(60,140),10000);
         items->broke[n]+=broke;

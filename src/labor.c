@@ -57,7 +57,7 @@ const struct kid_place kid_places[KIDPLACES]={
     { "got a job building motor cars in a big factory.","from the motor car factory.",1908,LASTYEAR,PLACEANY }
 };
 
-#define CREWEVENTS 16
+#define CREWEVENTS 17
 #define CREWRAILROAD 0
 #define CREWHURT 1
 #define CREWDANCE 2
@@ -74,6 +74,7 @@ const struct kid_place kid_places[KIDPLACES]={
 #define CREWNEIGHBOR 13
 #define CREWHEAT 14
 #define CREWFISHING 15
+#define CREWILLNESS 16
 
 struct crew_event {
     const char* name;
@@ -85,9 +86,9 @@ struct crew_event {
 
 const struct crew_event crew_events[CREWEVENTS]={
     { "Railroad Jobs",ORANGE,6,1830,1890 },
-    { "Hurt Hand",RED,5,1800,LASTYEAR },
+    { "Hurt Worker",RED,5,1800,LASTYEAR },
     { "Harvest Dance",YELLOW,5,1800,LASTYEAR },
-    { "Napping Hands",BROWN,4,1800,LASTYEAR },
+    { "Napping Workers",BROWN,4,1800,LASTYEAR },
     { "Bunkhouse",BROWN,3,1800,LASTYEAR },
     { "Sundays Off",WHITE,3,1800,LASTYEAR },
     { "Newcomers",CYAN,5,1800,LASTYEAR },
@@ -96,10 +97,11 @@ const struct crew_event crew_events[CREWEVENTS]={
     { "Union",RED,3,1869,LASTYEAR },
     { "Barn Raising",GREEN,3,1800,LASTYEAR },
     { "Chicken Thief",ORANGE,2,1800,LASTYEAR },
-    { "Singing Hand",YELLOW,2,1800,LASTYEAR },
+    { "Singing Worker",YELLOW,2,1800,LASTYEAR },
     { "Rival Farmer",ORANGE,3,1800,LASTYEAR },
     { "Heat Wave",RED,3,1800,LASTYEAR },
-    { "Fishing Day",BLUE,2,1800,LASTYEAR }
+    { "Fishing Day",BLUE,2,1800,LASTYEAR },
+    { "Dysentery",RED,5,1800,LASTYEAR }
 };
 
 /* ─── helpers ───────────────────────────────────────────────────── */
@@ -123,15 +125,31 @@ void morale_add(int amount) {
     labor.morale=keep_between(labor.morale+amount,0,100);
 }
 
-/* some of the crew walks off */
+/* Losing a job removes a real hand, including from next season's payroll. */
 void hands_quit(int tenths) {
-    tenths=smaller(tenths,labor.hired);
-    labor.hired-=tenths;labor.quit+=tenths;
+    int count=smaller((tenths+9)/10,labor.hired/10),index,i;
+    char t[80];
+    while (count-->0) {
+        index=active_hand(labor.hired/10-1);
+        for (i=0;i<roster.count;i++) {
+            /* the ones who like you least go first. Loyal people hold on longer and footloose ones don't */
+            if (!roster.people[i].away&&roster.people[i].friend.bond-2*quirk_leave(&roster.people[i].person)
+                <roster.people[index].friend.bond-2*quirk_leave(&roster.people[index].person)) { index=i; }
+        }
+        t[0]='\0';add_hand_name(t,roster.people[index].id);text_add(t," left the crew.");
+        history_add(ORANGE,t);add_early_news(t);
+        release_hand(index);
+        labor.quit+=10;
+    }
 }
 
-/* hands who join partway through. They get paid like everyone else */
-void hands_join(int tenths) {
-    labor.hired+=tenths;
+/* Job offers accepted during a harvest start immediately. */
+void hands_join(int count) {
+    char t[80];
+    while (count-->0&&hire_hand(history_year)) {
+        t[0]='\0';add_hand_name(t,roster.people[roster.count-1].id);text_add(t," joined the crew.");
+        history_add(GREEN,t);add_early_news(t);
+    }
 }
 
 int hired_hands() {
@@ -182,6 +200,8 @@ int event_slot(const char* name) {
 }
 
 /* ─── hands coming and going ────────────────────────────────────── */
+
+int guess_year=1800; /* the year it is, for the wage curves */
 
 void labor_pulls(struct game* game) {
     int n,year=game->year,slave,free_year,wave,gold=event_slot("Gold Rush");
@@ -258,18 +278,14 @@ void move_town_hands(struct county* county) {
 
 /* the big moves get a headline the year they start */
 void pull_news(int* before) {
-    if (labor.pull[PULLEUROPE]>=10&&before[PULLEUROPE]<10) { add_early_news(tr("Ships full of newcomers from Europe are landing. Hands are easy to find.")); }
-    if (labor.pull[PULLSOLDIERS]>0&&before[PULLSOLDIERS]==0) { add_early_news(tr("The soldiers are home from the war and looking for work. Hands are easy to find.")); }
-    if (labor.pull[PULLWEST]<=-8&&before[PULLWEST]>-8) { add_early_news(tr("Hands are leaving to claim free land out west. Wages are going up.")); }
-    if (labor.pull[PULLGOLD]<0&&before[PULLGOLD]==0) { add_early_news(tr("Hands are running off to dig for gold. Wages are going up.")); }
-    if (labor.pull[PULLRAILROAD]<=-4&&before[PULLRAILROAD]>-4) { add_early_news(tr("The railroads are hiring every hand they can get.")); }
+    if (labor.pull[PULLEUROPE]>=10&&before[PULLEUROPE]<10) { add_early_news(tr("Ships full of newcomers from Europe are landing. Workers are easy to find.")); }
+    if (labor.pull[PULLSOLDIERS]>0&&before[PULLSOLDIERS]==0) { add_early_news(tr("The soldiers are home from the war and looking for work. Workers are easy to find.")); }
+    if (labor.pull[PULLWEST]<=-8&&before[PULLWEST]>-8) { add_early_news(tr("Workers are leaving to claim free land out west. Wages are going up.")); }
+    if (labor.pull[PULLGOLD]<0&&before[PULLGOLD]==0) { add_early_news(tr("Workers are running off to dig for gold. Wages are going up.")); }
+    if (labor.pull[PULLRAILROAD]<=-4&&before[PULLRAILROAD]>-4) { add_early_news(tr("The railroads are hiring every worker they can get.")); }
 }
 
-/* the going wage follows how well the town's farmhands are getting by */
-void going_wage(struct county* county) {
-    int ratio=keep_between(county->wealth[JOBFARMHANDS]*100/start_wealth[CLASSPOOR],60,200);
-    labor.going=(labor.going*2+BASEWAGE*ratio/100)/3;
-}
+#include "labormarket.c"
 
 /* ─── kids ──────────────────────────────────────────────────────── */
 
@@ -317,10 +333,37 @@ void ask_college(struct game* game,struct kid* kid,int* ans) {
     text[0]='\0';add_kid_name(text,kid);
     text_add(text,tr("wants to go to college. It costs $"));text_add_int(text,town_dollars(TUITION));text_add(text," ");
     text_add(text,tr("a year for 4 years. They'd come back knowing all the latest farming, and the farms would make 5% more."));
+    kid_in_event=kid;
     if (show_event(&shown,text,option_college,2,ans)==1) {
         kid->status=KIDCOLLEGE;kid->left=game->year;
+        outcome_say("They packed a trunk and left. You pay for it every year for 4 years, and they don't work on the farm until they're back.");
+        remember(&kid->friend,game->year,MEMCOLLEGE,1);
     }
+    kid_in_event=NULL;
 }
+
+void sick_child(struct game* game,struct kid* kid,int* ans) {
+    struct event_info illness;
+    const char* options[2]={ "Stay by their side  (+2 bond, -4% harvest)","Ask a neighbor to sit with them" };
+    int amount=bigger(1,town_dollars(rand_range(2,5)));
+    char text[EVENTTEXTLEN];
+    game->money-=amount;
+    year_cost_add("The doctor",amount);town_pay(JOBSHOPKEEPERS,amount);
+    labor_event(&illness,"Sick Kid",RED);
+    text[0]='\0';add_kid_name(text,kid);
+    text_add(text,"came down with measles. The doctor charged $");text_add_int(text,amount);
+    text_add(text,". Who will keep them company while they recover?");
+    kid_in_event=kid;
+    if (show_event(&illness,text,options,2,ans)==1) {
+        remember(&kid->friend,game->year,MEMBEDSIDE,2);
+        labor.bonus-=4;
+        copy_string(text,"You stayed with ");text_add(text,kid_names[kid->name]);text_add(text," through the fever. -4% harvest.");
+        history_add(GOLD,text);add_early_news(text);
+    }
+    kid_in_event=NULL;
+}
+
+#include "kinship.c"
 
 /* one kid's year. Returns 1 if there was news */
 int kid_year(struct game* game,struct kid* kid,int* ans) {
@@ -343,13 +386,31 @@ int kid_year(struct game* game,struct kid* kid,int* ans) {
         kid_news(game,"Letter Home",GREEN,text,ans);
         return 1;
     }
-    if (kid_in_school(kid,game->year)) { kid->school++; }
+    if (courtship(game,kid,ans)) { return 1; }
     /* growing up and leaving home */
     if (age>=16) {
         odds=kid_traits[kid->trait].leave;
         if (age>=25) { odds*=2; }
-        if (rand_range(1,100)<=odds) {
+        if (kid->friend.bond>=3) { odds=(odds+1)/2; }
+        if (quirk_leave(&kid->person)>0) { odds*=2; }
+        if (quirk_leave(&kid->person)<0) { odds=(odds+1)/2; }
+        if (age>=18&&(age>=32||rand_range(1,100)<=odds)) {
             kid->status=KIDGONE;kid->left=game->year;kid->place=pick_place(kid,game->year);
+            if (age<18&&kid->place==1) { kid->place=0; }
+            if (kid->place==1&&game->money>=town_dollars(5)) {
+                struct event_info wedding;
+                const char* gifts[2]={ "Send a gift","Send good wishes" };
+                amount=town_dollars(5);
+                labor_event(&wedding,"Wedding",GOLD);
+                add_kid_name(text,kid);
+                text_add(text,"is getting married and moving down the road. Send $");
+                text_add_int(text,amount);text_add(text," for the new farm?");
+                if (show_event(&wedding,text,gifts,2,ans)==1) {
+                    game->money-=amount;year_cost_add("Wedding gift",amount);
+                    town_pay(JOBFARMHANDS,amount);morale_add(4);
+                }
+                return 1;
+            }
             add_kid_name(text,kid);text_add(text,tr(kid_places[kid->place].went));
             kid_news(game,"Grown Up",GREEN,text,ans);
             return 1;
@@ -361,18 +422,14 @@ int kid_year(struct game* game,struct kid* kid,int* ans) {
         }
     }
     if (age<16&&rand_range(1,100)<=3) {
-        amount=town_dollars(rand_range(2,5));
-        game->money-=amount;
-        year_cost_add("The doctor",amount);
-        town_pay(JOBSHOPKEEPERS,amount);
-        add_kid_name(text,kid);text_add(text,tr("came down with the measles. The doctor cost $"));text_add_int(text,amount);text_add(text,".");
-        kid_news(game,"Sick Kid",RED,text,ans);
+        sick_child(game,kid,ans);
         return 1;
     }
     if (age>=8&&age<18&&rand_range(1,100)<=4) {
         amount=town_dollars(rand_range(2,6));
         game->money+=amount;
         add_kid_name(text,kid);text_add(text,tr("won a blue ribbon at the county fair for the biggest pumpkin. The prize was $"));
+        remember(&kid->friend,game->year,MEMFAIR,1);
         text_add_int(text,amount);text_add(text,".");
         kid_news(game,"County Fair",GOLD,text,ans);
         return 1;
@@ -395,6 +452,7 @@ void reuse_kid_slots(int year) {
     int n,m;
     for (n=0;n<labor.kid_count;n++) {
         if (labor.kids[n].status!=KIDGONE||year-labor.kids[n].left<=25) { continue; }
+        if (!labor.kids[n].kin&&!labor.kids[n].person.female) { continue; }
         for (m=n;m<labor.kid_count-1;m++) { labor.kids[m]=labor.kids[m+1]; }
         labor.kid_count--;
         return;
@@ -411,35 +469,35 @@ int youngest_age(int year) {
 
 void family_year(struct game* game,int* ans) {
     char text[EVENTTEXTLEN];
-    int n,news=0,slot;
+    int n,news=0;
     reuse_kid_slots(game->year);
     if (labor.baby_due==game->year) {
         labor.baby_due=0;
-        slot=add_kid(game->year);
-        if (slot>=0) {
-            text[0]='\0';
-            text_add(text,tr("A baby was born! You named the baby"));text_add(text," ");text_add(text,kid_names[labor.kids[slot].name]);
-            text_add(text,". ");text_add(text,tr("Babies don't work, but they sure eat."));
-            kid_news(game,"New Baby",MAGENTA,text,ans);
-            news++;
-        }
-    } else if (labor.more_kids&&labor.baby_due==0&&labor.kid_count<MAXKIDS&&youngest_age(game->year)>=2&&rand_range(1,100)<=30) {
-        labor.baby_due=game->year+1;
-        add_early_news(tr("A baby is on the way!"));
+        welcome_baby(game,ans);news++;
     }
-    for (n=0;n<labor.kid_count&&news<2;n++) { news+=kid_year(game,&labor.kids[n],ans); }
-    /* Ohio made young kids go to school part of the year in 1877, give or take, and the rest of the Midwest about then */
-    if (!labor.school_law&&game->year>=1870&&rand_range(1,100)<=15) {
-        labor.school_law=game->year;
+    tavern_baby(game,ans);
+    outcome_show(ans);
+    pay_support(game);
+    people_year(game,ans);
+    if (life.line_ended) { return; }
+    if (family_chance(game->year)&&youngest_age(game->year)>=2&&
+        rand_range(1,100)<=family_chance(game->year)) { expect_baby(game->year); }
+    for (n=0;n<labor.kid_count;n++) {
+        if (kid_in_school(&labor.kids[n],game->year)) { labor.kids[n].school++; }
+        if (news<2) { news+=kid_year(game,&labor.kids[n],ans);book_rest("The kids");outcome_show(ans); }
+    }
+    /* The reminder leaves the player's family and individual plans intact. */
+    if (!labor.school_year&&game->year>=1870&&rand_range(1,100)<=15) {
+        labor.school_year=game->year;
         text[0]='\0';text_add(text,tr(region_name(home_region())));text_add(text," ");
-        text_add(text,tr("passed a law that young kids have to go to school part of every year. They'll help less on the farm, but they'll learn more."));
-        kid_news(game,"School Law",WHITE,text,ans);
+        text_add(text,"teachers are encouraging school through age 13. Four school years help with farming later. Choose a family plan in Pay & school or set one child's plan in Workers.");
+        kid_news(game,"School Board",WHITE,text,ans);
     }
 }
 
 /* ─── slavery and freedom ───────────────────────────────────────── */
 
-const char* option_escape_safe[3]={ "Hide them and help them north","Offer them paid work","Stay out of it" };
+const char* option_escape_safe[3]={ "Hide them and help them north","Offer two paid jobs","Stay out of it" };
 const char* option_escape_law[2]={ "Hide them and help them north","Stay out of it" };
 
 void ask_escape(struct game* game,int* ans) {
@@ -454,6 +512,8 @@ void ask_escape(struct game* game,int* ans) {
         text_add(text,tr("Under the Fugitive Slave Act, anyone caught helping them can be fined $"));text_add_int(text,fine);text_add(text,".");
         pick=show_event(&shown,text,option_escape_law,2,ans);
         if (pick==2) { pick=3; }
+    } else if (crew_space()<2) {
+        pick=show_event(&shown,text,option_escape_law,2,ans)==1?1:3;
     } else {
         text_add(text,tr("Many people who make it this far north stay and work here."));
         pick=show_event(&shown,text,option_escape_safe,3,ans);
@@ -461,7 +521,7 @@ void ask_escape(struct game* game,int* ans) {
     if (pick==3) { return; }
     labor.helped+=size;
     if (pick==2) {
-        hands_join(20);
+        hands_join(2);
         return;
     }
     game->money-=food;
@@ -475,13 +535,13 @@ void ask_escape(struct game* game,int* ans) {
     }
 }
 
-const char* option_freed[2]={ "Hire them","No work for them now" };
+const char* option_freed[2]={ "Hire two workers","No work for them now" };
 
 void ask_freed(struct game* game,int* ans) {
     struct event_info shown;
     freedom_event(&shown,"Looking for Work");
     if (show_event(&shown,tr("A family freed from slavery came north looking for farm work. They'd work for the same pay as everyone else."),option_freed,2,ans)==1) {
-        hands_join(20);
+        hands_join(2);
     }
 }
 
@@ -520,7 +580,7 @@ void freedom_year(struct game* game,int* ans) {
     if (slavery_next_door()&&(!free_year||south_abroad())&&!nation.happened[THINGSOUTHFREE]&&year>=1810&&rand_range(1,100)<=10) {
         ask_escape(game,ans);
     }
-    if (free_year>0&&year>free_year&&year-free_year<=30&&rand_range(1,100)<=8) {
+    if (crew_space()>=2&&free_year>0&&year>free_year&&year-free_year<=30&&rand_range(1,100)<=8) {
         ask_freed(game,ans);
     }
 }
@@ -538,28 +598,29 @@ void ask_threat(struct game* game,int* ans) {
     labor.threat_year=game->year;
     labor_event(&shown,"Walking Off",RED);
     text[0]='\0';
-    text_add(text,tr("Your hands are fed up. They say they'll walk off unless things get better."));text_add(text," ");
+    text_add(text,tr("Your workers are fed up. They say they'll walk off unless things get better."));text_add(text," ");
     if (pay_steps[labor.pay]<100) { text_add(text,tr("You pay less than the going wage.")); }
     else { text_add(text,tr("There aren't enough of them to do all the work.")); }
     text_add(text," ");text_add(text,tr("A bonus would cost $"));text_add_int(text,bonus);text_add(text,".");
     if (can_raise) { pick=show_event(&shown,text,option_threat_raise,4,ans); }
     else { pick=show_event(&shown,text,option_threat,3,ans)+1; }
     switch (pick) {
-        case 1: { labor.pay++;morale_add(15);break; }
+        case 1: { labor.pay++;morale_add(15);outcome_say("They cheered, threw their hats in the air and went back to work.");break; }
         case 2: {
-            if (game->money<bonus) { hands_quit(labor.hired/3);break; }
+            if (game->money<bonus) { hands_quit(labor.hired/3);outcome_say("You didn't have the money for the bonus, and they noticed.");break; }
             game->money-=bonus;year_cost_add("Bonus",bonus);town_pay(JOBFARMHANDS,bonus);
-            morale_add(12);
+            morale_add(12);outcome_say("Everybody got a bonus, so nobody walked off.");
             break;
         }
         case 3: {
             odds=(labor.farmer==FARMERKIND||labor.farmer==FARMERJOLLY)?70:45;
-            if (rand_range(1,100)<=odds) { morale_add(8); }
-            else { morale_add(-5);hands_quit(labor.hired/4); }
+            if (rand_range(1,100)<=odds) { morale_add(8);outcome_say("You talked for an hour. They decided to stay."); }
+            else { morale_add(-5);hands_quit(labor.hired/4);outcome_say("They didn't believe a word of it."); }
             break;
         }
         default: {
             hands_quit(labor.hired*((labor.farmer==FARMERSTUBBORN)?20:40)/100);
+            outcome_say("The ones who meant it packed up.");
             morale_add(6); /* the ones who stayed weren't the grumblers */
             break;
         }
@@ -568,15 +629,16 @@ void ask_threat(struct game* game,int* ans) {
 
 int crew_event_ok(struct game* game,int n) {
     const struct crew_event *info=&crew_events[n];
+    if (!labor.hired) { return 0; }
     if (game->year<info->first||game->year>info->last) { return 0; }
     switch (n) {
         case CREWRAILROAD: { return railroad_building(game->year)&&labor.hired>=10&&labor.pay<=PAYGOING; }
         case CREWNEIGHBOR: { return labor.hired>=10&&labor.pay<=PAYGOING; }
         case CREWHURT: case CREWWEDDING: case CREWCHICKENS: case CREWSINGING: { return labor.hired>=10; }
-        case CREWNAPPING: { return labor.hired>=20; }
+        case CREWNAPPING: { return labor.hired>=30; }
         case CREWBUNKHOUSE: { return !labor.bunkhouse&&count_farms(game->farms)>=2; }
         case CREWSUNDAYS: { return labor.farmer!=FARMERPIOUS; }
-        case CREWNEWCOMERS: { return labor.pull[PULLEUROPE]>=7; }
+        case CREWNEWCOMERS: { return labor.pull[PULLEUROPE]>=7&&crew_space()>=2; }
         case CREWUNION: { return !(labor.once&ONCEUNION)&&labor.hired>=20; }
         default: { return 1; }
     }
@@ -624,104 +686,145 @@ void text_cost(char* text,const char* before,int amount) {
     text_add(text,tr(before));text_add_int(text,amount);text_add(text,".");
 }
 
+void hand_story(int year,int memory,int change,const char* story) {
+    struct hand* hand=&roster.people[hand_in_event];
+    char t[96];
+    remember(&hand->friend,year,memory,change);
+    t[0]='\0';add_hand_name(t,hand->id);text_add(t,story);
+    text_add(t,"  Bond ");text_add_int(t,hand->friend.bond);text_add(t,"/5");
+    history_add(GOLD,t);add_early_news(t);
+}
+
 void run_crew_event(struct game* game,int n,int* ans) {
     const struct crew_event *info=&crew_events[n];
     char text[EVENTTEXTLEN];
-    int amount;
+    int amount,index=-1,pick;
+    if (!crew_event_ok(game,n)) { return; }
     text[0]='\0';
+    if (n==CREWHURT||n==CREWILLNESS||n==CREWCHICKENS||n==CREWSINGING||n==CREWWEDDING||n==CREWNEIGHBOR) {
+        index=active_hand(rand_range(0,hired_hands()-1));
+        hand_in_event=index;
+        add_hand_name(text,roster.people[index].id);
+    }
     switch (n) {
         case CREWRAILROAD: {
-            if (crew_ask(info,tr("The railroad is hiring track layers, and it pays more than you do. Some of your hands want to go."),
+            if (crew_ask(info,tr("The railroad is hiring track layers, and it pays more than you do. Some of your workers want to go."),
                 "Match the railroad's pay","Let them go",ans)==1) { labor.pay++;morale_add(5); }
             else { hands_quit(10); }
             break;
         }
-        case CREWHURT: {
-            amount=town_dollars(rand_range(2,4));
-            text_add(text,tr("A hand got kicked by a mule."));text_add(text," ");text_cost(text,"The doctor wants $",amount);
-            if (crew_ask(info,text,"Pay the doctor","Tell him to walk it off",ans)==1&&labor_spend(game,"The doctor",amount,JOBSHOPKEEPERS)) { morale_add(6); }
-            else { morale_add(-12); }
+        case CREWILLNESS: case CREWHURT: {
+            amount=bigger(1,town_dollars(rand_range(2,4)));
+            text_add(text,n==CREWILLNESS?" has dysentery and is too weak to work.":" took a kick from a mule and can't walk.");
+            if (game->money>=amount) {
+                text_add(text," The doctor asks for $");text_add_int(text,amount);
+                text_add(text,". You can also cover the chores yourself while they recover.");
+                pick=crew_ask(info,text,"Pay the doctor  (+2 bond)","Cover their chores  (+1 bond, -6% harvest)",ans);
+            } else {
+                text_add(text," You're short of the doctor's fee. You cover the chores. +1 bond, -6% this harvest.");
+                crew_news(info,text,ans);pick=2;
+            }
+            if (pick==1&&labor_spend(game,"The doctor",amount,JOBSHOPKEEPERS)) {
+                morale_add(6);hand_story(game->year,MEMDOCTOR,2," got back on their feet with your help.");
+            } else {
+                labor.bonus-=6;hand_story(game->year,MEMREST,1," rested while you did the chores. -6% harvest.");
+            }
             break;
         }
         case CREWDANCE: {
             amount=bigger(town_dollars((labor.farmer==FARMERJOLLY)?1:2),1);
-            text_add(text,tr("The hands want a dance after the harvest."));text_add(text," ");text_cost(text,"A fiddler and a pig roast cost $",amount);
+            text_add(text,tr("The workers want a dance after the harvest."));text_add(text," ");text_cost(text,"A fiddler and a pig roast cost $",amount);
             if (crew_ask(info,text,"Throw the dance","No dance",ans)==1&&labor_spend(game,"Harvest dance",amount,JOBSHOPKEEPERS)) { morale_add(10); }
             else { morale_add(-4); }
             break;
         }
         case CREWNAPPING: {
-            if (crew_ask(info,tr("You found three hands asleep in the hayloft at noon. One of them was snoring so loud the chickens left."),
+            if (crew_ask(info,tr("You found three workers asleep in the hayloft at noon. One of them was snoring so loud the chickens left."),
                 "Dock their pay","Let it slide",ans)==1) { morale_add(-8);labor.bonus+=1; }
             else { morale_add(2); }
             break;
         }
         case CREWBUNKHOUSE: {
             amount=town_dollars(20);
-            text_add(text,tr("The hands are sleeping in the barn with the cows."));text_add(text," ");text_cost(text,"A bunkhouse would cost $",amount);
+            text_add(text,tr("The workers are sleeping in the barn with the cows."));text_add(text," ");text_cost(text,"A bunkhouse would cost $",amount);
             if (crew_ask(info,text,"Build the bunkhouse","The cows don't mind",ans)==1&&labor_spend(game,"Bunkhouse",amount,JOBLUMBERJACKS)) { labor.bunkhouse=1;morale_add(8); }
             break;
         }
         case CREWSUNDAYS: {
-            if (crew_ask(info,tr("The hands want Sundays off. They say they'll work harder the other six days."),
+            if (crew_ask(info,tr("The workers want Sundays off. They say they'll work harder the other six days."),
                 "Give them Sundays off","Sunday is a work day",ans)==1) { morale_add(8);labor.bonus-=2; }
             else { morale_add(-5); }
             break;
         }
         case CREWNEWCOMERS: {
             if (crew_ask(info,tr("A family just off the boat from Europe asked for work. They farmed back home and know what they're doing."),
-                "Hire them","No room for them",ans)==1) { hands_join(15);labor.bonus+=2; }
+                "Hire two workers","No room for them",ans)==1) { hands_join(2);labor.bonus+=2; }
             break;
         }
         case CREWWEDDING: {
             amount=bigger(town_dollars(1),1);
-            text_add(text,tr("Your best hand is getting married. He wants the day off and a cake."));text_add(text," ");text_cost(text,"The cake costs $",amount);
-            if (crew_ask(info,text,"Bake a cake","No cake",ans)==1&&labor_spend(game,"Wedding cake",amount,JOBSHOPKEEPERS)) { morale_add(5); }
+            text_add(text," is getting married. Could you bake the wedding cake? ");text_cost(text,"The cake costs $",amount);
+            if (crew_ask(info,text,"Bake a cake  (+2 bond)","No cake",ans)==1&&labor_spend(game,"Wedding cake",amount,JOBSHOPKEEPERS)) {
+                morale_add(5);hand_story(game->year,MEMCAKE,2," saved you the first slice of wedding cake.");
+            }
             else { morale_add(-3); }
             break;
         }
         case CREWTHRESHING: {
             amount=town_dollars(count_farms(game->farms)*2);
-            text_add(text,tr("A threshing crew with a steam thresher came by. They'll do all your threshing, so the hands can get other work done."));
+            text_add(text,tr("A threshing crew with a steam thresher came by. They'll do all your threshing, so the workers can get other work done."));
             text_add(text," ");text_cost(text,"They want $",amount);
             if (crew_ask(info,text,"Hire the crew","Thresh it by hand",ans)==1&&labor_spend(game,"Threshing crew",amount,JOBFARMHANDS)) { labor.bonus+=5; }
             break;
         }
         case CREWUNION: {
             labor.once|=ONCEUNION;
-            if (crew_ask(info,tr("The hands joined a labor union. They want ten-hour days, and they say they'll stick together."),
+            if (crew_ask(info,tr("The workers joined a labor union. They want ten-hour days, and they say they'll stick together."),
                 "Agree to ten-hour days","Refuse",ans)==1) { labor.union_deal=1;morale_add(12); }
             else { morale_add(-12); }
             break;
         }
         case CREWBARN: {
             labor.bonus+=3;morale_add(3);
-            crew_news(info,tr("The neighbors came for a barn raising. Lots of hands, lots of pie. The farms get more done this year."),ans);
+            crew_news(info,tr("The neighbors came for a barn raising. Lots of workers, lots of pie. The farms get more done this year."),ans);
             break;
         }
         case CREWCHICKENS: {
-            if (crew_ask(info,tr("One of your hands was caught selling your chickens in town."),"Fire him","Make him pay for them",ans)==1) {
-                hands_quit(10);morale_add(2);
+            text_add(text," was caught selling your chickens in town. Check Workers before deciding.");
+            if (crew_ask(info,text,"Fire this worker","Make them pay for the chickens  (-1 bond)",ans)==1) {
+                text[0]='\0';add_hand_name(text,roster.people[index].id);text_add(text," was fired for stealing chickens.");
+                history_add(ORANGE,text);add_early_news(text);
+                release_hand(index);labor.quit+=10;
+                if (labor.hired) { morale_add(2); }
             } else {
                 game->money+=town_dollars(2);morale_add(-2);
+                hand_story(game->year,MEMCHICKENS,-1," paid for the stolen chickens.");
             }
             break;
         }
         case CREWSINGING: {
             morale_add(4);
-            crew_news(info,tr("One of your hands sings while he works. He says it makes the cows give more milk. It doesn't, but everybody's happier."),ans);
+            text_add(text," swears the cows give more milk to a tune. You join in. Same milk, happier crew. +4 morale, +1 bond.");
+            crew_news(info,text,ans);
+            hand_story(game->year,MEMSONG,1," sang with you in the milking shed.");
             break;
         }
         case CREWNEIGHBOR: {
-            if (crew_ask(info,tr("A rival farmer is offering your hands more money to come work for him."),"Pay them more","Let them go",ans)==1) {
-                labor.pay++;morale_add(5);
+            text_add(text," got a better offer from a neighbor.");
+            if (roster.people[index].friend.bond>=3) {
+                text_add(text," \"We've seen too many harvests together to walk away now.\" Your bond kept the crew together.");
+                crew_news(info,text,ans);hand_story(game->year,MEMSTAY,1," turned down a better offer.");
+            } else if (crew_ask(info,text,"Give the crew a raise  (+1 bond)","Let this worker go",ans)==1) {
+                labor.pay++;morale_add(5);hand_story(game->year,MEMSTAY,1," stayed after a raise.");
             } else {
-                hands_quit(10);
+                text[0]='\0';add_hand_name(text,roster.people[index].id);text_add(text," took a job at the neighboring farm.");
+                history_add(ORANGE,text);add_early_news(text);
+                release_hand(index);labor.quit+=10;
             }
             break;
         }
         case CREWHEAT: {
-            if (crew_ask(info,tr("It's as hot as an oven. The hands want to rest in the shade at noon."),"Let them rest","Keep working",ans)==1) {
+            if (crew_ask(info,tr("It's as hot as an oven. The workers want to rest in the shade at noon."),"Let them rest","Keep working",ans)==1) {
                 morale_add(4);labor.bonus-=2;
             } else {
                 morale_add(-8);
@@ -732,25 +835,16 @@ void run_crew_event(struct game* game,int n,int* ans) {
             amount=bigger(town_dollars(1),1);
             game->money+=amount;
             morale_add(3);labor.bonus-=1;
-            text_add(text,tr("The hands snuck off to go fishing and came back with a barrel of catfish."));text_add(text," ");
+            text_add(text,tr("The workers snuck off to go fishing and came back with a barrel of catfish."));text_add(text," ");
             text_cost(text,"You sold it for $",amount);
             crew_news(info,text,ans);
             break;
         }
     }
+    hand_in_event=-1;
 }
 
 /* ─── the year ──────────────────────────────────────────────────── */
-
-/* how much of a full crew's work the farms get. Short-handed farms grow less */
-int crew_work(int needed,int crew,int year) {
-    int work=smaller(per_hundred(crew,bigger(needed,1)),100);
-    if (labor.morale>=80) { work+=5; } else if (labor.morale>=65) { work+=2; }
-    if (labor.morale<=20) { work-=6; } else if (labor.morale<=35) { work-=3; }
-    work+=farmer_traits[labor.farmer].work+kid_bonus(year)+labor.bonus;
-    if (labor.union_deal) { work-=1; }
-    return keep_between(work,20,125);
-}
 
 /* what the crew's morale heads for */
 int morale_target(int staffed,int year) {
@@ -760,22 +854,9 @@ int morale_target(int staffed,int year) {
     for (n=0;n<labor.kid_count;n++) {
         if (labor.kids[n].status==KIDHOME&&labor.kids[n].trait==TRAITCHARMING&&kid_age(&labor.kids[n],year)>=13) { charm+=4; }
     }
-    target+=smaller(charm,8);
+    target+=smaller(charm,8)+crew_quirks(year,1);
     if (staffed<100) { target-=(100-staffed)/2; }
     return keep_between(target,0,100);
-}
-
-/* find hands. Paying more gets you more of them. When hands are leaving town, they're hard to find */
-void hire_crew(struct game* game) {
-    int needed=crew_needed(count_farms(game->farms)),avail,scarce=0;
-    labor.wanted=bigger(needed-family_tenths(game->year),0);
-    if (pull_total()<0) { scarce=smaller(-pull_total()/2,30); }
-    if (draft_war_going()) { scarce+=10; }
-    avail=100+(pay_steps[labor.pay]-100)*2-scarce;
-    if (labor.morale<50) { avail-=(50-labor.morale)/4; }
-    labor.hired=part_of(labor.wanted,keep_between(avail,0,100),100);
-    labor.hired=bigger(labor.hired-labor.drafted,0);
-    labor.quit=0;
 }
 
 void labor_record(int year) {
@@ -784,40 +865,95 @@ void labor_record(int year) {
     labor.past_going[index]=labor.going;
     labor.past_paid[index]=pay_rate();
     labor.past_family[index]=family;
-    labor.past_crew[index]=family+labor.hired;
+    labor.past_crew[index]=owner_work(year)+family+crew_tenths(year);
     labor.past_morale[index]=labor.morale;
 }
+
+void wellbeing_year(struct game* g,int* ans);
+
+#include "visitors.c"
 
 void labor_year(struct game* game,int* ans) {
     struct county *county=&game->market->county;
     int before[LABORPULLS],needed,staffed,n,event;
     for (n=0;n<LABORPULLS;n++) { before[n]=labor.pull[n]; }
-    labor.bonus=0;
+    this_year.evening=house.evening;
+    this_year.helper=house.helper;
+    this_year.visit=roster.visit_bonus;
+    labor.bonus=planned_work_bonus()+roster.visit_bonus;
+    life.carry=life.season=0;
+    roster.visit_bonus=0;
+    house.evening=0;house.helper=0;
     labor.per_farm=hands_a_farm(&game->items);
-    if (!draft_war_going()) { labor.drafted=0; }
+    if (labor.drafted&&!draft_war_going()) {
+        for (n=0;n<roster.count;n++) { roster.people[n].away=0; }
+    }
+    sync_hands();
+    labor.quit=0;
 
     labor_pulls(game);
     move_town_hands(county);
     pull_news(before);
+    guess_year=game->year;
     going_wage(county);
 
     family_year(game,ans);
-    hire_crew(game);
-
+    outcome_show(ans);
+    if (life.line_ended) { return; }
+    if (life.dad&&life.generation==0&&farmer_age(game->year)>=20&&farmer_age(game->year)<30&&rand_range(1,4)<=life.dad) {
+        if (!house.bond) {
+            struct event_info e;
+            const char* options[]={ "Have supper together","Maybe another time" };
+            char text[200];
+            int i=rand_range(0,2);
+            copy_string(text,"Father visits on Sunday. He wants you to meet ");text_add(text,local_name(i));
+            text_add(text," from town. He offers to cook if you set the table.");
+            labor_event(&e,"A visit from Father",GOLD);
+            if (!life.town[i].support_start&&show_event(&e,text,options,2,ans)==1) {
+                house.partner=i;house.bond=life.town[i].bond=2;
+            }
+        } else { labor.bonus+=3;remember_home("Father came by to mend the fence. +3% harvest.",GOLD); }
+    }
+    outcome_show(ans);
+    native_visit(game,ans);
+    outcome_show(ans);
     needed=crew_needed(count_farms(game->farms));
-    staffed=per_hundred(family_tenths(game->year)+labor.hired,bigger(needed,1));
-    labor.morale=keep_between((labor.morale*2+morale_target(staffed,game->year))/3,0,100);
+    labor.wanted=bigger(needed-owner_work(game->year)-family_tenths(game->year),0);
+    staffed=planned_coverage(needed,game->year,0);
+    if (labor.hired) { labor.morale=keep_between((labor.morale*2+morale_target(staffed,game->year))/3,0,100); }
 
     if (labor.morale<35&&labor.hired>=10&&game->year-labor.threat_year>=2&&rand_range(1,100)<=70) { ask_threat(game,ans); }
-    else if (rand_range(1,100)<=45) {
+    else if (labor.hired&&rand_range(1,100)<=45) {
         event=pick_crew_event(game);
         if (event>=0) { run_crew_event(game,event,ans); }
     }
+    outcome_show(ans);
     freedom_year(game,ans);
+    outcome_show(ans);
+    /* Pay requests are settled against the actual rate, even after changing
+       it again in Workers. No extra popup during harvest. */
+    if (house.request) {
+        this_year.raise=(labor.pay>=house.request)?10:(house.lead==2?-4:-10);
+        if (labor.pay>=house.request) {
+            add_early_news("The crew got the raise. Spirits are high.");
+        } else {
+            add_early_news("The crew is disappointed about the raise.");
+        }
+        morale_add(this_year.raise);
+        house.request=0;
+    }
+    if (labor.hired>0&&labor.pay<PAYSTEPS-1&&
+        (labor.pay<PAYGOING||(game->year-1800)%(house.lead==0?3:5)==1)) {
+        house.request=labor.pay+1;
+        add_early_news("Your crew wants a raise. Open Workers at the Farmhouse.");
+    }
 
-    labor.work=crew_work(needed,family_tenths(game->year)+labor.hired,game->year);
+    book_rest("The crew");
+    labor.work=crew_output(planned_coverage(needed,game->year,0),game->year,labor.bonus,labor.hired);
+    this_year.bonds=crew_bonds(game->year);
     work_percent=labor.work;
     labor_record(game->year);
+    if (game->year<game->last_year) { wellbeing_year(game,ans);outcome_show(ans); }
 }
 
 #endif

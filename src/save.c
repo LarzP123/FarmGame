@@ -15,10 +15,12 @@ Saves are plain text with one thing per line, so you can open them up and look (
 The data file (datafile.c) goes along with every save the same way the log does.
 */
 
-#define SAVEVERSION 15 /* 2 added the History, 3 the County, 4 the Bank, 5 Steel and the machine makers, 6 the businesses, 7 the
+#define OLDESTSAVE 21 /* saves from before the family tree don't load anymore */
+#define SAVEVERSION 21 /* 2 added the History, 3 the County, 4 the Bank, 5 Steel and the machine makers, 6 the businesses, 7 the
 country, 8 the workers and your kids, 9 shipping, 10 it all went in one .csv with the data, 11 the game goes to 1922, 12 the
-weather, 13 the exchange, 14 where your farm is, 15 the borders that can change and Canada */
-#define LABORNUMS 23
+weather, 13 the exchange, 14 where your farm is, 15 the borders that can change and Canada, 16 household choices, 17 crew and bonds, 18 family history, 19 seasons and event details, 20 quirks, the worker
+supply curves and trading any good on the exchange */
+#define LABORNUMS 25
 #define FREIGHTNUMS 28
 #define OLDGOODS 26   /* goods before version 5 */
 #define BANKNUMBERS 35
@@ -170,6 +172,16 @@ int restore_data(struct game* game,const char* from_path) {
     file_write(file,header,size);
     data_split(header,now,&now_count);
     next=data_split(old,names,&old_count);
+    /* Translate earlier column names before matching the saved history. */
+    for (n=0;n<old_count;n++) {
+        if (same_text(names[n],"Hands Hired")) { names[n]="Workers Hired"; }
+        else if (same_text(names[n],"Family Hands")) { names[n]="Family Workers"; }
+        else if (same_text(names[n],"Town Farmhands")) { names[n]="Town Farm Workers"; }
+        else if (same_text(names[n],"Farmhand Wealth")) { names[n]="Farm Worker Wealth"; }
+        else if (same_text(names[n],"Farmhands People")) { names[n]="Farm workers People"; }
+        else if (same_text(names[n],"Farmhands Pay")) { names[n]="Farm workers Pay"; }
+        else if (same_text(names[n],"Farmhands Wealth")) { names[n]="Farm workers Wealth"; }
+    }
     for (n=0;n<now_count;n++) { where[n]=data_old_column(names,old_count,now,n); }
     while (*next!='\0') {
         next=data_split(next,cells,&count);
@@ -352,9 +364,10 @@ void labor_nums(int* nums,int writing) {
     fields[0]=&labor.pay;fields[1]=&labor.morale;fields[2]=&labor.farmer;fields[3]=&labor.going;
     fields[4]=&labor.per_farm;fields[5]=&labor.wanted;fields[6]=&labor.hired;fields[7]=&labor.quit;
     fields[8]=&labor.drafted;fields[9]=&labor.work;fields[10]=&labor.bonus;fields[11]=&labor.more_kids;
-    fields[12]=&labor.school;fields[13]=&labor.school_law;fields[14]=&labor.bunkhouse;fields[15]=&labor.helped;
+    fields[12]=&labor.farm_age;fields[13]=&labor.school_year;fields[14]=&labor.bunkhouse;fields[15]=&labor.helped;
     fields[16]=&labor.threat_year;fields[17]=&labor.wave;fields[18]=&labor.baby_due;fields[19]=&labor.once;
     fields[20]=&labor.news_year;fields[21]=&labor.union_deal;fields[22]=&labor.kid_count;
+    fields[23]=&labor.black;fields[24]=&labor.farm_value;
     for (n=0;n<LABORNUMS;n++) {
         if (writing) { nums[n]=*fields[n]; } else { *fields[n]=nums[n]; }
     }
@@ -457,7 +470,7 @@ void exchange_nums(int* nums,int writing) {
     int *fields[EXCHANGENUMS];
     int n;
     fields[0]=&exchange.steel_name;fields[1]=&exchange.oil_name;fields[2]=&exchange.crash_year;fields[3]=&exchange.dividends;
-    fields[4]=&exchange.futures_made;fields[5]=&exchange.pick_stock;fields[6]=&exchange.pick_crop;fields[7]=&exchange.market;fields[8]=&exchange.long_rate;
+    fields[4]=&exchange.futures_made;fields[5]=&exchange.pick_stock;fields[6]=&exchange.pick_good;fields[7]=&exchange.market;fields[8]=&exchange.long_rate;
     for (n=0;n<EXCHANGENUMS;n++) {
         if (writing) { nums[n]=*fields[n]; } else { *fields[n]=nums[n]; }
     }
@@ -482,19 +495,21 @@ void write_exchange(void* file,char* line) {
     write_ints(file,line,"FUTURELOADS",exchange.fut_loads,FUTURES);
     write_ints(file,line,"FUTUREPRICE",exchange.fut_price,FUTURES);
     write_ints(file,line,"FUTUREYEAR",exchange.fut_year,FUTURES);
+    write_ints(file,line,"FUTUREMARGIN",exchange.fut_margin,FUTURES);
     for (n=0;n<STOCKCOUNT;n++) { write_ints(file,line,stock_tags[n],exchange.past_price[n],GAMEYEARS); }
 }
 
 void write_nation(void* file,char* line) {
-    int nums[22];
+    int nums[24];
     nums[0]=nation.tension;nums[1]=nation.britain;nums[2]=nation.mexico;nums[3]=nation.tariff;
     nums[4]=nation.war_extra;nums[5]=nation.war_slow;nums[6]=nation.debt;nums[7]=nation.tax;
     nums[8]=nation.split;nums[9]=nation.lean;nums[10]=nation.embargo;nums[11]=nation.conflict_count;nums[12]=nation.bonds;nums[13]=nation.bond_war;
     nums[14]=nation.up_to;nums[15]=nation.shore_to;nums[16]=nation.canada;nums[17]=nation.nueces;nums[18]=nation.gila_mexico;
     nums[19]=nation.notch_to;nums[20]=nation.texas_cut;nums[21]=nation.baja;
+    nums[22]=nation.cuba;nums[23]=nation.settlement_route;
     text_add(line,"NATION");
     write_line(file,line);
-    write_ints(file,line,"NATIONNUMS",nums,22);
+    write_ints(file,line,"NATIONNUMS",nums,24);
     write_ints(file,line,"OWNER",nation.owner,REGIONS);
     write_ints(file,line,"STATUS",nation.status,REGIONS);
     write_ints(file,line,"SLAVE",nation.slave,REGIONS);
@@ -516,6 +531,17 @@ void write_nation(void* file,char* line) {
     write_ints(file,line,"PASTSLAVE",nation.past_slave,NATIONYEARS);
     write_ints(file,line,"PASTTAX",nation.past_tax,NATIONYEARS);
     write_ints(file,line,"PASTWAR",nation.past_war,NATIONYEARS);
+}
+
+void write_friend(char* line,struct friendship* f) {
+    line_int(line,f->bond);line_int(line,f->memory);line_int(line,f->year);
+}
+
+void write_person(char* line,const struct person* p) {
+    line_int(line,p->born);line_int(line,p->female);line_int(line,p->side[0]);line_int(line,p->side[1]);
+    line_int(line,p->style);line_int(line,p->scar);line_int(line,p->sensitized);
+    line_int(line,p->origin);line_int(line,p->quirks[0]);line_int(line,p->quirks[1]);
+    line_int(line,p->illness);line_int(line,p->sick_until);line_int(line,p->mood);
 }
 
 int write_save(struct game* game,const char* path) {
@@ -604,6 +630,8 @@ int write_save(struct game* game,const char* path) {
         text_add(line,"H");line_int(line,history_at(n)->year);line_int(line,color_spot(history_at(n)->color));
         text_add(line," ");text_add(line,history_at(n)->text);
         write_line(file,line);
+        text_add(line,"DETAIL ");text_add(line,history_at(n)->detail);
+        write_line(file,line);
     }
 
     write_county(file,line,&game->market->county);
@@ -617,6 +645,53 @@ int write_save(struct game* game,const char* path) {
     write_freight(file,line);
     write_weather(file,line);
     write_exchange(file,line);
+    text_add(line,"HOUSE");
+    line_int(line,house.partner);
+    line_int(line,house.bond);
+    line_int(line,house.married);
+    line_int(line,house.evening);
+    line_int(line,house.helper);
+    line_int(line,house.lead);
+    line_int(line,house.request);
+    write_line(file,line);
+    text_add(line,"ROSTER");line_int(line,roster.next);line_int(line,roster.count);
+    line_int(line,roster.visit_year);line_int(line,roster.hire_year);line_int(line,roster.visit_bonus);
+    write_line(file,line);
+    for (n=0;n<labor.kid_count;n++) {
+        text_add(line,"KIN");write_friend(line,&labor.kids[n].friend);line_int(line,labor.kids[n].farm_age);
+        line_int(line,labor.kids[n].kin);line_int(line,labor.kids[n].suitor);line_int(line,labor.kids[n].asked);
+        write_person(line,&labor.kids[n].person);
+        write_line(file,line);
+    }
+    for (n=0;n<roster.count;n++) {
+        text_add(line,"WORKER");line_int(line,roster.people[n].id);
+        line_int(line,roster.people[n].since);line_int(line,roster.people[n].away);
+        write_friend(line,&roster.people[n].friend);
+        write_person(line,&roster.people[n].person);
+        write_line(file,line);
+    }
+    text_add(line,"OUTINGS");line_int(line,life.ad);line_int(line,life.gear);
+    line_int(line,life.sold);line_int(line,life.meat);line_int(line,life.orchard);line_int(line,life.clubs);line_int(line,life.dad);
+    line_int(line,life.carry);
+    for (n=0;n<PENS;n++) { line_int(line,life.animal[n]);line_int(line,life.age[n]); }
+    write_line(file,line);
+    for (n=0;n<COUSINS;n++) {
+        struct cousin* c=&life.cousins[n];
+        text_add(line,"COUSIN");line_int(line,c->id);line_int(line,c->bond);line_int(line,c->here);line_int(line,c->wrote);
+        write_person(line,&c->person);write_line(file,line);
+    }
+    text_add(line,"GROUND");for(n=0;n<26;n++) { line_int(line,wetness[n]); } write_line(file,line);
+    text_add(line,"LIFE");line_int(line,life.pending);line_int(line,life.trust);line_int(line,life.widowed);
+    line_int(line,life.last_outing);line_int(line,life.generation);line_int(line,life.heir);
+    line_int(line,life.other_parent[0]);line_int(line,life.other_parent[1]);line_int(line,roster.pass_year);
+    write_person(line,&life.self);write_person(line,&life.applicant);write_line(file,line);
+    for (n=0;n<LOCALS;n++) {
+        struct contact* c=&life.town[n];
+        text_add(line,"LOCAL");line_int(line,c->name);line_int(line,c->bond);line_int(line,c->support_start);
+        line_int(line,c->pay_support);line_int(line,c->child_name);write_person(line,&c->person);
+        if (c->support_start) { write_person(line,&c->child); }
+        write_line(file,line);
+    }
     text_add(line,"END");
     write_line(file,line);
     save_marking=0;
@@ -735,10 +810,11 @@ void read_businesses(struct reader* reader,struct game* game) {
 
 /* after the NATION tag */
 void read_nation(struct reader* reader) {
-    int n,nums[22];
+    int n,nums[24];
     /* saves from before version 15 have the borders where they really are, and Canada British */
     nums[14]=REGMI;nums[15]=REGVA;nums[16]=CANADABRITISH;nums[17]=0;nums[18]=0;nums[19]=REGWY;nums[20]=0;nums[21]=0;
-    read_ints(reader,"NATIONNUMS",nums,22);
+    nums[22]=nums[23]=-1;
+    read_ints(reader,"NATIONNUMS",nums,24);
     nation.tension=nums[0];nation.britain=nums[1];nation.mexico=nums[2];nation.tariff=nums[3];
     nation.war_extra=nums[4];nation.war_slow=nums[5];nation.debt=nums[6];nation.tax=nums[7];
     nation.split=nums[8];nation.lean=nums[9];nation.embargo=nums[10];
@@ -747,7 +823,7 @@ void read_nation(struct reader* reader) {
     nation.bond_war=keep_between(nums[13],0,nation.conflict_count);
     nation.up_to=(nums[14]==REGWI)?REGWI:REGMI;
     nation.shore_to=(nums[15]==REGMD)?REGMD:REGVA;
-    nation.canada=keep_between(nums[16],CANADABRITISH,CANADAALL);
+    nation.canada=keep_between(nums[16],CANADABRITISH,CANADAFREE);
     nation.nueces=(nums[17]!=0);nation.gila_mexico=(nums[18]!=0);
     nation.notch_to=(nums[19]==REGUT||nums[19]==NOREGION)?nums[19]:REGWY;
     nation.texas_cut=keep_between(nums[20],0,3);nation.baja=(nums[21]!=0);
@@ -779,17 +855,22 @@ void read_nation(struct reader* reader) {
         nation.part_of[n]=keep_between(nation.part_of[n],NOREGION,REGIONS-1);
     }
     for (n=0;n<MAXCONFLICTS;n++) { nation.conflict_kind[n]=keep_between(nation.conflict_kind[n],0,CONFLICTKINDS-1); }
+    nation.cuba=nums[22]<0?(war_won(CSPAIN)?CUBAFREE:CUBASPAIN):keep_between(nums[22],CUBASPAIN,CUBACSA);
+    nation.settlement_route=nums[23]<0?((nation.slip[REGMN]==2&&nation.slip[REGMI]>=5)?ROUTEWISCONSIN:ROUTEUTAH)
+        :keep_between(nums[23],ROUTEUTAH,ROUTEMEXICO);
     south_california_follows(); /* saves from before there was a South California */
 }
 
-void read_labor(struct reader* reader) {
+void read_labor(struct reader* reader,int version) {
     int nums[LABORNUMS],kid_nums[MAXKIDS],n;
     mem_set(nums,0,sizeof(nums));
     read_ints(reader,"LABORNUMS",nums,LABORNUMS);
     labor_nums(nums,0);
+    if (version<17) { labor.farm_age=labor.farm_age||labor.school_year?14:8; }
+    if (!valid_farm_age(labor.farm_age)) { reader->broken=1; }
     for (n=0;n<8;n++) {
         mem_set(kid_nums,0,sizeof(kid_nums));
-        read_ints(reader,kid_tags[n],kid_nums,MAXKIDS);
+        read_ints(reader,kid_tags[n],kid_nums,version>=17?MAXKIDS:10);
         kid_fields(n,kid_nums,0);
     }
     read_ints(reader,"PULLS",labor.pull,LABORPULLS);
@@ -872,11 +953,13 @@ void read_exchange(struct reader* reader) {
     read_ints(reader,"FUTURELOADS",exchange.fut_loads,FUTURES);
     read_ints(reader,"FUTUREPRICE",exchange.fut_price,FUTURES);
     read_ints(reader,"FUTUREYEAR",exchange.fut_year,FUTURES);
+    read_ints(reader,"FUTUREMARGIN",exchange.fut_margin,FUTURES);
     for (n=0;n<STOCKCOUNT;n++) { read_ints(reader,stock_tags[n],exchange.past_price[n],GAMEYEARS); }
     /* so a broken save can't point off the end of a table */
     exchange.steel_name=keep_between(exchange.steel_name,0,STEELNAMES-1);
     exchange.oil_name=keep_between(exchange.oil_name,0,OILNAMES-1);
     exchange.pick_stock=keep_between(exchange.pick_stock,0,STOCKCOUNT-1);
+    exchange.pick_good=keep_between(exchange.pick_good,0,THINGCOUNT-1);
     exchange.market=keep_between(exchange.market,MOODMIN,MOODMAX);
     for (n=0;n<STOCKCOUNT;n++) {
         exchange.owned[n]=bigger(exchange.owned[n],0);
@@ -884,7 +967,7 @@ void read_exchange(struct reader* reader) {
         exchange.price[n]=bigger(exchange.price[n],0);
     }
     for (n=0;n<FUTURES;n++) {
-        if (exchange.fut_good[n]<0||exchange.fut_good[n]>=GOODCOUNT||exchange.fut_loads[n]<=0) { exchange.fut_good[n]=NOGOOD;exchange.fut_loads[n]=0; }
+        if (exchange.fut_good[n]<0||exchange.fut_good[n]>=GOODCOUNT||exchange.fut_loads[n]==0) { exchange.fut_good[n]=NOGOOD;exchange.fut_loads[n]=0; }
     }
 }
 
@@ -957,7 +1040,7 @@ void read_bank(struct reader* reader,struct bank* bank) {
 }
 
 /* the year, money and farms from the first line, for the slot list.
-Returns 0 if there's no save there, and -1 if a newer Farm Game made it */
+Returns 0 if there's no save there, and -1 if a different Farm Game made it */
 int file_there(const char* path) {
     void *file=file_open(path,FILEREAD);
     if (file==0) { return 0; }
@@ -983,7 +1066,96 @@ int save_summary(const char* path,int* year,int* money,int* farms) {
     *farms=read_int(&reader);
     mem_free(text);
     if (reader.broken) { return 0; }
-    return (version>SAVEVERSION)?-1:1;
+    return (version>SAVEVERSION||version<OLDESTSAVE)?-1:1;
+}
+
+void read_friend(struct reader* r,struct friendship* f,int year) {
+    f->bond=read_int(r);f->memory=read_int(r);f->year=read_int(r);
+    if (f->bond<0||f->bond>5||f->memory<0||f->memory>=MEMCOUNT||f->year>year) { r->broken=1; }
+}
+
+void read_person(struct reader* r,struct person* p,int year) {
+    p->born=read_int(r);p->female=read_int(r);p->side[0]=read_int(r);p->side[1]=read_int(r);
+    p->style=read_int(r);p->scar=read_int(r);p->sensitized=read_int(r);
+    p->origin=read_int(r);p->quirks[0]=read_int(r);p->quirks[1]=read_int(r);
+    p->illness=read_int(r);p->sick_until=read_int(r);p->mood=read_int(r);
+    if (p->illness<0||p->illness>=ILLNESSES||p->sick_until>year+10||p->mood<0||p->mood>100) { r->broken=1;p->illness=0; }
+    if (p->quirks[0]<0||p->quirks[0]>=QUIRKCOUNT||p->quirks[1]<0||p->quirks[1]>=QUIRKCOUNT) { r->broken=1;p->quirks[0]=p->quirks[1]=0; }
+    if (p->born<1600||p->born>year||p->female<0||p->female>1||p->style<0||p->style>255||
+        p->origin<LOCALFAMILY||p->origin>LAKOTA||
+        p->side[0]<0||p->side[0]>MASK23||p->side[1]<0||p->side[1]>MASK23||
+        p->scar<0||p->scar>1||p->sensitized<0||p->sensitized>1) { r->broken=1; }
+}
+
+int next_tag(struct reader* r,const char* tag) {
+    struct reader copy=*r;
+    char word[30];
+    read_word(&copy,word,sizeof(word));
+    return same_text(word,tag);
+}
+void read_story(struct reader* r,int year,int version) {
+    int i;
+    if (version>=19||next_tag(r,"OUTINGS")) {
+        expect(r,"OUTINGS");
+        life.ad=read_int(r);life.gear=read_int(r);life.sold=read_int(r);
+        life.meat=read_int(r);life.orchard=read_int(r);life.clubs=read_int(r);life.dad=read_int(r);life.carry=read_int(r);
+        for (i=0;i<PENS;i++) {
+            life.animal[i]=read_int(r);life.age[i]=read_int(r);
+            if (life.animal[i]<0||life.animal[i]>4||life.age[i]<0||life.age[i]>500) { r->broken=1;life.animal[i]=0; }
+        }
+        if (life.meat<0||life.meat>100||life.sold<0||life.sold>100000||life.carry<-60||life.carry>30) { r->broken=1; }
+        for (i=0;i<COUSINS;i++) {
+            struct cousin* c=&life.cousins[i];
+            expect(r,"COUSIN");c->id=read_int(r);c->bond=read_int(r);c->here=read_int(r);c->wrote=read_int(r);
+            read_person(r,&c->person,year);
+            if (c->id<0||c->id>=HANDIDS||c->bond<0||c->bond>5) { r->broken=1;c->id=0; }
+        }
+        expect(r,"GROUND");for(i=0;i<26;i++) { wetness[i]=keep_between(read_int(r),0,100); }
+    } else {
+        for(i=0;i<26;i++) { wetness[i]=60; }
+    }
+    expect(r,"LIFE");
+    life.pending=read_int(r);life.trust=read_int(r);life.widowed=read_int(r);
+    life.last_outing=read_int(r);life.generation=read_int(r);life.heir=read_int(r);
+    life.other_parent[0]=read_int(r);life.other_parent[1]=read_int(r);roster.pass_year=read_int(r);
+    if (life.pending<NOPERSON||life.pending>=LOCALS||life.trust<0||life.trust>5||
+        life.heir<NOPERSON||life.heir>=KIDNAMES||life.generation<0||life.generation>10||
+        life.other_parent[0]<0||life.other_parent[0]>MASK23||life.other_parent[1]<0||life.other_parent[1]>MASK23) { r->broken=1; }
+    read_person(r,&life.self,year);read_person(r,&life.applicant,year);
+    if (life.self.female||year-life.applicant.born<17) { r->broken=1; }
+    for (i=0;i<LOCALS;i++) {
+        struct contact* c=&life.town[i];
+        expect(r,"LOCAL");c->name=read_int(r);c->bond=read_int(r);c->support_start=read_int(r);
+        c->pay_support=read_int(r);c->child_name=read_int(r);
+        read_person(r,&c->person,year);
+        if (c->support_start) { read_person(r,&c->child,year); }
+        if (c->name<0||c->name>=12||c->bond<0||c->bond>5||c->child_name<0||c->child_name>=KIDNAMES||
+            c->support_start<0||c->support_start>year||year-c->person.born<18||!c->person.female) { r->broken=1; }
+    }
+}
+
+void older_people(int year) {
+    int i;
+    story_start(year,roster.next);
+    life.applicant.origin=LOCALFAMILY;
+    life.ad=0;for(i=0;i<26;i++) { wetness[i]=60; }
+    /* Older saves can be late in the campaign. Give an existing family
+       a mature farmer rather than immediately ending it on load. */
+    life.self.born=bigger(1782,year-52);
+    if (house.bond) {
+        life.town[house.partner].name=house.partner;
+        life.town[house.partner].person.origin=LOCALFAMILY;
+        life.town[house.partner].bond=house.bond;
+        life.town[house.partner].person.born=bigger(1782,year-42);
+    }
+    for (i=0;i<labor.kid_count;i++) {
+        struct kid* k=&labor.kids[i];
+        inherit_person(&k->person,&life.self,&life.town[house.partner].person,k->born,k->name%2);
+    }
+    for (i=0;i<roster.count;i++) {
+        struct hand* h=&roster.people[i];
+        new_person(&h->person,bigger(year-62,h->since-rand_range(18,38)),worker_female(h->id));
+    }
 }
 
 /* fills in a new game from a save. Returns 0 if the save was broken */
@@ -1011,7 +1183,7 @@ int read_save(struct game* game,const char* path) {
 
     expect(&reader,"FARMGAME");
     version=read_int(&reader);
-    if (version>SAVEVERSION) { reader.broken=1; }
+    if (version>SAVEVERSION||version<OLDESTSAVE) { reader.broken=1; }
     read_int(&reader);read_int(&reader);read_int(&reader);
     expect(&reader,"GAME");
     game->year=read_int(&reader);
@@ -1096,7 +1268,7 @@ int read_save(struct game* game,const char* path) {
     while (game->farms!=NULL) { farm=game->farms->next_farm;mem_free(game->farms);game->farms=farm; }
     expect(&reader,"FARMS");
     count=read_int(&reader);
-    if (count<1||count>MAXFARMS) { reader.broken=1; }
+    if (count<1||count>LEGACYFARMS) { reader.broken=1; }
     for (n=0;n<count&&!reader.broken;n++) {
         expect(&reader,"FARM");
         farm=(struct farm*)mem_alloc(sizeof(struct farm));
@@ -1137,6 +1309,7 @@ int read_save(struct game* game,const char* path) {
             crop_n=read_int(&reader);
             read_rest(&reader,history_text,HISTORYLEN);
             history_add_year(years,palette[(crop_n>=0&&crop_n<PALETTECOUNT)?crop_n:0],history_text);
+            if (version>=19||(version==18&&next_tag(&reader,"DETAIL"))) { expect(&reader,"DETAIL");read_rest(&reader,history_at(history_count-1)->detail,400); }
         }
         read_word(&reader,word,sizeof(word));
     }
@@ -1192,7 +1365,7 @@ int read_save(struct game* game,const char* path) {
     }
     /* saves from before version 8 didn't have workers, so there are no kids and the crew gets the going wage */
     if (same_text(word,"LABOR")) {
-        read_labor(&reader);
+        read_labor(&reader,version);
         read_word(&reader,word,sizeof(word));
     }
     /* saves from before version 9 didn't have shipping, so it goes the way it really did */
@@ -1217,6 +1390,73 @@ int read_save(struct game* game,const char* path) {
         read_exchange(&reader);
         read_word(&reader,word,sizeof(word));
     }
+    mem_set(&house,0,sizeof(house));
+    if (version>=16) {
+        if (!same_text(word,"HOUSE")) { reader.broken=1; }
+        house.partner=read_int(&reader);
+        house.bond=read_int(&reader);
+        house.married=read_int(&reader);
+        house.evening=read_int(&reader);
+        house.helper=read_int(&reader);
+        house.lead=read_int(&reader);
+        house.request=read_int(&reader);
+        if (house.partner<0||house.partner>2||house.bond<0||house.bond>5||
+            house.married<0||house.married>1||house.evening<0||house.evening>4||
+            house.helper<0||house.helper>1||house.lead<0||house.lead>2||
+            house.request<0||house.request>=PAYSTEPS) { reader.broken=1; }
+        read_word(&reader,word,sizeof(word));
+    } else {
+        /* Preserve the family and birth settings of legacy farms. */
+        house.married=1;house.bond=3;
+    }
+    if (version>=17) {
+        if (!same_text(word,"ROSTER")) { reader.broken=1; }
+        roster.next=read_int(&reader);
+        count=read_int(&reader);
+        roster.visit_year=read_int(&reader);roster.hire_year=read_int(&reader);roster.visit_bonus=read_int(&reader);
+        if (count<0||count>crew_space()||roster.next<0||roster.next>=HANDIDS||
+            roster.visit_year>game->year||roster.hire_year>game->year||
+            (roster.visit_bonus!=0&&roster.visit_bonus!=3)) { reader.broken=1;count=0; }
+        for (n=0;n<labor.kid_count;n++) {
+            expect(&reader,"KIN");read_friend(&reader,&labor.kids[n].friend,game->year);
+            labor.kids[n].farm_age=read_int(&reader);
+            if (version>=18) {
+                struct kid* k=&labor.kids[n];
+                k->kin=read_int(&reader);k->suitor=read_int(&reader);k->asked=read_int(&reader);
+                read_person(&reader,&k->person,game->year);
+                if (k->person.born!=k->born||k->suitor<-1||k->suitor>24||k->kin<0||k->kin>1) { reader.broken=1; }
+            }
+            if (labor.kids[n].farm_age&&!valid_farm_age(labor.kids[n].farm_age)) { reader.broken=1; }
+        }
+        for (n=0;n<count;n++) {
+            struct hand *hand=&roster.people[n];
+            expect(&reader,"WORKER");
+            hand->id=read_int(&reader);hand->since=read_int(&reader);hand->away=read_int(&reader);
+            read_friend(&reader,&hand->friend,game->year);
+            if (version>=18) { read_person(&reader,&hand->person,game->year); }
+            if (hand->id<0||hand->id>=HANDIDS||hand_index(hand->id)>=0||hand->id==roster.next||
+                hand->since<1800||hand->since>game->year||hand->away<0||hand->away>1) { reader.broken=1;break; }
+            roster.count++;
+        }
+        if (version>=18) { read_story(&reader,game->year,version); }
+        read_word(&reader,word,sizeof(word));
+    } else {
+        /* Earlier saves only have tenths of labor. Reserve family places first. */
+        int away=keep_between(labor.drafted/10,0,3);
+        count=(keep_between(labor.hired,0,CREWCAP*10)+5)/10;
+        for (n=0;n<labor.kid_count;n++) { labor.kids[n].friend.bond=1; }
+        roster.next=house.lead;
+        for (n=0;n<count+away;n++) {
+            if (!hire_hand(game->year)) { break; }
+            if (n>=count) { roster.people[n].away=1; }
+        }
+        roster.hire_year=0;
+        for (n=ITEMREAPER;n<=ITEMTRACTOR;n++) {
+            if (!game->items.in_stock[n]) { game->items.arrive_year[n]=items_table[n].first_year; }
+        }
+    }
+    if (version<18&&!reader.broken) { older_people(game->year); }
+    sync_hands();
     nation_prices(game->year-1);
     if (!same_text(word,"END")) { reader.broken=1; }
 
@@ -1233,7 +1473,7 @@ void slot_about(char* text,int slot) {
     text[0]='\0';
     found=save_summary(slot_path(slot),&year,&money,&farms);
     if (found==0) { text_add(text,tr("Empty"));return; }
-    if (found<0) { text_add(text,tr("From a newer Farm Game. Can't load it"));return; }
+    if (found<0) { text_add(text,"From a different version of Farm Game. Can't load it");return; }
     text_add(text,tr("Start of"));text_add(text," ");text_add_int(text,year);text_add(text,", $");text_add_int(text,money);
     text_add(text,", ");text_add_int(text,farms);text_add(text," ");text_add(text,tr((farms==1)?"farm":"farms"));
 }
@@ -1259,12 +1499,15 @@ void save_menu(struct game* game,int* ans) {
     if (pick==1) { return; }
     slot=pick-1; /* Back is 1, so Slot 1 is 2 */
     if (!copy_file(save_paths[0],save_paths[slot])||!copy_file(log_paths[0],log_paths[slot])) {
+        copy_string(town_note,"Couldn't save. Is the folder read only?");
         feedback_update("Couldn't save. Is the folder read only?\n");
         return;
     }
     say("Saved to Slot ");print_int(slot);say("!\n");
     message[0]='\0';text_add(message,tr("Saved in"));text_add(message," ");text_add(message,tr(save_options[slot]));
     history_add(CYAN,message);
+    copy_string(town_note,"Saved the start of ");text_add_int(town_note,game->year);
+    text_add(town_note," in slot ");text_add_int(town_note,slot);text_add(town_note,". Loading it replays this year.");
 }
 
 /* Returns 1 if a game got loaded */
