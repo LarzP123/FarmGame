@@ -311,7 +311,7 @@ void buy_item(struct game* game,int item,char* note,int* ans) {
         if (farm==NULL) { return; }
     }
     was_dry=(farm!=NULL)&&effect_active(game->effects,EFFECTNOWATER,farm->name);
-    game->money-=price;
+    game->money-=price;book_rest("Tools and buildings");
     if (maker==NOMAKER) {
         town_pay(JOBSHOPKEEPERS,price/4); /* the shopkeeper's cut. The rest goes back east to whoever made it */
     } else {
@@ -319,6 +319,11 @@ void buy_item(struct game* game,int item,char* note,int* ans) {
     }
     game->effects=give_item(&game->items,farm,item,game->effects);
     text_add(note,"You bought the ");text_add(note,items_table[item].name);text_add(note," for $");text_add_int(note,price);text_add(note,"!");
+    if (item==ITEMREAPER||item==ITEMTRACTOR) {
+        text_add(note," Jobs per farm now ");text_add_int(note,hands_a_farm(&game->items));
+        text_add(note,". Work ");text_add_int(note,forecast_work(&game->items,count_farms(game->farms),game->year+1,0));
+        text_add(note,"%.");
+    }
     if (farm!=NULL) { text_add(note," It's on ");say_farm(note,farm);text_add(note,"."); }
     /* "Bought Mule $40" or "Bought Aqueduct $90, Farm B" */
     history_text[0]='\0';

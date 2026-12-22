@@ -5,7 +5,7 @@
 
 extern int print_text(const char* s);
 extern int print_char(char* c);
-extern void copy_string(char* s,char* d);
+extern void copy_string(char* s,const char* d);
 extern void* mem_alloc(unsigned long size);
 extern void  mem_free(void* ptr);
 
@@ -49,7 +49,8 @@ struct crop {
     struct crop* next_crop;
 };
 
-#define MAXFARMS 26 /* one for every letter */
+#define MAXFARMS 7
+#define LEGACYFARMS 26 /* keep the land and letters of older saves */
 
 int count_farms(struct farm* farms) {
     int count=0;
@@ -69,10 +70,11 @@ struct farm* add_farm(struct farm* farms) {
     char name='A';
     struct farm *new_farm;
 
+    if (count_farms(farms)>=MAXFARMS) { return farms; }
     /* new farms get the first letter nobody is using */
     while (name<='Z'&&farm_name_used(farms,name)) { name++; }
     if (name>'Z') {
-        say("You can't run more than 26 farms. There aren't any letters left.\n");
+        say("No farm name available.\n");
         return farms;
     }
 
@@ -102,11 +104,10 @@ void add_mineral(struct farm* farm,int mineral,int amount) {
     if (farm->minerals[mineral]>MINERALMAX) { farm->minerals[mineral]=MINERALMAX; }
 }
 
-/* a crop grows better when there's lots of what it uses up. 10% of it makes a 90% harvest, 40% or more makes 120% */
+int wetness[26];
 int soil_percent(struct farm* farm,struct crop* crop) {
-    int level=farm->minerals[crop->mineral_del];
-    if (level>4) { level=4; }
-    return 80+10*level;
+    int gap=wetness[farm->name-'A']-40-crop->mineral_del*8;
+    return 110-(gap<0?-gap:gap);
 }
 
 /* a farm taking the year off. Its two lowest minerals come back a little */
@@ -145,7 +146,7 @@ void set_crop(struct crop* crop_iter,char* name,int mineral_add,int mineral_del,
 }
 
 struct crop* create_initial_crops() {
-    int crop_length=4;
+    int crop_length=5;
     struct crop *crops=(struct crop*)mem_alloc(crop_length*sizeof(struct crop));
     struct crop *crop_iter=crops;
 
@@ -164,6 +165,11 @@ struct crop* create_initial_crops() {
     crop_iter=crop_iter->next_crop;
     set_crop(crop_iter,"Potatoes",3,1,45,CYAN);
     crop_iter->taste=11;
+    crop_iter->next_crop=crop_iter+1;
+    crop_iter=crop_iter->next_crop;
+    /* Tobacco sells for a lot, but it wears the soil out and it takes a while before everybody in town smokes */
+    set_crop(crop_iter,"Tobacco",2,1,65,OLIVE);
+    crop_iter->taste=6;
     crop_iter->next_crop=NULL;
 
     return crops;

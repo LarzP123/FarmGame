@@ -16,6 +16,7 @@ struct history_line {
     int year;
     unsigned int color;
     char text[HISTORYLEN];
+    char detail[400];
 };
 
 struct history_line history[HISTORYMAX];
@@ -32,11 +33,22 @@ struct history_line* history_at(int n) {
     return &history[(history_first+n)%HISTORYMAX];
 }
 
+/* while a choice is playing out, everything that goes in the History goes on its outcome screen too */
+char* history_story=NULL;
+int history_story_left=0;
+void history_tell(const char* text) {
+    int length=(int)my_strlen(text);
+    if (history_story==NULL||length==0||length+2>history_story_left) { return; }
+    if (history_story[0]!='\0') { copy_string(history_story+my_strlen(history_story)," ");history_story_left--; }
+    copy_string(history_story+my_strlen(history_story),(char*)text);
+    history_story_left-=length;
+}
 void history_add_year(int year,unsigned int color,const char* text) {
     struct history_line *line;
     int n;
     if (history_count==HISTORYMAX) { history_first=(history_first+1)%HISTORYMAX;history_count--; }
     line=history_at(history_count++);
+    line->detail[0]='\0';
     line->year=year;
     line->color=(color==BLUE)?CYAN:color; /* dark blue is hard to read on black */
     for (n=0;text[n]!='\0'&&n<HISTORYLEN-1;n++) { line->text[n]=text[n]; }
@@ -44,6 +56,7 @@ void history_add_year(int year,unsigned int color,const char* text) {
 }
 
 void history_add(unsigned int color,const char* text) {
+    history_tell(text);
     history_add_year(history_year,color,text);
 }
 

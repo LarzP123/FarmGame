@@ -290,6 +290,8 @@ void fuel_year(struct county* county,int year) {
 /* after loading a game: fuel at today's prices and last year's band, the way they'd be if you never left */
 void freight_loaded(struct county* county,int year) {
     int index=year-1801;
+    /* prices people expect don't move until the harvest, so they're still last year's */
+    if (county->bank.past_count>1) { town_level=keep_between(county->bank.past_level[1],LEVELONE/5,LEVELONE*8); }
     freight.fuel[FUELCORN]=price_pct(county,GOODCORN);
     freight.fuel[FUELTIMBER]=price_pct(county,GOODTIMBER);
     freight.fuel[FUELCOAL]=price_pct(county,GOODCOAL);
@@ -515,6 +517,7 @@ void freight_year(struct game* game,int* ans) {
         if (event>=0) { run_ship_event(game,event,ans); }
     }
     railroad_rates(year);
+    book_rest("Shipping");outcome_show(ans);
     freight.team_extra=keep_between(freight.team_extra,-50,300);
     set_ship_band(year);
     freight_record(year);
@@ -626,8 +629,10 @@ void merchant_event(struct game* game,int route,int* ans) {
     char text[EVENTTEXTLEN];
     int amount=bigger(town_dollars(2),1);
     text[0]='\0';
-    text_add(text,tr("The commission merchant who sold your harvest in the city says his fees went up. A lawyer would cost $"));
-    text_add_int(text,amount);text_add(text,tr(" to make him pay up."));
+    text_add(text,"A merchant wants an extra 5% of this shipment. Let it go and lose $");
+    text_add_int(text,smaller(part_of(freight.shipped[route],5,100),bigger(game->money,0)));
+    text_add(text," once. A lawyer blocks this fee for $");text_add_int(text,amount);
+    text_add(text,". If you cannot afford the lawyer, the merchant takes the fee.");
     if (ship_ask(info,text,"Hire a lawyer","Let it go",ans)!=1||!ship_spend(game,"Lawyer",amount,JOBSHOPKEEPERS)) { cargo_lose(game,route,5); }
 }
 

@@ -49,7 +49,10 @@ makes everything happen the year it really did, for old saves and for checking t
 #define OWNERPACIFIC 9    /* the Pacific Republic */
 #define OWNERCALIFORNIA 10
 #define OWNERDESERET 11   /* the Mormon settlers' own country around the Great Salt Lake */
-#define OWNERS 12
+#define OWNERLOUISIANA 12
+#define OWNERAFRICA 13
+#define OWNERCANADA 14
+#define OWNERS 15
 
 /* what an American region is */
 #define STATUSNATIVE 0
@@ -190,7 +193,7 @@ int home_region() { return home_regions[home_pick]; }
 
 const char* owner_names[OWNERS]={
     "United States","France","Spain","Mexico","Oregon Country","Britain","Texas Republic","Confederate States",
-    "The North","Pacific Republic","California Republic","Deseret"
+    "The North","Pacific Republic","California Republic","Deseret","Louisiana","New Africa","Canada"
 };
 
 /* ─── the wars ──────────────────────────────────────────────────── */
@@ -234,7 +237,8 @@ const char* owner_names[OWNERS]={
 #define CBORDER 32
 #define CWORLDWAR 33    /* the US joining the war in Europe. nation_abroad starts it */
 #define CCANADA 34      /* the US going after Britain instead, while Britain's busy in Europe */
-#define CONFLICTKINDS 35
+#define CLOUISIANA 35
+#define CONFLICTKINDS 36
 #define MAXCONFLICTS 40
 
 /* how a war came out */
@@ -384,7 +388,7 @@ const struct conflict_info conflict_table[CONFLICTKINDS]={
       "South Carolina says it won't follow the tariff law and left the Union. The Army marched in.",
       "South Carolina gave up and came back.",
       "South Carolina is staying gone." },
-    { "War for the Union",CONFLICTINSIDE,0,0,0,0,1,1,REGMA,REGNY,1,3,85,10,250,115,2,
+    { "War for the Union",CONFLICTINSIDE,0,0,0,0,1,1,REGMA,REGNY,1,3,16,10,250,115,2,
       "The states that left the Union up north are fighting to stay gone.",
       "The states up north that left came back.",
       "The states up north are their own country now." },
@@ -397,13 +401,17 @@ const struct conflict_info conflict_table[CONFLICTKINDS]={
       "The Army caught the raiders. The border is quiet again.",
       "The Army never caught the raiders and came home. The border is quiet again." },
     { "World War",CONFLICTFOREIGN,0,0,0,1917,1,1,NOREGION,NOREGION,1,3,90,14,600,120,3,
-      "Submarines keep sinking American ships, so the US joined the war in Europe. The army needs food and hands, and prices are going up.",
+      "Submarines keep sinking American ships, so the US joined the war in Europe. The army needs food and workers, and prices are going up.",
       "The World War is over and the Army is coming home. Europe won't need as much of our food now.",
       "The World War ended without a winner. The Army is coming home." },
     { "Invasion of Canada",CONFLICTFOREIGN,1900,LASTYEAR,3,0,1,1,REGNY,REGMI,1,2,60,6,150,110,2,
       "Britain keeps grabbing American ships on their way to Europe. With Britain busy over there, the Army marched into Canada.",
       "Britain made peace to get the Army out of Canada. Canada stays British, but everybody up there is grumpy about it.",
-      "The Army got stuck in the snow outside Montreal and came home." }
+      "The Army got stuck in the snow outside Montreal and came home." },
+    { "Louisiana War",CONFLICTFOREIGN,0,0,0,0,1,1,REGMO,REGAR,2,5,84,6,130,110,1,
+      "Congress wants the western lands. US troops crossed the Mississippi into the Republic of Louisiana.",
+      "Louisiana ceded its northern and western lands. The republic keeps New Orleans and the lower delta.",
+      "Louisiana held the river crossings. The US withdrew and recognized the republic's borders." }
 };
 
 /* things that happen once. nation.happened says the year, or 0 */
@@ -449,12 +457,28 @@ const struct conflict_info conflict_table[CONFLICTKINDS]={
 #define THINGQUEBEC 39      /* Quebec broke away from Canada */
 #define THINGSOUTHRUN 40    /* not a year: how many elections in a row the South has won */
 #define THINGDESERET 41
-#define THINGS 42
+#define THINGPACIFICVOTE 42
+#define THINGNEWAFRICA 43
+#define THINGOREGONNORTH 44
+#define THINGLOUISIANAFREE 45
+#define THINGQUEBECVOTE 46
+#define THINGCANADAFREE 47
+#define THINGGULFPACT 48
+#define THINGTAMAULIPAS 49
+#define THINGMONTERREY 50
+#define THINGS 51
 #define GLUTYEARS 3         /* years crops sell cheap back east after the war in Europe, while Europe farms again */
 
 /* how the South leaving went */
 #define SPLITNONE 0
 #define SPLITWAR 1
+#define CUBA_SPAIN 0
+#define CUBA_FREE 1
+#define CUBA_US 2
+#define CUBA_CSA 3
+#define ROUTE_UTAH 0
+#define ROUTE_WISCONSIN 1
+#define ROUTE_MEXICO 2
 #define SPLITPEACE 2
 #define SPLITDEAL 3     /* a last-minute deal and they came back */
 #define SPLITNORTH 4    /* New England left instead */
@@ -469,6 +493,7 @@ const struct conflict_info conflict_table[CONFLICTKINDS]={
 #define CANADABRITISH 0
 #define CANADAWEST 1    /* the US took all of it but Quebec, which went its own way */
 #define CANADAALL 2     /* the US took all of it */
+#define CANADAFREE 3
 
 struct nation {
     int owner[REGIONS];
@@ -502,12 +527,14 @@ struct nation {
     int bond_war;                       /* the war they were for, plus 1, or 0 */
     int up_to;     /* the state the Upper Peninsula ends up in: Michigan, or Wisconsin */
     int shore_to;  /* the state Virginia's Eastern Shore is in: Virginia, or Maryland */
-    int canada;    /* CANADABRITISH, CANADAWEST or CANADAALL */
+    int canada;    /* CANADABRITISH, CANADAWEST, CANADAALL or CANADAFREE */
     int nueces;    /* 1 if Mexico has Texas south of the Nueces River, instead of the border being the Rio Grande */
     int gila_mexico; /* 1 if the desert south of the Gila River is still Mexico's */
     int notch_to;  /* the state Utah's northeast corner is in: Wyoming, Utah (a perfect rectangle), or NOREGION till it's decided */
     int texas_cut; /* 1 if Texas gave New Mexico the land west of the Pecos River, plus 2 if it gave the Panhandle too */
     int baja;      /* 1 if Baja California is American, part of California */
+    int cuba;
+    int settlement_route; /* destination of a second party of Mormon settlers */
     int past_tension[NATIONYEARS];
     int past_tariff[NATIONYEARS];
     int past_free[NATIONYEARS];
@@ -517,6 +544,12 @@ struct nation {
 };
 
 struct nation nation;
+
+int french_land(int region) { return nation.owner[region]==OWNERFRANCE||nation.owner[region]==OWNERLOUISIANA; }
+int french_territory(void) { return french_land(home_region()); }
+int american_canada(void) { return nation.canada==CANADAALL||nation.canada==CANADAWEST; }
+/* Illinois is the closest available location on the state-level map. */
+int near_chicago(int year) { return home_region()==REGIL&&year>=1835; }
 int nation_history=0; /* 1: everything happens the year it really did */
 int nation_quiet=0;   /* 1: nothing gets said and nothing happens to the farm, for catching up an old save */
 
@@ -616,22 +649,23 @@ void quebec_free(int year) {
 All that land up north will be free states someday, so the South is furious */
 void take_canada(int year,int all) {
     int n;
+    if (nation.happened[THINGQUEBEC]) { all=0; }
     nation.canada=all?CANADAALL:CANADAWEST;
-    for (n=0;n<REGIONS;n++) { if (nation.owner[n]==OWNERBRITAIN||nation.owner[n]==OWNEROREGON) { change_owner(n,OWNERUS); } }
+    for (n=0;n<REGIONS;n++) { if (nation.owner[n]==OWNERBRITAIN||(nation.owner[n]==OWNEROREGON&&!french_land(REGIA))) { change_owner(n,OWNERUS); } }
     nation.tension+=15;nation.britain=60;
     if (all) {
         nation_say("Canada",GOLD,1,"The US kept all of Canada! It's American land now, from the Great Lakes to the Arctic. The South is furious, since all of it will be free states someday.",NULL,NULL,NULL);
         return;
     }
-    nation.happened[THINGQUEBEC]=year;
-    nation_say("Canada",GOLD,1,"The US kept Canada, all but Quebec. Quebec wanted no part of it, so it's its own country now. The South is furious, since the rest will be free states someday.",NULL,NULL,NULL);
+    if (!nation.happened[THINGQUEBEC]) { nation.happened[THINGQUEBEC]=year; }
+    nation_say("Canada",GOLD,1,"The US kept Canada except for independent Quebec. Southern leaders fear the new territory will become free states.",NULL,NULL,NULL);
 }
 
 /* Britain sells the rest of Canada once Quebec has split it in two */
 void canada_purchase() {
     int n;
     nation.canada=CANADAWEST;
-    for (n=0;n<REGIONS;n++) { if (nation.owner[n]==OWNERBRITAIN||nation.owner[n]==OWNEROREGON) { change_owner(n,OWNERUS); } }
+    for (n=0;n<REGIONS;n++) { if (nation.owner[n]==OWNERBRITAIN||(nation.owner[n]==OWNEROREGON&&!french_land(REGIA))) { change_owner(n,OWNERUS); } }
     nation.debt+=40;nation.tension+=8;nation.britain=20;
     nation_say("Canada Purchase",GOLD,1,"With Quebec gone, the rest of British North America was cut in two, so Britain sold all of it to the US. The South is grumpy, since it'll all be free states someday.",NULL,NULL,NULL);
 }
@@ -720,6 +754,14 @@ void nation_start() {
 
 /* ─── wars ──────────────────────────────────────────────────────── */
 
+char british_war[48];
+const char* conflict_title(int slot) {
+    int year=nation.conflict_start[slot];
+    if (nation.conflict_kind[slot]==CTRENT&&nation.happened[THINGGULFPACT]) { return "Britain-CSA Pact"; }
+    if (nation.conflict_kind[slot]!=CBRITAIN) { return conflict_table[nation.conflict_kind[slot]].name; }
+    if (year%7==0) { return "Second Revolutionary War"; }
+    copy_string(british_war,"War of ");text_add_int(british_war,year);return british_war;
+}
 void conflict_start(int kind,int year) {
     const struct conflict_info *info=&conflict_table[kind];
     int slot;
@@ -731,7 +773,9 @@ void conflict_start(int kind,int year) {
     nation.conflict_front[slot]=0;
     nation.conflict_out[slot]=OUTGOING;
     nation.tried[kind]=1;
-    if (kind!=CCIVIL&&info->start[0]!='\0') { nation_say(info->name,(info->kind==CONFLICTNATIVE)?ORANGE:RED,1,info->start,NULL,NULL,NULL); }
+    if (kind==CTRENT&&nation.happened[THINGGULFPACT]) {
+        nation_say("Britain-CSA Pact",RED,1,"Britain allied with the Confederacy for cotton and access to Gulf ports. British forces opened a northern front, drawing Union troops away from the South.",NULL,NULL,NULL);
+    } else if (kind!=CCIVIL&&info->start[0]!='\0') { nation_say(conflict_title(slot),(info->kind==CONFLICTNATIVE)?ORANGE:RED,1,info->start,NULL,NULL,NULL); }
 }
 
 /* whether a kind of war can start this year */
@@ -747,7 +791,7 @@ int conflict_possible(int kind,int year) {
         case CSAUK: { return nation.status[REGWI]==STATUSNATIVE||nation.status[REGIA]!=STATUSSTATE; }
         case CSEMINOLE2: { return nation.owner[REGFL]==OWNERUS; }
         case CMAINE: { return is_state(REGME)&&nation.britain>=45&&nation.canada==CANADABRITISH; }
-        case COREGON: { return nation.owner[REGOR]==OWNEROREGON&&nation.britain>=50; }
+        case COREGON: { return !french_land(REGIA)&&nation.owner[REGOR]==OWNEROREGON&&nation.britain>=50; }
         case CMEXICO: { return nation.owner[REGTX]==OWNERUS&&nation.owner[REGCA]==OWNERMEXICO; }
         case CUTAH: { return nation.owner[REGUT]==OWNERUS&&nation.status[REGUT]==STATUSTERRITORY; }
         case CDAKOTA: { return is_state(REGMN); }
@@ -759,7 +803,8 @@ int conflict_possible(int kind,int year) {
         case CREDRIVER: { return nation.owner[REGOK]==OWNERUS&&nation.owner[REGTX]==OWNERUS; }
         case CWOUNDED: { return nation.owner[REGSD]==OWNERUS; }
         case CMEXICO2: { return nation.owner[REGNM]==OWNERMEXICO&&nation.owner[REGTX]==OWNERUS; }
-        case CTRENT: { return war_going(CCIVIL)>=0; }
+        case CTRENT: { return nation.canada==CANADABRITISH&&war_going(CCIVIL)>=0; }
+        case CSPAIN: { return nation.cuba==CUBA_SPAIN; }
         case CPHILIPPINE: { return war_won(CSPAIN); }
         case CBORDER: { return nation.owner[REGNM]==OWNERUS&&nation.owner[REGTX]==OWNERUS; }
         case CCANADA: { return europe_at_war()&&war_going(CWORLDWAR)<0&&!nation.tried[CWORLDWAR]&&nation.canada==CANADABRITISH; }
@@ -767,7 +812,7 @@ int conflict_possible(int kind,int year) {
         case CMODOC: { return is_state(REGOR)||is_state(REGCA); }
         case CSEMINOLE3: { return nation.owner[REGFL]==OWNERUS&&nation.tried[CSEMINOLE2]; }
         case CBARBARY2: { return war_going(CBRITAIN)<0; }
-        case CCIVIL: case CNULLIFY: case CNORTHWAR: case CWORLDWAR: { return 0; }
+        case CCIVIL: case CNULLIFY: case CNORTHWAR: case CWORLDWAR: case CLOUISIANA: { return 0; }
         default: { return 1; }
     }
 }
@@ -806,7 +851,7 @@ int mexican_cession() {
         return 1;
     }
     take_southwest();
-    take_baja((nation.lean==LEANSOUTH)?18:((nation.lean==LEANMIDDLE)?7:2));
+    take_baja((nation.lean==LEANSOUTH)?26:((nation.lean==LEANMIDDLE)?14:6));
     if (!nation_history&&nation.lean==LEANSOUTH&&rand_range(1,100)<=25) { nation.gila_mexico=0;return 2; }
     return 0;
 }
@@ -839,10 +884,10 @@ void conflict_finish(int slot,int year,int outcome) {
     switch (kind) {
         case CBRITAIN: {
             nation.britain=25;
-            if (outcome==OUTDETROIT) { change_owner(REGMI,OWNERBRITAIN);said="The War of 1812 is over. Britain kept Michigan."; }
-            else if (outcome==OUTOREGON) { take_oregon(1);said="The War of 1812 is over. Britain gave up its claim on Oregon."; }
-            else if (outcome==OUTCANADA) { take_canada(year,rand_range(1,100)<=55);said="The War of 1812 is over. The US won, and the Army is staying in Canada."; }
-            else { said="The War of 1812 is over. Nobody won any land, but everybody's glad it's done."; }
+            if (outcome==OUTDETROIT) { change_owner(REGMI,OWNERBRITAIN);said="The war with Britain is over. Britain kept Michigan."; }
+            else if (outcome==OUTOREGON) { take_oregon(1);said="The war with Britain is over. Britain gave up its claim on Oregon."; }
+            else if (outcome==OUTCANADA) { take_canada(year,rand_range(1,100)<=59);said="The war with Britain is over. The US won, and the Army is staying in Canada."; }
+            else { said="The war with Britain is over. Nobody won any land, but everybody's glad it's done."; }
             /* New England usually comes back once the war's over */
             if (count_owned(OWNERNORTH)>0&&nation_roll(70,0)) {
                 for (n=0;n<REGIONS;n++) { if (nation.owner[n]==OWNERNORTH) { nation.owner[n]=OWNERUS; } }
@@ -852,7 +897,17 @@ void conflict_finish(int slot,int year,int outcome) {
         }
         case CSEMINOLE1: { if (outcome==OUTWON) { native_end(kind,1); } else { native_end(kind,0); } break; }
         case CFLORIDA: { if (outcome==OUTWON) { change_owner(REGFL,OWNERUS);nation.happened[THINGFLORIDA]=year; } break; }
-        case CMAINE: case CFRANCE: case CBARBARY: case CBARBARY2: case CSPAIN: { break; }
+        case CMAINE: case CFRANCE: case CBARBARY: case CBARBARY2: { break; }
+        case CSPAIN: {
+            if (outcome==OUTWON) {
+                nation.cuba=CUBA_FREE;
+                if (nation_roll(35,0)) {
+                    nation.cuba=CUBA_US;
+                    said="Spain ceded Cuba, Puerto Rico and the Philippines to the US. Congress voted to keep Cuba as a territory.";
+                }
+            }
+            break;
+        }
         case CUTAH: {
             if (outcome==OUTLOST&&rand_range(1,100)<=25) { deseret(year,"The Army gave up on Utah, and the Mormon settlers there say they don't answer to anybody now."); }
             break;
@@ -862,6 +917,10 @@ void conflict_finish(int slot,int year,int outcome) {
             nation.mexico=50;
             if (outcome==OUTWON) {
                 roll=mexican_cession();
+                if (!nation.baja&&nation_roll(21,0)) {
+                    nation.nueces=1;
+                    nation_say("Texas border",GOLD,1,"In return for California, the US accepted the Nueces River as the Texas border. Mexico keeps the strip down to the Rio Grande.",NULL,NULL,NULL);
+                }
                 if (roll==1) { said="Mexico lost. California, Nevada and Utah belong to the US now. Congress only wanted California and the trail to it, so Mexico kept Arizona and New Mexico."; }
                 if (roll==2) { said="Mexico lost. California, Nevada, Utah, Arizona and New Mexico belong to the US now, and the desert south of the Gila River too."; }
                 nation.tension+=10;
@@ -872,7 +931,13 @@ void conflict_finish(int slot,int year,int outcome) {
             break;
         }
         case CMEXICO2: { if (outcome==OUTWON) { take_southwest();nation.nueces=0;nation.gila_mexico=0;take_baja(25); } break; }
-        case CTRENT: { nation.britain=40;break; }
+        case CTRENT: {
+            nation.britain=40;
+            if (nation.happened[THINGGULFPACT]) {
+                said=outcome==OUTWON?"Britain abandoned its alliance after the Union victory.":"Britain recognized Confederate independence and secured access to Southern ports.";
+            }
+            break;
+        }
         case CWORLDWAR: {
             /* the US coming in ends it. Prices come down slowly for a couple of years, then fast */
             nation.happened[THINGPEACE]=year;
@@ -882,14 +947,26 @@ void conflict_finish(int slot,int year,int outcome) {
         case CCANADA: {
             if (outcome==OUTWON) {
                 roll=rand_range(1,100);
-                if (roll<=12) { take_canada(year,1); }
-                else if (roll<=40) { take_canada(year,0); }
-                else if (roll<=70) { quebec_free(year); }
+                if (roll<=40) {
+                    take_canada(year,roll<=12);
+                    said="Britain withdrew from Canada under the peace treaty.";
+                } else if (roll<=70&&!nation.happened[THINGQUEBEC]) {
+                    quebec_free(year);
+                    said="Britain recognized Quebec's independence and kept the rest of Canada.";
+                }
             }
             break;
         }
         case CNULLIFY: {
             if (outcome==OUTWON) { nation.owner[REGSC]=OWNERUS; }
+            break;
+        }
+        case CLOUISIANA: {
+            if (outcome==OUTWON) {
+                for (n=0;n<REGIONS;n++) {
+                    if (n!=REGLA&&nation.owner[n]==OWNERLOUISIANA) { change_owner(n,OWNERUS); }
+                }
+            }
             break;
         }
         case CNORTHWAR: {
@@ -903,7 +980,7 @@ void conflict_finish(int slot,int year,int outcome) {
             break;
         }
     }
-    nation_say(info->name,(outcome==OUTWON)?GREEN:YELLOW,1,said,NULL,NULL,NULL);
+    nation_say(conflict_title(slot),(outcome==OUTWON)?GREEN:YELLOW,1,said,NULL,NULL,NULL);
 }
 
 /* one more year of a war. Returns how it came out, or OUTGOING */
@@ -912,6 +989,7 @@ int conflict_turn(int slot,int year) {
     const struct conflict_info *info=&conflict_table[kind];
     int roll,take;
     if (kind==CCIVIL) { return OUTGOING; } /* civil_war_turn does that one */
+    if (kind==CTRENT&&nation.happened[THINGGULFPACT]) { return OUTGOING; }
     if (nation_history) {
         if (years<info->real_years) { return OUTGOING; }
         if (kind==CBRITAIN) { return OUTDRAW; }
@@ -921,12 +999,12 @@ int conflict_turn(int slot,int year) {
     if (years<info->max_years&&rand_range(1,100)>40) { return OUTGOING; }
     if (kind==CBRITAIN) {
         roll=rand_range(1,100);
-        /* once in a long while the Army takes Canada and keeps it. More likely the longer the war's gone and the angrier
+        /* Sometimes the Army takes Canada and keeps it. More likely the longer the war's gone and the angrier
         everybody is, and less if the South runs Congress, since it doesn't want all that free land up north */
-        take=1+((years>=3)?1:0)+((nation.britain>=60)?2:0)-((nation.lean==LEANSOUTH)?1:0);
+        take=6+((years>=3)?1:0)+((nation.britain>=60)?2:0)-((nation.lean==LEANSOUTH)?1:0);
         if (roll<=take) { return OUTCANADA; }
         if (roll<=70) { return OUTDRAW; }
-        return (roll<=85)?OUTDETROIT:OUTOREGON;
+        return (roll<=85||french_land(REGIA))?OUTDETROIT:OUTOREGON;
     }
     return (rand_range(1,100)<=info->win)?OUTWON:OUTLOST;
 }
@@ -954,6 +1032,8 @@ void eastern_shore(int odds) {
 
 void civil_war_end(int slot,int year,int outcome) {
     int n,virginia_left=(nation.owner[REGVA]==OWNERSOUTH);
+    n=war_going(CTRENT);
+    if (n>=0&&nation.happened[THINGGULFPACT]) { conflict_finish(n,year,outcome==OUTWON?OUTWON:OUTLOST); }
     if (outcome==OUTWON) {
         for (n=0;n<REGIONS;n++) {
             if (nation.owner[n]==OWNERSOUTH) { nation.owner[n]=OWNERUS; }
@@ -1056,13 +1136,13 @@ void secession(int year) {
     char num_buf[12];
     nation.happened[THINGSECESSION]=year;
     /* now and then it's New England that's had enough, and leaves over slavery */
-    if (nation.lean==LEANSOUTH&&!nation_history&&rand_range(1,100)<=10) {
+    if (nation.lean==LEANSOUTH&&!nation_history&&rand_range(1,100)<=13) {
         nation.split=SPLITNORTH;
         nation.owner[REGMA]=OWNERNORTH;nation.owner[REGCT]=OWNERNORTH;nation.owner[REGRI]=OWNERNORTH;
         nation.owner[REGNH]=OWNERNORTH;nation.owner[REGVT]=OWNERNORTH;
         if (nation.part_of[REGME]==NOREGION) { nation.owner[REGME]=OWNERNORTH; }
         nation_say("Secession",BLUE,1,"New England left the Union over slavery and started its own country.",NULL,NULL,NULL);
-        if (rand_range(1,100)<=50) { conflict_start(CNORTHWAR,year); }
+        if (rand_range(1,100)<=22) { conflict_start(CNORTHWAR,year); }
         nation.tension=50;
         return;
     }
@@ -1071,12 +1151,16 @@ void secession(int year) {
     nation_say("Secession",RED,1,num_buf," ","Southern states left the Union and started the Confederate States.",NULL);
     roll=nation_history?1:rand_range(1,100);
     if (roll<=87) { nation.happened[THINGHOMESTEAD]=year; } /* the South isn't in Congress to vote it down */
-    if (roll<=75) {
+    if (roll<=68) {
         nation.split=SPLITWAR;
         count+=pick_seceders(1);
         int_to_str(count,num_buf);
         conflict_start(CCIVIL,year);
-        nation_say("Civil War",RED,1,"The Civil War has started. ",num_buf," states are fighting the Union. The armies need food, lots of farm hands left to fight, and taxes went way up.",NULL);
+        if (nation.canada==CANADABRITISH&&nation_roll(16,0)) {
+            nation.happened[THINGGULFPACT]=year;
+            conflict_start(CTRENT,year);
+        }
+        nation_say("Civil War",RED,1,"The Civil War has started. ",num_buf," states are fighting the Union. The armies need food, lots of farm workers left to fight, and taxes went way up.",NULL);
     } else if (roll<=87) {
         nation.split=SPLITPEACE;
         nation.happened[THINGHOMESTEAD]=1;
@@ -1112,7 +1196,7 @@ void north_secession(int year) {
     }
     int_to_str(count,num_buf);
     nation_say("Secession",BLUE,1,num_buf," ","Northern states are sick of the South running everything, so they left the Union and started their own country. Your state stayed in, so your farm is still in the US.",NULL);
-    if (rand_range(1,100)<=50) { conflict_start(CNORTHWAR,year); }
+    if (rand_range(1,100)<=22) { conflict_start(CNORTHWAR,year); }
     else { nation_say("Peaceful Split",YELLOW,1,"The Union let the North go without a fight. There are two countries now.",NULL,NULL,NULL); }
     nation.tension=30;
 }
@@ -1124,7 +1208,7 @@ void slave_power(int year) {
         nation.tension+=4;
         nation_say("Slave Power",ORANGE,0,"The South won three elections in a row. Up north they call it the Slave Power.",NULL,NULL,NULL);
     }
-    if (run>=4&&!nation.happened[THINGSECESSION]&&count_states(0)>=4&&nation_roll(25,0)) { north_secession(year); }
+    if (run>=4&&!nation.happened[THINGSECESSION]&&count_states(0)>=4&&nation_roll(32,0)) { north_secession(year); }
 }
 
 /* ─── a year of it ──────────────────────────────────────────────── */
@@ -1132,6 +1216,38 @@ void slave_power(int year) {
 /* buying land, treaties and countries breaking away */
 void nation_lands(int year) {
     int n;
+    /* Of 100 campaigns, about 7 buy only the interior, 13 start with a large
+       republic, 7 keep the colony and the other 73 negotiate the full sale. */
+    if (year==1802&&nation_roll(27,0)) {
+        int terms=rand_range(1,27);
+        nation.happened[THINGLOUISIANA]=1;
+        for (n=0;n<REGIONS;n++) {
+            if (nation.owner[n]!=OWNERFRANCE) { continue; }
+            nation.slave[n]=0;
+            if (terms<=7&&n!=REGLA) { change_owner(n,OWNERUS); }
+            else if (terms<=20) { change_owner(n,OWNERLOUISIANA); }
+        }
+        nation.status[REGLA]=STATUSTERRITORY;
+        if (terms<=20) { nation.happened[THINGLOUISIANAFREE]=year; }
+        if (terms<=7) {
+            nation_say("Louisiana Treaty",GOLD,1,"The US bought the interior from France. New Orleans and the delta formed an independent Republic of Louisiana.",NULL,NULL,NULL);
+        } else if (terms<=20) {
+            nation_say("Louisiana",GOLD,1,"Delegates in New Orleans declared an independent, French-speaking republic stretching from the Gulf to the northern plains. France recognized it.",NULL,NULL,NULL);
+        } else {
+            nation_say("French Louisiana",GOLD,1,"Congress declined to bid. Louisiana remains a French colony and bans slavery.",NULL,NULL,NULL);
+        }
+    }
+    if (year==1825&&nation.owner[REGIA]==OWNERLOUISIANA) {
+        if (nation_roll(76,0)) { conflict_start(CLOUISIANA,year); }
+        else { nation_say("Mississippi Treaty",GOLD,1,"Congress voted to stay out of Louisiana. Both republics guaranteed free passage for grain boats on the Mississippi.",NULL,NULL,NULL); }
+    }
+    if (year==1848&&nation.slave[REGMS]&&nation.slave[REGAL]&&nation_roll(2,0)) {
+        nation.happened[THINGNEWAFRICA]=year;
+        nation.owner[REGMS]=nation.owner[REGAL]=OWNERAFRICA;
+        nation.slave[REGMS]=nation.slave[REGAL]=0;
+        nation.tension+=10;
+        nation_say("New Africa",GOLD,1,"Enslaved people rose up across Mississippi and Alabama. Black delegates met in Jackson, abolished slavery and founded the independent Republic of New Africa.",NULL,NULL,NULL);
+    }
     if (!nation.happened[THINGLOUISIANA]&&year>=1802&&nation_roll((year<=1810)?45:25,year==1803)) {
         nation.happened[THINGLOUISIANA]=year;
         for (n=0;n<REGIONS;n++) { if (nation.owner[n]==OWNERFRANCE) { change_owner(n,OWNERUS); } }
@@ -1178,24 +1294,65 @@ void nation_lands(int year) {
         nation_say("Deseret",GOLD,1,"Deseret gave up on being its own country and joined the US. Utah is a territory now.",NULL,NULL,NULL);
     }
     /* the rebellion in Quebec. Once in a long while it wins, more likely if Americans are angry at Britain and help out */
-    if (!nation.happened[THINGQUEBEC]&&nation.canada==CANADABRITISH&&year>=1837&&year<=1838&&nation_roll((nation.britain>=60)?3:1,0)) {
+    if (!nation.happened[THINGQUEBEC]&&nation.canada==CANADABRITISH&&year>=1837&&year<=1838&&nation_roll((nation.britain>=60)?4:2,0)) {
         quebec_free(year);
     }
+    if (year==1867&&nation.canada==CANADABRITISH&&nation_roll(2,0)) {
+        nation.canada=CANADAFREE;nation.happened[THINGCANADAFREE]=year;
+        for (n=0;n<REGIONS;n++) { if (nation.owner[n]==OWNERBRITAIN) { nation.owner[n]=OWNERCANADA; } }
+        nation_say("Canadian independence",GOLD,1,"Britain ratified a peaceful separation treaty. Canada now sets its own borders, tariffs and foreign policy.",NULL,NULL,NULL);
+    }
+    if (year==1875&&nation.canada==CANADABRITISH&&!nation.happened[THINGQUEBEC]&&nation_roll(5,0)) {
+        nation.happened[THINGQUEBEC]=nation.happened[THINGQUEBECVOTE]=year;
+        nation_say("Quebec referendum",GOLD,1,"Quebec voted for independence. Britain accepted the result and kept the rest of Canada. Quebec's wheat tariff cuts eastern prices by 1%.",NULL,NULL,NULL);
+    }
     /* with Quebec gone, the rest of British North America is cut in two, and Britain might just sell it */
-    if (nation.happened[THINGQUEBEC]&&nation.canada==CANADABRITISH&&year>=nation.happened[THINGQUEBEC]+3&&war_going(CCIVIL)<0
+    if (nation.happened[THINGQUEBEC]&&!nation.happened[THINGQUEBECVOTE]&&nation.canada==CANADABRITISH&&year>=nation.happened[THINGQUEBEC]+3&&war_going(CCIVIL)<0
         &&war_going(CBRITAIN)<0&&war_going(CMAINE)<0&&war_going(COREGON)<0&&war_going(CCANADA)<0&&nation_roll((nation.britain<=30)?7:3,0)) {
         canada_purchase();
     }
     /* Oregon gets split with Britain */
-    if (nation.owner[REGOR]==OWNEROREGON&&year>=1842&&war_going(COREGON)<0&&nation_roll(40,year==1846)) {
-        take_oregon(1);
+    if (!french_land(REGIA)&&nation.owner[REGOR]==OWNEROREGON&&year>=1842&&war_going(COREGON)<0&&nation_roll(40,year==1846)) {
+        if (nation_roll(9,0)) {
+            take_oregon(1);
+            nation.happened[THINGOREGONNORTH]=year;
+            nation_say("Oregon Treaty",GOLD,1,"Britain kept trading rights on the Columbia. In exchange, the US gained the whole Oregon claim north to 54 degrees 40 minutes without a war.",NULL,NULL,NULL);
+        } else if (nation_roll(22,0)) {
+            take_oregon(0);
+            nation_say("Oregon",GOLD,1,"Britain agreed to leave Oregon to the US in exchange for Washington and Idaho.",NULL,NULL,NULL);
+        } else {
+            take_oregon(1);
+            nation_say("Oregon",GREEN,1,"The US and Britain split Oregon Country. Oregon, Washington and Idaho are American now.",NULL,NULL,NULL);
+        }
         nation.happened[THINGOREGON]=year;
-        nation_say("Oregon",GREEN,1,"The US and Britain split Oregon Country. Oregon, Washington and Idaho are American now.",NULL,NULL,NULL);
     }
-    /* Britain gives Michigan back */
-    if (nation.owner[REGMI]==OWNERBRITAIN&&war_going(CBRITAIN)<0&&nation_roll(30,0)) {
+    /* A single treaty conference, not a fresh chance to undo the border every year. */
+    if (year==1822&&nation.owner[REGMI]==OWNERBRITAIN&&nation_roll(35,0)) {
         change_owner(REGMI,OWNERUS);
         nation_say("Michigan",GREEN,1,"Britain gave Michigan back in a new treaty.",NULL,NULL,NULL);
+    }
+    if (nation.happened[THINGGULFPACT]&&count_owned(OWNERSOUTH)>0&&war_going(CCIVIL)<0) {
+        int since=year-nation.happened[THINGGULFPACT];
+        if (since==9&&nation.cuba==CUBA_SPAIN&&war_going(CSPAIN)<0&&nation_roll(60,0)) {
+            nation.cuba=CUBA_CSA;
+            nation_say("Havana Treaty",GOLD,1,"British lenders financed a Confederate purchase of Cuba from Spain. British ships now have guaranteed access to Havana.",NULL,NULL,NULL);
+        }
+        if (since==12&&nation.owner[REGTX]==OWNERSOUTH&&nation_roll(65,0)) {
+            nation.happened[THINGTAMAULIPAS]=year;
+            nation_say("Gulf frontier",GOLD,1,"With British warships offshore, Mexico ceded Tamaulipas to the Confederacy. Southern customs officers now collect duties at Tampico.",NULL,NULL,NULL);
+        }
+        if (since==16&&nation.happened[THINGTAMAULIPAS]&&nation_roll(45,0)) {
+            nation.happened[THINGMONTERREY]=year;
+            nation_say("Monterrey Treaty",GOLD,1,"Mexico surrendered Nuevo Leon and Coahuila after a second border crisis. Britain secured rail concessions through the new Confederate territory.",NULL,NULL,NULL);
+        }
+    }
+    if (year==1894&&count_owned(OWNERSOUTH)>0&&war_going(CCIVIL)<0&&nation.cuba==CUBA_SPAIN&&nation_roll(29,0)) {
+        nation.cuba=CUBA_CSA;
+        nation_say("Cuba",GOLD,1,"Confederate sugar merchants financed a treaty with Spain. Cuba is now a Confederate territory.",NULL,NULL,NULL);
+    }
+    if (year>=1902&&nation.cuba==CUBA_SPAIN&&war_going(CSPAIN)<0&&nation_roll(20,0)) {
+        nation.cuba=CUBA_FREE;
+        nation_say("Cuba",GOLD,1,"Spain withdrew its garrison from Havana. Cuba is independent.",NULL,NULL,NULL);
     }
     /* if Mexico kept the Southwest, California might break away, and Mexico might sell */
     if (nation.owner[REGCA]==OWNERMEXICO&&year>=1848&&nation_roll(10,0)) {
@@ -1208,7 +1365,7 @@ void nation_lands(int year) {
     if (nation.owner[REGNM]==OWNERMEXICO&&nation.owner[REGTX]==OWNERUS&&year>=1855&&war_going(CMEXICO2)<0&&nation_roll(6,0)) {
         if (nation.owner[REGCA]==OWNERMEXICO) { change_owner(REGCA,OWNERUS); }
         change_owner(REGNV,OWNERUS);change_owner(REGUT,OWNERUS);change_owner(REGAZ,OWNERUS);change_owner(REGNM,OWNERUS);
-        nation.nueces=0;nation.gila_mexico=0;
+        nation.gila_mexico=0;
         nation_say("Mexico",GREEN,1,"Mexico sold the Southwest to the US.",NULL,NULL,NULL);
     }
     /* countries that broke away coming back */
@@ -1216,9 +1373,14 @@ void nation_lands(int year) {
         for (n=0;n<REGIONS;n++) { if (nation.owner[n]==OWNERNORTH) { nation.owner[n]=OWNERUS; } }
         nation_say("New England",BLUE,1,"New England came back to the Union.",NULL,NULL,NULL);
     }
-    if (count_owned(OWNERPACIFIC)>0&&war_going(CCIVIL)<0&&nation_roll(30,0)) {
-        for (n=0;n<REGIONS;n++) { if (nation.owner[n]==OWNERPACIFIC) { nation.owner[n]=OWNERUS; } }
-        nation_say("Pacific Republic",GOLD,1,"California and Oregon came back to the Union.",NULL,NULL,NULL);
+    if (nation.happened[THINGPACIFIC]&&!nation.happened[THINGPACIFICVOTE]&&war_going(CCIVIL)<0) {
+        nation.happened[THINGPACIFICVOTE]=year;
+        if (nation_roll(50,0)) {
+            for (n=0;n<REGIONS;n++) { if (nation.owner[n]==OWNERPACIFIC) { nation.owner[n]=OWNERUS; } }
+            nation_say("Pacific vote",GOLD,1,"The Pacific Republic voted to rejoin the Union in return for federal help building a transcontinental railroad.",NULL,NULL,NULL);
+        } else {
+            nation_say("Pacific vote",GOLD,1,"Voters on the Pacific coast chose independence. The Union recognized the Pacific Republic.",NULL,NULL,NULL);
+        }
     }
 }
 
@@ -1539,7 +1701,7 @@ void nation_removal(int year) {
 /* little fights between states over where the line is. Nobody gets hurt, mostly */
 void nation_borders(struct effect** effects,int year) {
     int a,b,tries;
-    if (!nation.happened[THINGTOLEDO]&&year>=1833&&year<=1837&&nation.status[REGMI]==STATUSTERRITORY&&nation_roll(40,year==1835)) {
+    if (!nation.happened[THINGTOLEDO]&&year>=1833&&year<=1837&&nation.owner[REGMI]==OWNERUS&&nation.status[REGMI]==STATUSTERRITORY&&nation_roll(40,year==1835)) {
         nation.happened[THINGTOLEDO]=year;
         a=nation_roll(80,1); /* 1 if Ohio gets it */
         /* Michigan losing Toledo got the Upper Peninsula to make up for it. Keeping Toledo, the Upper Peninsula mostly goes to
@@ -1637,17 +1799,18 @@ void nation_wars(int year) {
     }
     /* the far West, while the East is busy */
     n=war_going(CCIVIL);
-    if (n>=0&&!nation.happened[THINGPACIFIC]&&(is_state(REGCA)||is_state(REGOR))&&nation_roll(4,0)) {
+    if (n>=0&&!nation.happened[THINGPACIFIC]&&(is_state(REGCA)||is_state(REGOR))&&nation_roll(7,0)) {
         nation.happened[THINGPACIFIC]=year;
         if (is_state(REGCA)) { nation.owner[REGCA]=OWNERPACIFIC; }
         if (is_state(REGOR)) { nation.owner[REGOR]=OWNERPACIFIC; }
-        nation_say("Pacific Republic",GOLD,1,"California and Oregon broke away while the East is busy fighting.",NULL,NULL,NULL);
+        nation_say("Pacific Republic",GOLD,1,"While the eastern armies are fighting, delegates on the West Coast declared a Pacific Republic.",NULL,NULL,NULL);
     }
     /* new ones */
     for (kind=0;kind<CONFLICTKINDS;kind++) {
         info=&conflict_table[kind];
         if (!conflict_possible(kind,year)) { continue; }
         odds=info->odds;
+        if (kind==CBRITAIN) { odds=year==1812?65:year<1812?6:15; }
         if (kind==CSEMINOLE2&&nation.happened[THINGREMOVAL]) { odds+=20; }
         if (nation_roll(odds,year==info->real_year)) { conflict_start(kind,year); }
     }
@@ -1721,7 +1884,7 @@ void nation_prices(int year) {
         else if (peace>0&&year>peace&&year<=peace+GLUTYEARS) { east_extra[good]-=20; }
     }
     if (nation.happened[THINGQUEBEC]) { east_extra[GOODWHEAT]-=1; }
-    if (nation.canada!=CANADABRITISH&&year>=1880) { east_extra[GOODWHEAT]-=2; } /* the Canadian prairies grow wheat for the US */
+    if (american_canada()&&year>=1880) { east_extra[GOODWHEAT]-=2; } /* the Canadian prairies grow wheat for the US */
     dry_pct=nation.happened[THINGDRY]?15:100;
     reserve_on=nation.happened[THINGRESERVE]>0;
     if (war_going(CCIVIL)>=0) { east_extra[GOODCOTTON]+=100;east_extra[GOODTOBACCO]+=60; }
@@ -1783,7 +1946,17 @@ void south_california_follows() {
 
 void nation_step(struct effect** effects,int year,int cotton_pct) {
     tell_count=0;
-    if (year==1800) { home_news(); }
+    if (year==1800&&!watching) { home_news(); }
+    if (year==1846&&!nation_history) {
+        int route=rand_range(1,100);
+        if (route<=14) {
+            nation.settlement_route=ROUTE_WISCONSIN;
+            nation_say("Wisconsin settlement",GOLD,1,"A group of Mormon families split from the westbound party and settled in Wisconsin.",NULL,NULL,NULL);
+        } else if (route<=25) {
+            nation.settlement_route=ROUTE_MEXICO;
+            nation_say("Chihuahua settlement",GOLD,1,"A party of Mormon families turned south. They founded a farming colony in northern Mexico.",NULL,NULL,NULL);
+        }
+    }
     nation_abroad(year);
     nation_lands(year);
     nation_wars(year);
@@ -1847,7 +2020,7 @@ void war_effects(struct game* game) {
 #define ASKCONTRACT 4
 
 const char* option_bonds[]={ "Buy the bonds","No thanks" };
-const char* option_draft[]={ "Pay for a substitute","Let him go" };
+const char* option_draft[]={ "Pay for a substitute","Let them go" };
 const char* option_contract[]={ "Sign up","Stay out of it" };
 const char* option_smugglers[]={ "Sell to the smugglers","Obey the embargo" };
 
@@ -1858,7 +2031,7 @@ void nation_event(struct event_info* shown,const char* name,unsigned int color) 
 
 /* "...the War of 1812. " in the current language */
 void add_war_name(char* text,int slot) {
-    text_add(text," ");text_add(text,tr(conflict_table[nation.conflict_kind[slot]].name));text_add(text,". ");
+    text_add(text," ");text_add(text,tr(conflict_title(slot)));text_add(text,". ");
 }
 
 /* the government borrows from farmers too. You get a third more back once the war's over, but if prices go way up in
@@ -1876,6 +2049,7 @@ void ask_bonds(struct game* game,int slot,int* ans) {
     if (show_event(&shown,text,option_bonds,2,ans)==1) {
         game->money-=amount;
         nation.bonds=amount+amount/3;
+        outcome_say("You own war bonds now. The government pays them back with a third more when the war ends.");
         nation.bond_war=slot+1;
         year_cost_add("War Bonds",amount);
     }
@@ -1884,26 +2058,29 @@ void ask_bonds(struct game* game,int slot,int* ans) {
 void ask_draft(struct game* game,int slot,int* ans) {
     struct event_info shown;
     char text[EVENTTEXTLEN];
-    int amount=town_dollars(30);
+    int amount=town_dollars(30),index=active_hand(labor.hired/10-1);
+    if (index<0||labor.drafted>=30) { return; }
     nation_event(&shown,"The Draft",RED);
     text[0]='\0';
     text_add(text,tr("The army is drafting men for the"));add_war_name(text,slot);
-    text_add(text,tr("One of your farm hands got picked."));text_add(text," ");
+    add_hand_name(text,roster.people[index].id);text_add(text," was picked. ");
+    hand_in_event=index;
     if (game->money<amount) {
-        text_add(text,tr("You can't afford a substitute, so he goes, and you'll be a hand short until the war is over."));
-        labor.drafted=smaller(labor.drafted+10,30);
+        text_add(text,tr("You can't afford a substitute. You'll be one worker short until the war ends."));
+        roster.people[index].away=1;sync_hands();hand_in_event=-1;
         tell_event(&shown,text,ans);
         return;
     }
     text_add(text,tr("You can pay $"));text_add_int(text,amount);text_add(text," ");
-    text_add(text,tr("to hire somebody to go in his place, or let him go and be a hand short until the war is over."));
+    text_add(text,tr("to hire a substitute or be one worker short until the war ends."));
     if (show_event(&shown,text,option_draft,2,ans)==1) {
         game->money-=amount;
         town_pay(JOBFARMHANDS,amount);
         year_cost_add("Substitute",amount);
     } else {
-        labor.drafted=smaller(labor.drafted+10,30);
+        roster.people[index].away=1;sync_hands();
     }
+    hand_in_event=-1;
 }
 
 void ask_contract(struct game* game,int slot,int* ans) {
@@ -1916,7 +2093,7 @@ void ask_contract(struct game* game,int slot,int* ans) {
     text[0]='\0';
     text_add(text,tr("An army quartermaster wants farms around here to sell"));text_add(text," ");text_add(text,crop->name);text_add(text," ");
     text_add(text,tr("to the troops in the"));add_war_name(text,slot);
-    text_add(text,tr("Sign up and the army buys a lot more of it for 2 years, but your hands have to haul it to the fort, so farms cost $2 more to run."));
+    text_add(text,"Sign up and the army buys a lot more of it for 2 years. Hauling it to the fort costs $2 per farm.");
     if (show_event(&shown,text,option_contract,2,ans)==1) {
         game->effects=add_effect(game->effects,EFFECTDEMAND,2,150,crop_n,"Army Supply");
         game->effects=add_effect(game->effects,EFFECTEXPENSES,2,2,ALLTARGETS,"Hauling for the Army");
@@ -1972,7 +2149,7 @@ void war_choices(struct game* game,int* ans) {
         if (!(nation.asked[n]&ASKBONDS)&&info->cost>=60&&rand_range(1,100)<=50) {
             nation.asked[n]|=ASKBONDS;ask_bonds(game,n,ans);return;
         }
-        if (!(nation.asked[n]&ASKDRAFT)&&info->hands>=2&&game->year>nation.conflict_start[n]&&rand_range(1,100)<=50) {
+        if (labor.hired&&labor.drafted<30&&!(nation.asked[n]&ASKDRAFT)&&info->hands>=2&&game->year>nation.conflict_start[n]&&rand_range(1,100)<=50) {
             nation.asked[n]|=ASKDRAFT;ask_draft(game,n,ans);return;
         }
         if (!(nation.asked[n]&ASKCONTRACT)&&info->demand>0&&rand_range(1,100)<=35) {
@@ -1989,7 +2166,8 @@ void nation_year(struct game* game,int* ans) {
     nation_step(&game->effects,game->year,county->price[GOODCOTTON]*100/bigger(normal_price(GOODCOTTON),1));
     war_effects(game);
     for (n=0;n<tell_count;n++) {
-        if (tells[n].big) {
+        if (watching) { add_early_news(tells[n].text);history_add(tells[n].color,tells[n].name);remember_event_text(tells[n].text); }
+        else if (tells[n].big) {
             nation_event(&shown,tells[n].name,tells[n].color);
             tell_event(&shown,tells[n].text,ans);
         } else {
@@ -1997,7 +2175,7 @@ void nation_year(struct game* game,int* ans) {
         }
     }
     tell_count=0;
-    war_choices(game,ans);
+    if (!watching) { war_choices(game,ans);book_rest("The war");outcome_show(ans); }
 }
 
 /* what every farm pays the country this year. With an income tax you also pay INCOMERATE percent of what you made over

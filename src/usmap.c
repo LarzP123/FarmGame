@@ -21,7 +21,7 @@ the US is usually drawn on, where every line of latitude is a gentle curve so no
 */
 
 #define MAPW 418
-#define MAPH 300
+#define MAPH 312
 #define MAPSEA -1
 #define MAPCANADA -2
 #define MAPMEXICO -3

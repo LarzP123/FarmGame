@@ -178,19 +178,22 @@ extern void mem_free(void *ptr);
 static void *create_thread(void *lpThreadAttributes,
     unsigned long dw_stack_size,long(*lp_start_address)(void *),
     void *lp_parameter,unsigned long dw_creation_flags,unsigned long *lp_thread_id) {
+    char *stack;
+    unsigned long stack_top;
+    long tid;
     (void)lpThreadAttributes;
     (void)dw_stack_size;
     (void)dw_creation_flags;
 
-    char *stack=(char *)mmap((void *)0,524288,0x1|0x2,0x02|0x20|0x20000,-1,0);
+    stack=(char *)mmap((void *)0,524288,0x1|0x2,0x02|0x20|0x20000,-1,0);
     if (stack==((void *)-1)) {
         return (void *)-1;
     }
 
-    unsigned long stack_top=(unsigned long)(stack+524288);
+    stack_top=(unsigned long)(stack+524288);
     stack_top&=~0xFUL;
 
-    long tid=clone(lp_start_address,(void *)stack_top,(0x00000100|0x00000200|0x00000400|0x00000800|0x00010000|0x80000000),lp_parameter);
+    tid=clone(lp_start_address,(void *)stack_top,(0x00000100|0x00000200|0x00000400|0x00000800|0x00010000|0x80000000),lp_parameter);
 
     if (lp_thread_id) {
         *lp_thread_id=(unsigned long)tid;
@@ -212,6 +215,10 @@ static int g_running=1;
 
 static int click_x=0;
 static int click_y=0;
+static int mouse_x=-1; /* where the mouse is, for the boxes that pop up when you hover over something */
+static int mouse_y=-1;
+static int escape_pressed=0;
+static int enter_pressed=0;
 
 void gfx_clear(int height_start) {
     mem_set(frame_buffer+SCREENW*height_start,0,4*SCREENW*(SCREENH-height_start));
@@ -242,7 +249,7 @@ int gfx_init(const char *title) {
     attrs.backing_planes=0;
     attrs.backing_pixel=0;
     attrs.save_under=0;
-    attrs.event_mask=(1L<<0)|(1L<<2)|(1L<<17);
+    attrs.event_mask=(1L<<0)|(1L<<2)|(1L<<6)|(1L<<17);
     attrs.do_not_propagate_mask=0;
     attrs.override_redirect=0;
     attrs.colormap=0;
@@ -343,11 +350,15 @@ int gfx_present(void) {
 
             case 2: {
                 unsigned long ks=XLookupKeysym(&ev.xkey,0);
-                if (ks==0xff1b) {
-                    g_running=0;
-                }
+                if (ks==0xff1b) { escape_pressed=1; }
+                if (ks==0xff0d||ks==0xff8d) { enter_pressed=1; }
                 break;
             }
+
+            case 6: /* MotionNotify has x and y in the same spot a click does */
+                mouse_x=ev.xbutton.x;
+                mouse_y=ev.xbutton.y;
+                break;
 
             case 4:
                 if (ev.xbutton.button==1) {

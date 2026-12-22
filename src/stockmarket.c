@@ -21,9 +21,14 @@ The Exchange: shares in companies, and crops sold ahead of the harvest. The Bank
   next year the bank in town can have a run on it, and that takes money out of the whole town.
 - Shares in the bank in town come from the rich people in town and its dividends come out of what the bank paid them,
   so that money stays in the town's ledger. Everything else is back east. The broker in town takes 2%.
-- Futures: sell a load of a crop now for next year's harvest at what the Grain Exchange thinks it'll sell for. At the
-  harvest you get the difference if the price went down, and pay it if the price went up. The Grain Exchange reads the
-  papers, so it knows about El Nino and La Nina, but only the Almanac knows next year's weather.
+- Futures: buy or sell loads of a good now at next harvest's price, without ever seeing them. You put up a margin, and at the
+  harvest you get the margin back and the difference: if you bought you make money when the price goes up, and if you
+  sold you make money when it goes down. You can also close a trade early, since the price moves when the news about next
+  year's weather gets out.
+- Before 1848 only a merchant will make a deal ahead, and only to buy your crops for a little less. Then the Board of Trade
+  opens with crops, and more goods get on it over the years.
+- The price is the best guess anybody can make from the last few years, so on average nobody makes money for nothing. Only
+  the Almanac knows the weather early.
 */
 
 #define STOCKCOUNT 8
@@ -35,7 +40,7 @@ The Exchange: shares in companies, and crops sold ahead of the harvest. The Bank
 #define STOCKMOTOR 7
 #define BANKSHARES 100  /* the bank in town has 100 shares, and you can only own half */
 #define LOTSHARES 10    /* you buy and sell 10 at a time */
-#define FUTURES 8       /* contracts you can have at once */
+#define FUTURES 12      /* goods you can have trades in at once */
 #define MOODMAX 120
 #define MOODMIN -70
 #define BROKERFEE 2     /* percent the broker in town takes */
@@ -83,10 +88,11 @@ struct exchange {
     int dividends;             /* dollars of dividends you got, all game */
     int futures_made;          /* dollars futures made (or lost), all game */
     int pick_stock;            /* what the Exchange screen has picked */
-    int pick_crop;
+    int pick_good;
     int fut_good[FUTURES];     /* the good, or NOGOOD for an empty spot */
-    int fut_loads[FUTURES];
+    int fut_loads[FUTURES];    /* less than 0 when you sold */
     int fut_price[FUTURES];    /* dollars a load */
+    int fut_margin[FUTURES];   /* dollars you put up, which you get back */
     int fut_year[FUTURES];     /* the harvest it's for */
     int past_price[STOCKCOUNT][GAMEYEARS];
 };
@@ -302,66 +308,182 @@ struct crop* crop_for_good(struct crop* crops,int good) {
     return NULL;
 }
 
-/* dollars a load the Grain Exchange will pay now for next year's harvest. It guesses the last 5 years' price, since that's
-right on average and misses by the least, and it reads about El Nino and La Nina in the papers */
-int futures_price(struct crop* crop) {
-    struct crop_year *past=crop->history;
-    int sum=0,years=0,guess,good=good_for_crop(crop);
-    for (;past!=NULL&&years<5;past=past->next_year) { sum+=past->price;years++; }
-    guess=(years>0)?sum/years:crop->price;
-    if (weather.next_enso<=-ENSOON&&(good==GOODWHEAT||good==GOODCORN)) { guess=guess*108/100; }
-    if (weather.next_enso>=ENSOON&&(good==GOODWHEAT||good==GOODCORN)) { guess=guess*96/100; }
-    return bigger(guess,1);
+#define FUTSOON 5       /* percent less a merchant pays for a deal ahead, before the Board of Trade */
+#define FUTMOST 200     /* loads of one good you can be in for */
+#define FUTNEVER 9999
+
+/* the year each good gets on the Board of Trade, and how many percent of the way back to its 5 year average its price
+usually goes in a year. Crop prices keep drifting the way they were going instead */
+const int fut_first[GOODCOUNT]={ 1848,1848,1851,1848,1848,1889,1870,1880,1851,1860,1898,1905,1868,1883,1872,1866,1855,1910,1914,1866,1902,1907,1886,1914,1895,1919,1896 };
+const int fut_revert[GOODCOUNT]={ 0,0,0,0,0,0,0,0,0,0,10,10,70,85,65,50,40,40,40,80,95,10,80,40,40,40,50 };
+
+/* dollars a load a good goes for right now. Crops go for what farmers get */
+int spot_price(struct game* game,int good) {
+    struct crop *crop=good_table[good].is_crop?crop_for_good(game->crops,good):NULL;
+    if (good_table[good].is_crop) { return crop!=NULL?crop->price:0; }
+    return game->market->county.have[good]?game->market->county.price[good]:0;
+}
+
+/* what it went for some years ago, and 0 when there wasn't any */
+int past_spot(struct game* game,int good,int ago) {
+    struct county *county=&game->market->county;
+    struct crop *crop;
+    struct crop_year *past;
+    if (good_table[good].is_crop) {
+        crop=crop_for_good(game->crops,good);
+        if (crop==NULL) { return 0; }
+        for (past=crop->history;past!=NULL&&ago>0;past=past->next_year) { ago--; }
+        return past!=NULL?past->price:0;
+    }
+    return ago<county->past_count?county->past_price[ago][good]:0;
+}
+
+/* the season the news about next harvest's weather gets out: 0 to 3, or 4 when nobody knows until the harvest */
+int news_season(int year) { return (year*7+year/3+freight.rail_name+exchange.steel_name*2+exchange.oil_name)%5; }
+int weather_known(struct game* game) { return life.season>=news_season(game->year); }
+
+/* dollars a load for next harvest. It's the best guess from the last few years, and the weather once that gets out */
+int futures_price(struct game* game,int good) {
+    int now=spot_price(game,good),last=past_spot(game,good,1),n,past,sum=0,count=0,guess;
+    if (now<=0) { return 0; }
+    if (last<=0) { last=now; }
+    for (n=0;n<5;n++) { past=past_spot(game,good,n);if (past>0) { sum+=past;count++; } }
+    if (good_table[good].is_crop) {
+        guess=now*100+(now-last)*20;
+        if (weather_known(game)) { guess-=now*(game->market->next_weather-100)*28/100; }
+    } else {
+        guess=now*100+(count>0?sum*100/count-now*100:0)*fut_revert[good]/100;
+    }
+    if (game->year<FUTURESYEAR) { guess=guess*(100-FUTSOON)/100; }
+    return bigger((guess+50)/100,1);
+}
+
+/* can this good be traded ahead yet? Merchants make deals for crops before the Board of Trade opens */
+int future_open(struct game* game,int good) {
+    if (spot_price(game,good)<=0) { return 0; }
+    return good_table[good].is_crop?(game->year<FUTURESYEAR||game->year>=fut_first[good]):game->year>=fut_first[good];
+}
+
+/* dollars a load you have to put up. Everything but crops jumps around a lot more */
+int margin_a_load(int good,int price) { return bigger(price*(good_table[good].is_crop?25:60)/100,1); }
+
+/* the trade you have in a good for next harvest, or -1 */
+int find_future(int good) {
+    int n;
+    for (n=0;n<FUTURES;n++) { if (exchange.fut_good[n]==good&&good!=NOGOOD) { return n; } }
+    return -1;
+}
+
+/* loads you're in for: more than 0 when you bought, less when you sold */
+int future_loads(int good) {
+    int spot=find_future(good);
+    return spot<0?0:exchange.fut_loads[spot];
 }
 
 int futures_loads() {
     int n,loads=0;
-    for (n=0;n<FUTURES;n++) { if (exchange.fut_good[n]!=NOGOOD) { loads+=exchange.fut_loads[n]; } }
+    for (n=0;n<FUTURES;n++) { if (exchange.fut_good[n]!=NOGOOD) { loads+=abs_val(exchange.fut_loads[n]); } }
     return loads;
 }
 
-/* how many loads you can sell ahead: one for every farm */
-int futures_room(struct game* game) {
-    return bigger(count_farms(game->farms)-futures_loads(),0);
+/* dollars you've put up */
+int margins_held() {
+    int n,sum=0;
+    for (n=0;n<FUTURES;n++) { if (exchange.fut_good[n]!=NOGOOD) { sum+=exchange.fut_margin[n]; } }
+    return sum;
 }
 
-/* sells a load of a crop for next year's harvest. Returns 0 if there's no room */
-int sell_future(struct game* game,struct crop* crop) {
-    int n,good=good_for_crop(crop),spot=-1;
-    if (game->year<FUTURESYEAR||futures_room(game)<=0||good==NOGOOD) { return 0; }
-    for (n=0;n<FUTURES;n++) {
-        if (exchange.fut_good[n]==good&&exchange.fut_year[n]==game->year+1&&exchange.fut_price[n]==futures_price(crop)) { spot=n;break; }
-        if (spot<0&&exchange.fut_good[n]==NOGOOD) { spot=n; }
-    }
-    if (spot<0) { return 0; }
-    if (exchange.fut_good[spot]==NOGOOD) {
-        exchange.fut_good[spot]=good;exchange.fut_loads[spot]=0;
-        exchange.fut_price[spot]=futures_price(crop);exchange.fut_year[spot]=game->year+1;
-    }
-    exchange.fut_loads[spot]++;
-    return 1;
+/* what a trade has made (or lost) at a price */
+int future_gain(int spot,int price) {
+    return (price-exchange.fut_price[spot])*exchange.fut_loads[spot];
 }
 
-/* at the harvest every contract for this year pays the difference */
+/* the broker takes a dollar for every 100 dollars of goods */
+int future_fee(int price,int loads) { return (price*loads+50)/100; }
+
+/* gives back part of a trade's margin along with what those loads made */
+int future_out(struct game* game,int spot,int loads,int price) {
+    int held=abs_val(exchange.fut_loads[spot]),sign=exchange.fut_loads[spot]<0?-1:1;
+    int margin=exchange.fut_margin[spot]*loads/held,gain=(price-exchange.fut_price[spot])*loads*sign;
+    game->money+=margin+gain;
+    exchange.futures_made+=gain;
+    year_exchange_add(gain);
+    exchange.fut_margin[spot]-=margin;
+    exchange.fut_loads[spot]-=loads*sign;
+    if (exchange.fut_loads[spot]==0) { exchange.fut_good[spot]=NOGOOD;exchange.fut_margin[spot]=0; }
+    return gain;
+}
+
+/* loads more than 0 buys and less than 0 sells. Going the other way closes what you have first. Returns NULL when it
+worked and why not when it didn't */
+const char* trade_future(struct game* game,int good,int loads) {
+    int price=futures_price(game,good),spot=find_future(good),size=abs_val(loads),out=0,held,margin,fee,n,room;
+    if (!future_open(game,good)) { return "Nobody trades that ahead yet."; }
+    held=future_loads(good);
+    if (held!=0&&(held<0)!=(loads<0)) { out=smaller(size,abs_val(held)); }
+    size-=out;
+    if (size>0&&loads>0&&game->year<FUTURESYEAR) { return "Merchants only buy ahead. You can buy once the Board of Trade opens in 1848."; }
+    if (size>0&&game->year<FUTURESYEAR) {
+        room=count_farms(game->farms)*2-futures_loads();
+        if (size>room) { return "A merchant only takes 2 loads ahead for every farm you have."; }
+    }
+    if (size>0&&abs_val(held)-out+size>FUTMOST) { return "The Board won't let anybody trade more than 200 loads of one good."; }
+    margin=margin_a_load(good,price)*size;fee=future_fee(price,size+out);
+    if (size>0&&game->money<margin+fee) { return "Not enough money to put up the margin."; }
+    if (size>0&&spot<0) {
+        for (n=0;n<FUTURES&&spot<0;n++) { if (exchange.fut_good[n]==NOGOOD) { spot=n; } }
+        if (spot<0) { return "You're already in too many trades. Close one first."; }
+    }
+    if (out>0) { future_out(game,spot,out,price); }
+    if (size>0) {
+        if (exchange.fut_good[spot]==NOGOOD) {
+            exchange.fut_good[spot]=good;exchange.fut_loads[spot]=0;exchange.fut_margin[spot]=0;exchange.fut_price[spot]=price;
+        }
+        /* two trades at different prices turn into one at the price in between */
+        held=abs_val(exchange.fut_loads[spot]);
+        exchange.fut_price[spot]=(exchange.fut_price[spot]*held+price*size+(loads>0?held+size-1:0))/(held+size);
+        exchange.fut_loads[spot]+=(loads<0)?-size:size;
+        exchange.fut_margin[spot]+=margin;
+        exchange.fut_year[spot]=game->year+1;
+        game->money-=margin;
+    }
+    game->money-=fee;
+    year_exchange_add(-fee);exchange.futures_made-=fee;
+    if (fee>0) { town_pay(JOBSHOPKEEPERS,fee); }
+    return NULL;
+}
+
+/* at the harvest every trade for this year pays the difference */
 void futures_settle(struct game* game) {
-    struct crop *crop;
     char text[200];
-    int n,gain;
+    int n,gain,good,price,loads;
     for (n=0;n<FUTURES;n++) {
-        if (exchange.fut_good[n]==NOGOOD||exchange.fut_year[n]>game->year) { continue; }
-        crop=crop_for_good(game->crops,exchange.fut_good[n]);
-        gain=(crop!=NULL)?(exchange.fut_price[n]-crop->price)*exchange.fut_loads[n]:0;
-        game->money+=gain;
-        exchange.futures_made+=gain;
-        year_exchange_add(gain);
+        good=exchange.fut_good[n];
+        if (good==NOGOOD||exchange.fut_year[n]>game->year) { continue; }
+        price=spot_price(game,good);
+        if (price<=0) { price=exchange.fut_price[n]; }
+        loads=exchange.fut_loads[n];
         text[0]='\0';
-        text_add(text,good_table[exchange.fut_good[n]].name);text_add(text," ");text_add(text,tr("futures"));text_add(text,": ");
-        text_add_int(text,exchange.fut_loads[n]);text_add(text," ");text_add(text,tr((exchange.fut_loads[n]==1)?"load":"loads"));
-        text_add(text," ");text_add(text,tr("sold at"));text_add(text," $");text_add_int(text,exchange.fut_price[n]);
-        text_add(text,", ");text_add(text,tr("the harvest went for"));text_add(text," $");text_add_int(text,(crop!=NULL)?crop->price:0);
+        text_add(text,tr(good_table[good].name));text_add(text," futures: ");
+        text_add_int(text,abs_val(loads));text_add(text,(abs_val(loads)==1)?" load ":" loads ");
+        text_add(text,(loads>0)?"bought at $":"sold at $");text_add_int(text,exchange.fut_price[n]);
+        text_add(text,", the harvest went for $");text_add_int(text,price);
+        gain=future_out(game,n,abs_val(loads),price);
         text_add(text,": ");text_add(text,(gain>=0)?"+$":"-$");text_add_int(text,abs_val(gain));
         history_add((gain>=0)?GREEN:RED,text);
-        exchange.fut_good[n]=NOGOOD;exchange.fut_loads[n]=0;
+        if (abs_val(gain)>=20) { add_news(game->market,text,"",""); }
+    }
+}
+
+/* the Board of Trade opening, and the goods that get on it */
+void futures_news(struct game* game) {
+    char text[NEWSLEN];
+    int good;
+    if (game->year==FUTURESYEAR) { add_news(game->market,"The Board of Trade opened. You can buy and sell crops ahead now, from More at the farmhouse.","",""); }
+    for (good=0;good<GOODCOUNT;good++) {
+        if (fut_first[good]!=game->year||game->year==FUTURESYEAR||spot_price(game,good)<=0) { continue; }
+        text[0]='\0';text_add(text,"The Board of Trade added ");text_add(text,tr(good_table[good].name));text_add(text,". You can trade it ahead now.");
+        add_news(game->market,text,"","");
     }
 }
 
@@ -384,6 +506,7 @@ void market_mood(struct game* game,int index) {
 void exchange_year(struct game* game) {
     int n,index=keep_between(game->year-1800,0,GAMEYEARS-1);
     futures_settle(game);
+    futures_news(game);
     if (exchange.long_rate<=0) { exchange.long_rate=game->market->county.bank.rate; }
     exchange.long_rate=(exchange.long_rate*4+game->market->county.bank.rate)/5;
     market_mood(game,index);

@@ -114,6 +114,10 @@ static int g_running=1;
 
 static int click_x=0;
 static int click_y=0;
+static int mouse_x=-1; /* where the mouse is, for the boxes that pop up when you hover over something */
+static int mouse_y=-1;
+static int escape_pressed=0;
+static int enter_pressed=0;
 
 /* window procedure */
 static void * __stdcall wnd_proc(void *hwnd,unsigned int msg,void *wp,void *lp) {
@@ -124,10 +128,15 @@ static void * __stdcall wnd_proc(void *hwnd,unsigned int msg,void *wp,void *lp) 
             return 0;
         }
         case 0x0100: { /* VM_KEYDOWN */
-            if (wp==(void *)0x1B) { /* VK_ESCAPE */
-                g_running=0;
-                DestroyWindow(hwnd);
-            }
+            /* VK_ESCAPE. Bit 30 marks a repeat while the key is held. */
+            if (wp==(void *)0x1B&&!(((unsigned char*)&lp)[3]&0x40)) { escape_pressed=1; }
+            if (wp==(void *)0x0D) { enter_pressed=1; }
+            return 0;
+        }
+        case 0x0200: { /* WM_MOUSEMOVE */
+            unsigned char *lp_char=(unsigned char *)&lp;
+            mouse_x=(short)(lp_char[0]|(lp_char[1]<<8));
+            mouse_y=(short)(lp_char[2]|(lp_char[3]<<8));
             return 0;
         }
         case 0x0201: { /* WM_LBUTTONDOWN */

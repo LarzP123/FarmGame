@@ -22,7 +22,7 @@ Pay Less and Pay More change what you pay. More Kids? and School? switch those o
 #define WORKERSOPTIONS 8
 #define CREWLINES 30
 
-const char* workers_labels[WORKERSOPTIONS]={ "Back","Crew","Family","Wages","Pay Less","Pay More","More Kids?","School?" };
+const char* workers_labels[WORKERSOPTIONS]={ "Back","Crew","Family","Wages","Pay Less","Pay More","More Kids?","School & work" };
 
 const char* kid_where[KIDPLACES]={
     "At the mill","Down the road","Out west","In California","In the army","At sea","On the railroad",
@@ -31,7 +31,7 @@ const char* kid_where[KIDPLACES]={
 
 /* "2.5" for 25 tenths of a hand */
 void text_add_hands(char* text,int tenths) {
-    text_add_tenths(text,tenths);text_add(text," ");text_add(text,tr((tenths==10)?"hand":"hands"));
+    text_add_tenths(text,tenths);text_add(text," ");text_add(text,tr((tenths==10)?"worker":"workers"));
 }
 
 /* dollars and cents at town prices from hundredths at 1800 prices */
@@ -58,24 +58,28 @@ unsigned int mood_color() {
 
 /* one line of the Crew screen, the same in the terminal and the window. Returns 0 past the last line */
 int crew_line(struct game* game,int line,char* text,unsigned int* color) {
-    int farms=count_farms(game->farms),needed=crew_needed(farms),family=family_tenths(game->year);
-    int short_by=bigger(labor.wanted-labor.hired-labor.quit,0),row=0,n;
+    int farms=count_farms(game->farms),jobs=hands_a_farm(&game->items),year=game->year+(ui_step!=0);
+    int short_by=crew_shortage(farms,jobs,year),row=0,n;
     text[0]='\0';*color=WHITE;
     if (line==row++) {
-        text_add(text,tr("Every farm needs"));text_add(text," ");text_add_int(text,labor.per_farm);text_add(text," ");
-        text_add(text,tr("hands, so your farms need"));text_add(text," ");text_add_hands(text,needed);text_add(text,".");
+        text_add_int(text,farms*jobs);text_add(text," jobs in all, ");text_add_int(text,jobs);text_add(text," per farm. You cover ");text_add_tenths(text,owner_work(year));
         return 1;
     }
     if (line==row++) {
-        if (labor.per_farm<HANDSAFARM) { text_add(text,tr("Your machines do some of the work.")); }
-        else { text_add(text,tr("A Reaper or a Steam Tractor would do a hand's work on every farm.")); }
+        text_add(text,"The reaper and tractor each save one job per farm.");
         *color=GRAY;
         return 1;
     }
-    if (line==row++) { text_add(text,tr("Your family works like"));text_add(text," ");text_add_hands(text,family);text_add(text,".");return 1; }
     if (line==row++) {
-        text_add(text,tr("You hired"));text_add(text," ");text_add_hands(text,labor.hired);text_add(text,".");
-        if (short_by>0) { text_add(text," ");text_add_hands(text,short_by);text_add(text," ");text_add(text,tr("more couldn't be found."));*color=YELLOW; }
+        text_add(text,"Kids cover ");text_add_tenths(text,family_tenths(year));text_add(text," jobs. Hired workers cover ");
+        text_add_int(text,hired_hands());text_add(text,". Payroll $");text_add_int(text,wage_bill(labor.hired));text_add(text,".");
+        return 1;
+    }
+    if (line==row++) {
+        if (short_by>0) {
+            text_add(text,"Uncovered jobs ");text_add_tenths(text,short_by);
+            text_add(text,crew_space()?". See Workers to plan your crew.":". Crew full. Try machinery.");*color=YELLOW;
+        } else { text_add(text,"All jobs covered.");*color=GREEN; }
         return 1;
     }
     if (line==row++) {
@@ -85,17 +89,19 @@ int crew_line(struct game* game,int line,char* text,unsigned int* color) {
     }
     if (line==row++) {
         text_add(text,tr("The going wage is"));text_add(text," ");text_add_wage(text,labor.going);text_add(text," ");
-        text_add(text,tr("a hand. You pay"));text_add(text," ");text_add_wage(text,pay_rate());
+        text_add(text,tr("a worker. You pay"));text_add(text," ");text_add_wage(text,pay_rate());
         text_add(text," (");text_add_int(text,pay_steps[labor.pay]);text_add(text,"%).");
         return 1;
     }
     if (line==row++) {
-        text_add(text,tr("Your farms get"));text_add(text," ");text_add_int(text,labor.work);text_add(text,"% ");
-        text_add(text,tr("of a full crew's work."));
-        *color=(labor.work>=100)?GREEN:YELLOW;
+        int work=forecast_work(&game->items,farms,year,0);
+        text_add(text,"Estimated work ");text_add_int(text,work);
+        text_add(text,"%. Bonds add ");text_add_int(text,crew_bonds(year));text_add(text," work.");
+        *color=work>=100?GREEN:YELLOW;
         return 1;
     }
     if (line==row++) {
+        if (!labor.hired) { text_add(text,"No workers on duty.");return 1; }
         text_add(text,tr("Morale"));text_add(text," ");text_add_int(text,labor.morale);text_add(text,": ");text_add(text,tr(mood_word()));
         *color=mood_color();
         return 1;
@@ -107,7 +113,7 @@ int crew_line(struct game* game,int line,char* text,unsigned int* color) {
         return 1;
     }
     if (line==row++) {
-        if (labor.bunkhouse) { text_add(text,tr("The hands have a bunkhouse."));text_add(text," "); }
+        if (labor.bunkhouse) { text_add(text,tr("The workers have a bunkhouse."));text_add(text," "); }
         if (labor.union_deal) { text_add(text,tr("They work ten-hour days."));text_add(text," "); }
         if (labor.helped>0) {
             text_add(text,tr("You helped"));text_add(text," ");text_add_int(text,labor.helped);text_add(text," ");
@@ -134,7 +140,7 @@ int crew_line(struct game* game,int line,char* text,unsigned int* color) {
         return 1;
     }
     if (line==row++) { return 1; }
-    if (line==row++) { text_add(text,tr("Hands who came to town or left this year:"));return 1; }
+    if (line==row++) { text_add(text,tr("Workers who came to town or left this year:"));return 1; }
     for (n=0;n<LABORPULLS;n++) {
         if (labor.pull[n]==0) { continue; }
         if (line==row++) {
@@ -145,7 +151,7 @@ int crew_line(struct game* game,int line,char* text,unsigned int* color) {
         }
     }
     if (line==row++) {
-        text_add(text,tr("More hands in town means lower wages, and more rival farms."));
+        text_add(text,tr("More workers in town means lower wages, and more rival farms."));
         *color=GRAY;
         return 1;
     }
@@ -158,21 +164,26 @@ void kid_doing(const struct kid* kid,int year,char* text) {
     text[0]='\0';
     if (kid->status==KIDCOLLEGE) { text_add(text,tr("Away at college"));return; }
     if (kid->status==KIDGONE) { text_add(text,tr(kid_where[kid->place]));text_add(text,", ");text_add_int(text,kid->left);return; }
-    if (work==0) { text_add(text,tr((kid_age(kid,year)<6)?"Too little to help":"Learning to help"));return; }
-    text_add(text,tr("Works like"));text_add(text," ");text_add_hands(text,work);
-    if (kid_in_school(kid,year)) { text_add(text,", ");text_add(text,tr("at school")); }
-    if (kid->college) { text_add(text,", ");text_add(text,tr("college")); }
+    if (kid_age(kid,year)<14) {
+        text_add(text,kid->farm_age?"Own plan":"Family");
+        text_add(text,"   Farm at ");text_add_int(text,farm_age(kid));
+    } else {
+        text_add_tenths(text,work);text_add(text," jobs");
+        if (kid->college) { text_add(text,", ");text_add(text,tr("college")); }
+    }
 }
 
-const char* family_about="Kids eat and need clothes from the day they're born. They help from 8 and work like a full hand from 16, then most grow up and leave. School takes young kids out of the fields part of the year, but the ones who go do better when they grow up.";
+const char* family_about="School & work sets the family plan. Choose a child in Workers to set a different age. Early chores start at 5. Four school years improve work later.";
 
 void family_line(char* text) {
     text[0]='\0';
+    if (house.bond) {
+        text_add(text,house.married?spouse_role():"Courting");text_add(text," ");text_add(text,local_name(house.partner));text_add(text,". ");
+    }
     text_add(text,tr("More kids"));text_add(text,": ");text_add(text,tr(labor.more_kids?"yes":"no"));text_add(text,". ");
-    text_add(text,tr("School"));text_add(text,": ");text_add(text,tr(labor.school?"yes":"no"));text_add(text,". ");
+    text_add(text,"Family plan - farm at ");text_add_int(text,labor.farm_age);text_add(text,". ");
     text_add(text,tr("Food and clothes cost $"));text_add_int(text,family_cost());text_add(text," ");text_add(text,tr("a year."));
     if (labor.baby_due) { text_add(text," ");text_add(text,tr("A baby is on the way!")); }
-    if (labor.school_law) { text_add(text," ");text_add(text,tr("Young kids have to go to school now.")); }
 }
 
 /* ─── terminal ──────────────────────────────────────────────────── */
@@ -302,10 +313,10 @@ void gui_workers_wages(struct game* game) {
     x=GRAPHLEFT;
     legend_wrap(&x,&y,YELLOW,"Going wage");
     legend_wrap(&x,&y,GREEN,"What you pay");
-    legend_wrap(&x,&y,WHITE,"Hands working");
+    legend_wrap(&x,&y,WHITE,"Workers on duty");
     legend_wrap(&x,&y,MAGENTA,"Your family");
     y+=14;
-    gui_bank_note(y,"Wages go by the cents a year on the left, at 1800 prices. Hands go by the numbers on the right.",GRAY);
+    gui_bank_note(y,"Wages go by the cents a year on the left, at 1800 prices. Workers go by the numbers on the right.",GRAY);
 }
 
 void gui_workers_view(struct game* game,int view) {
@@ -319,28 +330,30 @@ void gui_workers_view(struct game* game,int view) {
 /* the crew in a few numbers, under the buttons */
 void gui_workers_numbers(struct game* game,int y) {
     char text[100];
-    text[0]='\0';text_add(text,tr("Crew"));text_add(text," ");text_add_tenths(text,family_tenths(game->year)+labor.hired);
-    text_add(text,"/");text_add_tenths(text,crew_needed(count_farms(game->farms)));
-    gfx_draw_raw(UILEFT,y,text,(labor.work>=100)?WHITE:YELLOW);y+=14;
+    int year=game->year+(ui_step!=0),jobs=hands_a_farm(&game->items)*count_farms(game->farms);
+    int covered=owner_work(year)+family_tenths(year)+crew_tenths(year);
+    text[0]='\0';text_add(text,"Jobs ");text_add_tenths(text,smaller(covered,jobs*10));
+    text_add(text,"/");text_add_int(text,jobs);
+    gfx_draw_raw(UILEFT,y,text,covered>=jobs*10?WHITE:YELLOW);y+=14;
     text[0]='\0';text_add(text,tr("Pay"));text_add(text," ");text_add_int(text,pay_steps[labor.pay]);text_add(text,"% ");
     text_add(text,tr("of going"));
     gfx_draw_raw(UILEFT,y,text,WHITE);y+=14;
     text[0]='\0';text_add(text,tr("Morale"));text_add(text," ");text_add_int(text,labor.morale);
-    gfx_draw_raw(UILEFT,y,text,mood_color());y+=14;
+    gfx_draw_raw(UILEFT,y,labor.hired?text:"No paid workers on duty",labor.hired?mood_color():WHITE);y+=14;
     text[0]='\0';text_add(text,tr("More kids"));text_add(text,": ");text_add(text,tr(labor.more_kids?"yes":"no"));
     gfx_draw_raw(UILEFT,y,text,WHITE);y+=14;
-    text[0]='\0';text_add(text,tr("School"));text_add(text,": ");text_add(text,tr(labor.school?"yes":"no"));
+    text[0]='\0';text_add(text,"Family plan - farm at ");text_add_int(text,labor.farm_age);
     gfx_draw_raw(UILEFT,y,text,WHITE);
 }
 
 void gui_workers(struct game* game,int view) {
     int n;
     if (!gfx_present()) { return; }
-    ui_screen("Workers",GREEN);
+    ui_screen("Pay & school",GREEN);
     for (n=0;n<WORKERSOPTIONS;n++) { ui_button(UITOP,n,workers_labels[n],NULL,view==n); }
     gui_workers_view(game,view);
     gui_workers_numbers(game,UITOP+WORKERSOPTIONS*UIROW+8);
-    ui_hint("Pay more and the hands work harder and stay. Pay less and they get fed up.");
+    ui_hint("School & work sets the family plan. Open Workers at the Farmhouse to set one child's plan.");
 }
 
 /* what pressing one of the change buttons did, in the terminal */
@@ -352,17 +365,60 @@ void say_workers_change(int pick) {
         text_add(text,tr("of the going wage."));
     }
     if (pick==WORKERSKIDS) { text_add(text,tr("More kids"));text_add(text,": ");text_add(text,tr(labor.more_kids?"yes":"no")); }
-    if (pick==WORKERSSCHOOL) { text_add(text,tr("School"));text_add(text,": ");text_add(text,tr(labor.school?"yes":"no")); }
     print_text(text);say("\n");
     history_add(GREEN,text);
 }
 
+/* Both menus use the same choices. Preview each plan with the current
+   machinery and crew, then restore the existing setting before waiting. */
+int choose_school_plan(struct game* g,struct kid* kid,int* ans,char* result) {
+    const int ages[]={14,12,10,8,5,0};
+    const char* options[]={"Back","School through 13","Farm from age 12","Farm from age 10","Farm from age 8","No school, farm from 5","Use family plan"};
+    const char* notes[7]={"Keep the current plan."};
+    char detail[6][110],text[600];
+    int n,pick,year=g->year+1,farms=count_farms(g->farms),count=kid?6:5;
+    int *setting=kid?&kid->farm_age:&labor.farm_age,old=*setting;
+    text[0]='\0';
+    if (kid) {
+        text_add(text,kid_names[kid->name]);text_add(text,"   Age next year ");text_add_int(text,kid_age(kid,year));
+        text_add(text,"   School years completed ");text_add_int(text,kid->school);
+        text_add(text,"\nThis choice only affects ");text_add(text,kid_names[kid->name]);text_add(text,". It doesn't use your visit.");
+    } else {
+        text_add(text,"Family plan for children at home and future children. Individual plans in Workers take priority.");
+    }
+    text_add(text,"\n\nSchool starts at 6. Pupils can help part-time from 8. On the farm, ages 5 to 7 do light chores.");
+    text_add(text,"\nSwitch back to school any time before 14. Four school years improve work from age 13. Eight years add another point.");
+    text_add(text,"\n\nNext harvest with each plan");
+    for (n=0;n<count;n++) {
+        char *t=detail[n];
+        *setting=ages[n];t[0]='\0';
+        if (kid) {
+            text_add(t,kid_in_school(kid,year)?"School  ":!kid_tenths(kid,year)?"At home ":kid_age(kid,year)<8?"Chores  ":"Farm    ");
+            text_add_tenths(t,kid_tenths(kid,year));text_add(t," jobs");
+        } else {
+            text_add(t,"Kids cover ");text_add_tenths(t,family_tenths(year));text_add(t," jobs");
+        }
+        text_add(t,"    Work ");text_add_int(t,forecast_work(&g->items,farms,year,0));text_add(t,"%");
+        if (!ages[n]) { text_add(t,"   Farm at ");text_add_int(t,labor.farm_age); }
+        if (*setting==old) { text_add(t,"   Current"); }
+        notes[n+1]=t;
+    }
+    *setting=old;
+    pick=menu_screen("School & work",text,options,notes,count+1,ans);
+    if (pick==1||ages[pick-2]==old) { return 0; }
+    *setting=ages[pick-2];
+    result[0]='\0';text_add(result,kid?kid_names[kid->name]:"Family plan");text_add(result,"   ");
+    text_add(result,options[pick-1]);text_add(result,"   Work ");
+    text_add_int(result,forecast_work(&g->items,farms,year,0));text_add(result,"% next harvest.");
+    return 1;
+}
+
 /* the Workers screen, from the Town menu. You stay until you pick Back */
 void workers_menu(struct game* game,int* ans) {
-    char prompt[300];
+    char prompt[300],result[100];
     int view=WORKERSCREW,pick;
 
-    say("\n=== ");say("Workers");say(" ===\n");
+    say("\n=== ");say("Pay & school");say(" ===\n");
     print_workers_view(game,view);
     options_prompt(prompt,workers_labels,WORKERSOPTIONS);
     gui_workers(game,view);
@@ -378,9 +434,17 @@ void workers_menu(struct game* game,int* ans) {
             if (pick<=WORKERSVIEWS) { view=pick; }
             if (pick==WORKERSPAYLESS&&labor.pay>0) { labor.pay--; }
             if (pick==WORKERSPAYMORE&&labor.pay<PAYSTEPS-1) { labor.pay++; }
+            if (pick==WORKERSKIDS&&!house.married) {
+                feedback_update("Meet someone at the tavern and marry first.\n");*ans=0;continue;
+            }
             if (pick==WORKERSKIDS) { labor.more_kids=!labor.more_kids; }
-            if (pick==WORKERSSCHOOL) { labor.school=!labor.school; }
-            if (pick>WORKERSVIEWS) { say_workers_change(pick); }
+            if (pick==WORKERSSCHOOL) {
+                free_buttons();
+                if (choose_school_plan(game,NULL,ans,result)) {
+                    history_add(GREEN,result);say(result);say("\n");copy_string(town_note,result);
+                }
+                view=WORKERSFAMILY;
+            } else if (pick>WORKERSVIEWS) { say_workers_change(pick); }
             print_workers_view(game,view);
             free_buttons();
             gui_basic_utils(game->money,game->year);

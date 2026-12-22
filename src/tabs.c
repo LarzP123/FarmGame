@@ -13,14 +13,13 @@ right where you left it when you click its tab again. gfx.c does the clicking, t
 #define FARMCOLGROW 210
 #define FARMCOLMINERALS 400
 #define FARMCOLBUILT 590
-#define CURVELASTCODE (VIEWCODE-50) /* the arrows on the Curves graph */
-#define CURVENEXTCODE (VIEWCODE-51)
 
 struct game* tab_game=NULL; /* the game the tabs are showing. play_game sets it */
 int tab_market_view=3;      /* which graph the Market tab shows. Same numbers as the Year Report's buttons */
 int tab_history_page=0;     /* 0 is the newest page */
+int detail_spot=-1;
 int tab_bank_view=BANKMONEY; /* which Bank screen the Bank tab shows */
-int tab_nation_view=NATIONMAP;
+int tab_nation_view=NATIONWEATHER;
 int tab_workers_view=WORKERSCREW;
 int tab_ship_view=SHIPVIEWROUTES;
 
@@ -29,6 +28,7 @@ struct this_year* tab_summary() {
     return (ui_step==0)?&last_year:&this_year;
 }
 
+int tab_year_view=1; /* 1 is the money, 2 is the news and the harvest */
 void tab_this_year(struct game* game) {
     struct this_year *summary=tab_summary();
     char text[60];
@@ -41,6 +41,9 @@ void tab_this_year(struct game* game) {
     text_add_int(text,summary->year);
     if (summary==&last_year) { text_add(text,"  (");text_add(text,tr("last year"));text_add(text,")"); }
     gfx_draw_big_string(UILEFT,UITOP,text,2,YELLOW);
+    add_plain_button(410,UITOP-6,176,26,"Income & costs",VIEWCODE-1,tab_year_view==1);
+    add_plain_button(594,UITOP-6,176,26,"News & harvest",VIEWCODE-2,tab_year_view==2);
+    if (tab_year_view==1) { gui_books(summary,game->money,UITOP+34);return; }
     /* what happened on the left, what folks in town are talking about on the right */
     gui_year_summary(summary,UILEFT,UITOP+26,UIHINTY-8,44);
     y=gui_headlines(game->market,game->crops,game->effects,410,UITOP+26,44,UIHINTY-8);
@@ -152,8 +155,35 @@ void tab_market(struct game* game) {
     for (view=3;view<=REPORTVIEWS;view++) {
         add_plain_button(UILEFT,UITOP+(view-3)*UIROW,UIBUTTONW,UIBUTTONH,report_labels[view-1],VIEWCODE-view,view==tab_market_view);
     }
-    gui_market_graph(game->market,game->crops,game->effects,tab_market_view);
-    if (tab_market_view==VIEWCURVES) { gui_curve_buttons(UITOP+(REPORTVIEWS-2)*UIROW,CURVELASTCODE,CURVENEXTCODE); }
+    if(tab_market_view==6||tab_market_view==60) {
+        add_plain_button(UILEFT,UITOP+9*UIROW,UIBUTTONW,32,"Age pyramid",VIEWCODE-60,tab_market_view==60);
+    }
+    if(tab_market_view==60) {
+        int i,y,size,share;
+        char t[90];
+        gfx_draw_raw(340,85,"Town age pyramid   /   estimated residents",GOLD);
+        for(i=0;i<9;i++) {
+            y=125+(8-i)*35;
+            share=(9-i)*(i<2?10:9);
+            size=share*2;
+            gfx_rect_fill(554-size,y,size,22,NAVY);gfx_rect_fill(557,y,size,22,BROWN);
+            int_to_str(i*10,t);text_add(t,i==8?"+":"-");if(i<8){text_add_int(t,9+i*10);}
+            gfx_draw_raw(304,y+6,t,WHITE);
+            int_to_str(game->market->population*share/422,t);gfx_draw_raw(540,y+6,t,WHITE);
+        }
+        gfx_draw_wrapped(325,468,52,"Model estimate using a fixed age mix and current population. Each bar shows a ten-year cohort.",GRAY);
+    } else { gui_market_graph(game->market,game->crops,game->effects,tab_market_view); }
+}
+
+/* the Futures Market without the buttons to trade */
+int tab_trade_view=EXCHGOODS;
+void tab_trade(struct game* game) {
+    int view;
+    for (view=EXCHGOODS;view<=EXCHSHARES;view++) {
+        add_plain_button(UILEFT,UITOP+(view-1)*UIROW,UIBUTTONW,UIBUTTONH,exch_labels[view],VIEWCODE-view,view==tab_trade_view);
+    }
+    gui_your_trades(game,UITOP+2*UIROW+8);
+    gui_exchange_view(game,tab_trade_view);
 }
 
 /* the Bank screens, with a button for each one down the left */
@@ -171,8 +201,9 @@ void tab_nation(struct game* game) {
     for (view=1;view<=NATIONVIEWS;view++) {
         add_plain_button(UILEFT,UITOP+(view-1)*UIROW,UIBUTTONW,UIBUTTONH,nation_labels[view],VIEWCODE-view,view==tab_nation_view);
     }
+    add_plain_button(UILEFT,UITOP+NATIONVIEWS*UIROW,UIBUTTONW,UIBUTTONH,nation_labels[NATIONGOODS],VIEWCODE-NATIONGOODS,NATIONGOODS==tab_nation_view);
     gui_nation_view(tab_nation_view,game->year);
-    gui_nation_numbers(UITOP+NATIONVIEWS*UIROW+8);
+    gui_nation_numbers(UITOP+(NATIONVIEWS+1)*UIROW+8);
 }
 
 /* the Workers screens. The tabs are just for looking, so the pay and family buttons aren't here */
@@ -181,8 +212,11 @@ void tab_workers(struct game* game) {
     for (view=1;view<=WORKERSVIEWS;view++) {
         add_plain_button(UILEFT,UITOP+(view-1)*UIROW,UIBUTTONW,UIBUTTONH,workers_labels[view],VIEWCODE-view,view==tab_workers_view);
     }
-    gui_workers_view(game,tab_workers_view);
-    gui_workers_numbers(game,UITOP+WORKERSVIEWS*UIROW+8);
+    add_plain_button(UILEFT,UITOP+WORKERSVIEWS*UIROW,UIBUTTONW,32,"Labor supply & demand",VIEWCODE-50,tab_workers_view==50);
+    if(tab_workers_view==50) {
+        gui_labor_market(&game->market->county);
+    } else { gui_workers_view(game,tab_workers_view); }
+    gui_workers_numbers(game,UITOP+(WORKERSVIEWS+1)*UIROW+8);
 }
 
 /* the Shipping screens, just for looking */
@@ -201,6 +235,12 @@ void tab_history() {
     char num_buf[12];
     int row,spot,last_year_shown=0,pages=(history_count+HISTORYPAGE-1)/HISTORYPAGE;
 
+    if (detail_spot>=0&&detail_spot<history_count) {
+        line=history_at(detail_spot);
+        gfx_draw_raw(30,90,line->text,GOLD);
+        gfx_draw_wrapped(30,128,88,line->detail,WHITE);
+        add_plain_button(30,450,180,32,"Back to History",VIEWCODE-3,0);return;
+    }
     if (history_count==0) {
         gfx_draw_string(UILEFT,UITOP,"Nothing yet. Everything you do shows up here.",GRAY);
         return;
@@ -211,6 +251,10 @@ void tab_history() {
         spot=history_count-1-tab_history_page*HISTORYPAGE-row;
         if (spot<0) { break; }
         line=history_at(spot);
+        if (line->detail[0]) {
+            gfx_draw_raw(753,UITOP+row*12,">",GOLD);
+            add_hitbox(30,UITOP+row*12-2,740,12,VIEWCODE-10-row);
+        }
         if (line->year!=last_year_shown) {
             if (row>0) { gfx_hline(UILEFT,SCREENW-UILEFT,UITOP+row*12-2,NAVY); }
             int_to_str(line->year,num_buf);
@@ -223,19 +267,28 @@ void tab_history() {
     if (tab_history_page>0) { add_plain_button(UILEFT+160,UITOP+HISTORYPAGE*12+8,150,28,"Newer",VIEWCODE-2,0); }
 }
 
+void gui_roster(struct game* game,int managing,const char* note);
+
 /* gfx.c calls this to draw a tab. click is a button inside the tab, or 0 when the tab was just opened */
 void draw_tab(int tab,int click) {
     if (tab_game==NULL) { return; }
-    if (tab==TABMARKET&&(click==CURVELASTCODE||click==CURVENEXTCODE)) {
-        step_curve_good(&tab_game->market->county,(click==CURVELASTCODE)?-1:1);
+    if (tab==TABMARKET&&click<=CURVEICONCODE&&click>CURVEICONCODE-THINGCOUNT) {
+        curve_good=CURVEICONCODE-click; /* a good's picture */
+        tab_market_view=VIEWCURVES;
     } else if (tab==TABMARKET&&click!=0) {
         tab_market_view=VIEWCODE-click;
     }
+    if (tab==TABTHISYEAR&&(click==VIEWCODE-1||click==VIEWCODE-2)) { tab_year_view=VIEWCODE-click; }
+    if (tab==TABTRADE&&click<=CURVEICONCODE&&click>CURVEICONCODE-THINGCOUNT) { exchange.pick_good=CURVEICONCODE-click;tab_trade_view=EXCHGOODS; }
+    else if (tab==TABTRADE&&click<=VIEWCODE-10) { exchange.pick_stock=keep_between(VIEWCODE-10-click,0,STOCKCOUNT-1);tab_trade_view=EXCHSHARES; }
+    else if (tab==TABTRADE&&click!=0) { tab_trade_view=VIEWCODE-click; }
     if (tab==TABBANK&&click!=0) { tab_bank_view=VIEWCODE-click; }
-    if (tab==TABNATION&&click!=0) { tab_nation_view=VIEWCODE-click; }
-    if (tab==TABWORKERS&&click!=0) { tab_workers_view=VIEWCODE-click; }
+    if (tab==TABNATION&&click<=CURVEICONCODE&&click>CURVEICONCODE-THINGCOUNT) { map_good=CURVEICONCODE-click;tab_nation_view=NATIONGOODS; }
+    else if (tab==TABNATION&&!watch_refreshing) { tab_nation_view=click?VIEWCODE-click:NATIONWEATHER; }
+    if (tab==TABLABOR&&click!=0) { tab_workers_view=VIEWCODE-click; }
     if (tab==TABSHIPPING&&click!=0) { tab_ship_view=VIEWCODE-click; }
-    if (tab==TABHISTORY) {
+    if (tab==TABHISTORY&&!watch_refreshing) {
+        detail_spot=click<=VIEWCODE-10?history_count-1-tab_history_page*HISTORYPAGE-(VIEWCODE-10-click):-1;
         if (click==0) { tab_history_page=0; }
         if (click==VIEWCODE-1) { tab_history_page++; }
         if (click==VIEWCODE-2) { tab_history_page--; }
@@ -245,13 +298,17 @@ void draw_tab(int tab,int click) {
         case TABTHISYEAR: { tab_this_year(tab_game);break; }
         case TABFARMS: { tab_farms(tab_game);break; }
         case TABMARKET: { tab_market(tab_game);break; }
+        case TABTRADE: { tab_trade(tab_game);break; }
         case TABBANK: { tab_bank(tab_game);break; }
         case TABNATION: { tab_nation(tab_game);break; }
-        case TABWORKERS: { tab_workers(tab_game);break; }
+        case TABLABOR: { tab_workers(tab_game);break; }
         case TABSHIPPING: { tab_shipping(tab_game);break; }
+        case TABWORKERS: { gui_roster(tab_game,0,"");return; }
         default: { tab_history();break; }
     }
-    ui_hint("Just looking. Click the first tab to go back to what you were doing.");
+    gfx_draw_string(UILEFT,UIHINTY,tab_labels[tab],GOLD);
+    gfx_draw_raw(UILEFT+152,UIHINTY,watch_final?"Explore the final year. Click Finish below to leave.":watching?"Next Year or Enter advances here. Esc returns to the report.":
+        "View only. Click Back or press Esc to return.",GRAY);
 }
 
 #endif
