@@ -214,12 +214,16 @@ int secret_love(struct game* g,int* ans) {
 }
 
 /* 1 when something happened */
+int deep_visits(struct game* g,int* ans);
+int town_deep_visits(struct game* g,int* ans);
 int soul_visits(struct game* g,int* ans) {
     int pick;
     if (world.contest==g->year) { world.contest=0;remember_home("You won the county mustache contest! They used a ruler.",GOLD); }
     if (jury_duty(g,ans)) { return 1; }
-    if (rand_range(1,100)>66) { return 0; }
-    pick=rand_range(1,100);
+    if (rand_range(1,100)>74) { return 0; }
+    pick=rand_range(1,200);
+    if (pick>150) { if (town_deep_visits(g,ans)) { return 1; } pick-=50; }
+    if (pick>100) { if (deep_visits(g,ans)) { return 1; } pick-=50; }
     if (pick<=30&&near_visits(g,ans)) { return 1; }
     if (pick>30&&pick<=52&&culture_visits(g,ans)) { return 1; }
     if (pick>52&&pick<=74&&dark_visits(g,ans)) { return 1; }

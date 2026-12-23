@@ -55,6 +55,35 @@ void add_dig(char* text,int kind);
 void add_plot(char* text,int x);
 void add_paper(char* text,int x);
 int pack_sect(int n);
+void add_idea(char* text,int kind);
+void add_book(char* text,int n);
+void add_coined(char* text,int n);
+void add_site(char* text,int kind);
+void add_gang(char* text,int n);
+void add_ore(char* text,int x);
+void add_pet(char* text,int x);
+void add_order(char* text,int x);
+int order_needs(int stuff);
+int orders_fine();
+void gang_drop(int rec);
+int sites_fine();
+int gang_fine();
+int mine_fine();
+int pets_fine();
+int night_fine();
+void maybe_coin(int kind,int rec);
+int idea_help(int kind);
+int idea_share(int kind);
+void ideas_start(int year);
+void ideas_pack(int i,int year);
+void yard_start();
+void debts_of_gone(int i,int died);
+int ideas_fine();
+int yard_fine();
+int debts_fine();
+int lingo_fine();
+void new_crime(int kind,int who,int victim,int thing);
+#define OWEFOOD 2
 int pick_resident(int year,int men,int never);
 void add_near(char* text,int name);
 void add_sect_name(char* text,int x);
@@ -110,6 +139,16 @@ const int rumor_bite[RUMORKINDS]={ -9,-2,-3,2,-14,5,-6,3 };
 #define XNEAR 13
 #define XSECT 14
 #define XFEAST 15
+#define XSTREET 16
+#define XPIPES 17
+#define XIDEA 18
+#define XBOOK 19
+#define XWORD 20
+#define XSITE 21
+#define XGANG 22
+#define XORE 23
+#define XPET 24
+#define XORDER 25
 struct deed_info { const char* text;int what;int loud;unsigned int color; }; /* loud is how often the town's book gets it, in percent */
 #define DEEDMADE 0
 #define DEEDNOTHING 1
@@ -200,7 +239,64 @@ struct deed_info { const char* text;int what;int loud;unsigned int color; }; /* 
 #define DEEDFOUNDED 96
 #define DEEDLEFTYOU 97
 #define DEEDNEWCHURCH 98
-#define DEEDKINDS 99
+#define DEEDBRIDGEFELL 99
+#define DEEDBRIDGESWAM 100
+#define DEEDBRIDGETOOK 101
+#define DEEDBRIDGEUP 102
+#define DEEDFLOOD 103
+#define DEEDLEADFOUND 104
+#define DEEDLEADDIED 105
+#define DEEDPIPES 106
+#define DEEDDRAINED 107
+#define DEEDLEVEE 108
+#define DEEDIDEA 109
+#define DEEDIDEACAME 110
+#define DEEDIDEAAGAIN 111
+#define DEEDIDEALOST 112
+#define DEEDBOOK 113
+#define DEEDHUNGRY 114
+#define DEEDFEDTHEM 115
+#define DEEDFAMINE 116
+#define DEEDWINTER 117
+#define DEEDDRYTOWN 118
+#define DEEDCANTPAY 119
+#define DEEDTOOKHOUSE 120
+#define DEEDPANIC 121
+#define DEEDWORD 122
+#define DEEDLEGOFF 123
+#define DEEDSITESTART 124
+#define DEEDSITEDONE 125
+#define DEEDSITETOOK 126
+#define DEEDSITEQUIT 127
+#define DEEDSITEGONE 128
+#define DEEDSITEFELL 129
+#define DEEDGANGCAUGHT 130
+#define DEEDWAGONROBBED 131
+#define DEEDHOUSEROBBED 132
+#define DEEDBANKROBBED 133
+#define DEEDSHOTSHERIFF 134
+#define DEEDGANGOVER 135
+#define DEEDMINEOPEN 136
+#define DEEDMINESHUT 137
+#define DEEDMINEEMPTY 138
+#define DEEDMINEFELL 139
+#define DEEDMINEGAS 140
+#define DEEDSTRIKE 141
+#define DEEDSTRIKEWON 142
+#define DEEDSINKHOLE 143
+#define DEEDKNOCKING 144
+#define DEEDPETMOVED 145
+#define DEEDDOGSAVED 146
+#define DEEDPETDIED 147
+#define DEEDCATHOUSE 148
+#define DEEDPALE 149
+#define DEEDBLAMED 150
+#define DEEDFOUNDOUT 151
+#define DEEDLEFTNIGHT 152
+#define DEEDORDER 153
+#define DEEDORDEROVER 154
+#define DEEDORDERJAIL 155
+#define DEEDKINDS 156
 const struct deed_info deed_table[DEEDKINDS]={
     { "@ locked the barn for nine days and came out with %.",XTHING,100,GOLD },
     { "@ locked the barn for nine days and came out with nothing. Nobody asked.",XNOTHING,60,GRAY },
@@ -300,7 +396,64 @@ const struct deed_info deed_table[DEEDKINDS]={
     { "@ was in a story.",XNOTHING,60,GOLD },
     { "@ got tired of walking to the next town on Sundays and started %.",XSECT,90,GOLD },
     { "@ got divorced. The clock went too.",XNOTHING,60,ORANGE },
-    { "They put up a real steeple on %. You can see it from the next town, and that was the point.",XSECT,75,GOLD }
+    { "They put up a real steeple on %. You can see it from the next town, and that was the point.",XSECT,75,GOLD },
+    { "The % bridge fell in the river. @ had just gotten off it and is still shaking.",XSTREET,100,ORANGE },
+    { "The % bridge fell in with @ on it. @ swam out holding a goose.",XSTREET,100,ORANGE },
+    { "The % bridge fell in and took @ with it.",XSTREET,100,RED },
+    { "There's a bridge on % now. @ was the first one across, on a dare.",XSTREET,70,CYAN },
+    { "The river came into @'s house and stayed for supper. % buildings got wet.",XNUMBER,90,ORANGE },
+    { "@ boiled the well water down to nothing, and there was lead in the pan. They shut the bad wells.",XNOTHING,100,GOLD },
+    { "@ got tired, and then cross, and then blue around the gums, and then died.",XNOTHING,60,GRAY },
+    { "@ turned the first faucet in town. Everybody clapped. It's %.",XPIPES,100,CYAN },
+    { "@ dug a ditch, and the swamp left. The frogs are in the church.",XNOTHING,100,GREEN },
+    { "Everybody helped put up a wall by the river, and @ stood on it and yelled at the water.",XNOTHING,90,GREEN },
+    { "@ worked out something new: %. Nobody believed it.",XIDEA,75,CYAN },
+    { "@ came back from the next town over talking about %.",XIDEA,45,CYAN },
+    { "@ worked out % all over again. Somebody used to know that.",XIDEA,60,CYAN },
+    { "The last one in town who knew about % is gone, and nobody wrote it down.",XIDEA,80,GRAY },
+    { "@ wrote a book. It's called \"%.\"",XBOOK,70,GOLD },
+    { "There was nothing left at @'s house by February, and then they ate the belt.",XNOTHING,50,ORANGE },
+    { "@ came over to #'s with a pot of something and didn't say why.",XNOTHING,40,GREEN },
+    { "The hungry winter. % houses ran out, and the church gave away the candles to eat.",XNUMBER,95,RED },
+    { "It was so cold that @'s words froze and nobody heard them until April.",XNOTHING,85,CYAN },
+    { "The tavern ran out. @ looked into the last barrel for an hour.",XNOTHING,60,ORANGE },
+    { "@ couldn't pay #. It was $%, and a lot of standing in the door.",XNUMBER,35,ORANGE },
+    { "@ took #'s house for what they owed. They left the stove on.",XNOTHING,75,RED },
+    { "Everybody wanted their money back on the same day. % people didn't have it.",XNUMBER,100,RED },
+    { "Half the town says \"to %\" now. @'s family wishes they wouldn't.",XWORD,80,MAGENTA },
+    { "@ took off #'s leg with a saw from the barn. # is fine, and the saw's back in the barn.",XNOTHING,60,ORANGE },
+    { "@ wants to build %, and drew it on the store wall.",XSITE,60,CYAN },
+    { "@ finished %. Everybody stood in front of it with their hats off, and it started to rain.",XSITE,95,GOLD },
+    { "@ picked up the hammer where # left it. % isn't going to finish itself.",XSITE,50,CYAN },
+    { "They took down what there was of %, and used it for fences.",XSITE,70,GRAY },
+    { "% is gone, and @ keeps walking around where it was.",XSITE,85,RED },
+    { "@ fell off %, onto somebody's lunch.",XSITE,45,ORANGE },
+    { "# caught @ with the hat still on. It was one of % the whole time.",XGANG,90,GOLD },
+    { "% stopped the wagon at the bend and took everything but the driver's socks.",XGANG,60,ORANGE },
+    { "% came in through @'s kitchen and wiped their feet first.",XGANG,55,ORANGE },
+    { "% robbed the bank before lunch. They asked for small bills.",XGANG,90,RED },
+    { "% shot #, and then somebody left soup on the step.",XGANG,80,RED },
+    { "Nobody's seen % for a year. A few people in town have nice new boots.",XGANG,65,GRAY },
+    { "@ hit something hard with a shovel. It was %, and now there's a mine.",XORE,90,GOLD },
+    { "Nobody wanted the mine after @. There's still % in it.",XORE,60,GRAY },
+    { "@ sent somebody down for the last of the %. They came up with a spoon.",XORE,75,ORANGE },
+    { "The roof came down in @'s mine. % were under it.",XNUMBER,85,RED },
+    { "The bird stopped singing. @ said it was probably just tired.",XNOTHING,80,RED },
+    { "@ put down the shovel and sat on it, and so did everybody. They told # about the roof.",XNOTHING,80,ORANGE },
+    { "@ bought boards for the roof, and everybody went back down for the %.",XORE,70,GREEN },
+    { "@'s house went into the ground on a Wednesday. You can hear the clock.",XNOTHING,95,RED },
+    { "% rows down, @ heard knocking from the other side. They put the boards back.",XNUMBER,85,MAGENTA },
+    { "% walked across town and moved in with @. Nobody asked @.",XPET,30,WHITE },
+    { "% pulled @ out of the creek by the pants.",XPET,65,GREEN },
+    { "% died, very old. @ said it was only an animal, and went to stand in the barn.",XPET,40,GRAY },
+    { "There are % cats at @'s now. @ says there's one, and that it's quick.",XNUMBER,50,WHITE },
+    { "@ woke up pale, with two little holes in the neck, and slept with the lamp on.",XNOTHING,50,MAGENTA },
+    { "The town decided it was @ who bites people. It wasn't.",XNOTHING,85,RED },
+    { "The town went to @'s door with garlic. There was only a coat, still warm.",XNOTHING,100,MAGENTA },
+    { "@ moved away, looking exactly like the day they came. They'd be % by now.",XNUMBER,90,MAGENTA },
+    { "@ put up a sign. From now on, %.",XORDER,65,CYAN },
+    { "They took down the sign that said %. @ kept the nails.",XORDER,35,GRAY },
+    { "@ went to jail for not listening. The sign says %.",XORDER,60,ORANGE }
 };
 /* End comma spacing override */
 
@@ -342,6 +495,16 @@ void add_what(char* text,int what,int x) {
         case XPAPER: { add_paper(text,x);break; }
         case XNUMBER: { text_add_int(text,x);break; }
         case XNEAR: { add_near(text,x);break; }
+        case XSTREET: { const char* street[BRIDGES]={ "Top Street","Second Street","Main Street","Fourth Street","Bottom Street" };if (x<BRIDGES) { text_add(text,street[x]); } break; }
+        case XPIPES: { text_add(text,x==1?"lead pipe the whole way":x==2?"iron pipe the whole way":"hollow logs, and it tastes like it");break; }
+        case XORDER: { add_order(text,x);break; }
+        case XSITE: { add_site(text,x);break; }
+        case XGANG: { add_gang(text,x);break; }
+        case XORE: { add_ore(text,x);break; }
+        case XPET: { add_pet(text,x);break; }
+        case XIDEA: { add_idea(text,x);break; }
+        case XBOOK: { if (x<BOOKS) { add_book(text,x); } break; }
+        case XWORD: { if (x<WORDS) { add_coined(text,x); } break; }
         case XWILD: { add_wild(text,x);break; }
         case XDIG: { add_dig(text,x);break; }
         case XLAIR: { if (x<LAIRS) { text_add(text,lair_names[x]); } break; }
@@ -373,7 +536,7 @@ struct deed* deed_at(int n) { return n<0||n>=world.deeds||n<world.deeds-DEEDS?NU
 void deed_add(int kind,int a,int b,int x) {
     struct deed *d=&world.deed[world.deeds%DEEDS];
     char text[300];
-    d->year=world.now;d->kind=kind;d->a=a;d->b=b;d->thing=x;world.deeds++;tale_hook(kind,a,b,x);
+    d->year=world.now;d->kind=kind;d->a=a;d->b=b;d->thing=x;world.deeds++;tale_hook(kind,a,b,x);maybe_coin(kind,a);
     if (deed_table[kind].loud==0||(world.loud>=LOUDEST&&deed_table[kind].loud<90)||rand_range(1,100)>deed_table[kind].loud) { return; }
     world.loud++;text[0]='\0';deed_text(text,d);town_log(world.now,deed_table[kind].color,text);
 }
@@ -411,6 +574,15 @@ int free_record() {
     for (n=0;n<SECTS;n++) { if (world.sect[n].founder==best) { world.sect[n].founder=0; } if (world.sect[n].preacher==best) { world.sect[n].preacher=0; } }
     for (n=0;n<SONGS;n++) { if (world.song[n].a==best) { world.song[n].a=0; } if (world.song[n].b==best) { world.song[n].b=0; } if (world.song[n].writer==best) { world.song[n].writer=0; } }
     for (n=0;n<FEASTS;n++) { if (world.feast[n].a==best) { world.feast[n].a=0; } if (world.feast[n].b==best) { world.feast[n].b=0; } }
+    for (n=0;n<IDEAS;n++) { if (world.idea[n].first==best) { world.idea[n].first=0; } }
+    for (n=0;n<BOOKS;n++) { struct book *b=&world.book[n];if (b->writer==best) { b->writer=0; } if (b->a==best) { b->a=0; } if (b->b==best) { b->b=0; } }
+    for (n=0;n<DEBTS;n++) { if (world.debt[n].who==best||world.debt[n].to==best) { mem_set(&world.debt[n],0,sizeof(struct debt)); } }
+    for (n=0;n<WORKSITES;n++) { if (world.site[n].boss==best) { world.site[n].boss=0; } if (world.site[n].who==best) { world.site[n].who=0; } }
+    gang_drop(best);if (world.mine.owner==best) { world.mine.owner=0; }
+    for (n=0;n<PETS;n++) { if (world.pet[n].owner==best) { world.pet[n].owner=0; } }
+    if (world.decree.by==best) { world.decree.by=0; }
+    if (world.night.rec==best) { world.night.rec=0; } if (world.night.blamed==best) { world.night.blamed=0; } for (n=0;n<4;n++) { if (world.night.guess[n]==best) { world.night.guess[n]=0; } }
+    for (n=0;n<WORDS;n++) { if (world.word[n].rec==best) { world.word[n].rec=0; } }
     for (n=0;n<GHOSTS;n++) { if (world.ghost[n].used&&(world.ghost[n].rec==best||world.ghost[n].about==best)) { mem_set(&world.ghost[n],0,sizeof(struct ghost)); } }
     for (n=0;n<SCHEMES;n++) { if (world.scheme[n].boss==best||world.scheme[n].target==best||world.scheme[n].helper==best) { mem_set(&world.scheme[n],0,sizeof(struct scheme)); } }
     for (n=0;n<TALES;n++) { struct tale *t=&world.tale[n];if (t->a==best||t->b==best) { mem_set(t,0,sizeof(*t)); } if (t->from_a==best) { t->from_a=0; } if (t->from_b==best) { t->from_b=0; } }
@@ -447,7 +619,8 @@ void soul_start(int i,int year) {
     for (n=0;n<NEEDS;n++) { s->need[n]=rand_range(40,80); }
     for (n=0;n<SKILLS;n++) { s->skill[n]=year-r->person.born<14?0:smaller(rand_range(0,9),rand_range(0,9)); }
     s->stress=rand_range(5,40);s->likes=rand_range(0,GOODCOUNT-1);s->hates=(s->likes+rand_range(1,GOODCOUNT-1))%GOODCOUNT;
-    s->wish=rand_range(0,WISHES-1);
+    s->wish=rand_range(0,WISHES-1);s->pantry=rand_range(4,12);
+    if (year-r->person.born>=14) { ideas_pack(i,year); }
 }
 /* kids are a mix of their parents, plus something nobody can explain */
 void soul_inherit(int i) {
@@ -502,6 +675,7 @@ void soul_gone(int i) {
     int n,best=0;
     if (!s->rec||!r->used) { return; }
     for (n=1;n<SKILLS;n++) { if (s->skill[n]>s->skill[best]) { best=n; } }
+    debts_of_gone(i,world.fate==FATEDEAD);
     r->fate=world.fate==FATEHERE?FATELEFT:world.fate;r->gone=world.now;r->job=town.who[i].job;r->skill=best*100+s->skill[best];r->person=town.who[i].person;
     if (r->fate==FATEDEAD) {
         ghost_maybe(i);things_from(i);
@@ -529,6 +703,7 @@ int dig_fine();
 void near_start(int year);
 int near_fine();
 int plots_fine();
+int land_fine();
 int plot_open(int kind);
 int home_plot(int i);
 void plot_arson(int victim);
@@ -536,7 +711,7 @@ int near_move(int people);
 void world_start(int year) {
     mem_set(&world,0,sizeof(world));
     world.now=year;world.fate=FATELEFT;world.rec[RECYOU].used=1;
-    wild_start();dig_start();near_start(year);mind_start();
+    wild_start();dig_start();near_start(year);mind_start();ideas_start(year);yard_start();
 }
 
 /* every number that points at something has to point at something */
@@ -564,7 +739,7 @@ int world_fine() {
     for (n=0;n<RUMORS;n++) { const struct rumor *q=&world.rumor[n];if (!in_range(q->kind,RUMORKINDS)||!in_range(q->about,RECORDS)||!in_range(q->from,RECORDS)) { return 0; } }
     for (n=0;n<CLUBS;n++) { const struct club *c=&world.club[n];if (!in_range(c->name,CLUBKINDS)||!in_range(c->leader,RECORDS)||!in_range(c->founder,RECORDS)) { return 0; } }
     for (n=0;n<DEEDS;n++) { if (!in_range(world.deed[n].kind,DEEDKINDS)||!in_range(world.deed[n].a,RECORDS)||!in_range(world.deed[n].b,RECORDS)) { return 0; } }
-    return wild_fine()&&dig_fine()&&near_fine()&&plots_fine()&&beliefs_fine()&&fights_fine()&&mind_fine()&&ghosts_fine()&&schemes_fine()&&tales_fine();
+    return wild_fine()&&dig_fine()&&near_fine()&&plots_fine()&&land_fine()&&beliefs_fine()&&fights_fine()&&mind_fine()&&ghosts_fine()&&schemes_fine()&&tales_fine()&&ideas_fine()&&yard_fine()&&debts_fine()&&lingo_fine()&&sites_fine()&&gang_fine()&&mine_fine()&&pets_fine()&&night_fine()&&orders_fine();
 }
 
 /* ─── one person's year ─────────────────────────────────────────── */
@@ -590,6 +765,7 @@ int best_at(int skill) {
 }
 void learn(int i,int skill,int odds) {
     struct soul *s=&world.soul[i];
+    odds=odds*(100-town.who[i].person.dull*11)/100;if (town.who[i].person.lead>=50) { odds/=2; }
     if (s->skill[skill]>=SKILLMOST||rand_range(1,100)>odds*(SKILLMOST+2-s->skill[skill])/SKILLMOST) { return; }
     s->skill[skill]++;
     if (s->skill[skill]==SKILLMASTER&&best_at(skill)==i) { deed_add(DEEDMASTER,s->rec,0,skill); }
@@ -599,6 +775,7 @@ void hurt_person(int i,int kind,int how_bad) {
     int n,at=0;
     for (n=0;n<WOUNDS;n++) { if (s->hurt[n]<s->hurt[at]) { at=n; } }
     s->wound[at]=kind;s->hurt[at]=how_bad;
+    if (!s->rot&&(kind==1||kind==2||kind==4||kind==5)&&rand_range(1,100)<=14) { s->rot=rand_range(30,60); }
     deed_add(DEEDHURT,s->rec,0,kind);soul_memory(i,MEMHURT,0,-how_bad/2);
 }
 int pain(int i) { int n,sum=0;for (n=0;n<WOUNDS;n++) { sum+=world.soul[i].hurt[n]; } return smaller(sum,100); }
@@ -665,12 +842,21 @@ void soul_one_year(int i) {
         s->hurt[n]=bigger(s->hurt[n]-25-(doctor==NOBODY?0:world.soul[doctor].skill[SKILLDOCTOR]),wound_stays[s->wound[n]]?5:0);
         if (!s->hurt[n]) { s->wound[n]=0; }
     }
+    /* cuts go bad unless whoever sews them up washed first */
+    if (s->rot) {
+        s->rot+=rand_range(-24,30)-(doctor==NOBODY?0:world.soul[doctor].skill[SKILLDOCTOR]*(world.soul[doctor].ideas&1?2:1)/2)-(world.now>=1870?8:0);s->stress=smaller(s->stress+6,100);
+        if (s->rot<=0) { s->rot=0; }
+        else if (s->rot>=70) {
+            if (doctor!=NOBODY&&doctor!=i&&rand_range(1,100)<=55+world.soul[doctor].skill[SKILLDOCTOR]*2) { s->rot=0;for (n=0;n<WOUNDS;n++) { s->wound[n]=s->hurt[n]=0; } s->wound[0]=8;s->hurt[0]=70;deed_add(DEEDLEGOFF,rec_of(doctor),s->rec,-1);feel_add(i,doctor,-10); }
+            else { resident_dies(i,world.now," died of a scratch that went bad.");return; }
+        }
+    }
     s->stress=keep_between((s->stress*2+75-sum/NEEDS+grief/3+pain(i)/3+(s->jail?25:0)-(s->nature[NATUREBRAVE]-50)/8+rand_range(-12,12))/3+s->stress/12,0,100);
     if (age<14) { return; }
     learn(i,job_skill(r->job),34);learn(i,rand_range(0,SKILLS-1),14);
     if (r->person.female) { learn(i,rand_range(0,1)?SKILLSEW:SKILLCOOK,20); }
-    if (age>=70&&rand_range(1,4)==1) { n=rand_range(0,SKILLS-1);s->skill[n]=bigger(s->skill[n]-1,0); }
-    if (rand_range(1,1000)<=22) { hurt_person(i,rand_range(1,WOUNDKINDS-1),rand_range(40,90)); }
+    if (age>=70&&rand_range(1,4)==1&&!(s->ideas>>12&1)) { n=rand_range(0,SKILLS-1);s->skill[n]=bigger(s->skill[n]-1,0); }
+    if (rand_range(1,1000)<=24-idea_help(11)/12) { hurt_person(i,rand_range(1,WOUNDKINDS-1),rand_range(40,90)); }
     if (!s->wish_year&&age>=18&&wish_came_true(i)) { s->wish_year=world.now;deed_add(DEEDWISH,s->rec,0,s->wish);soul_memory(i,MEMWISH,0,70); }
     if (s->stress>=82&&!s->jail) { breaks_down(i); }
 }
@@ -820,7 +1006,7 @@ void beasts_year() {
         b=&world.beast[n];
         if (!b->used||b->gone) { continue; }
         if (world.now-b->came>rand_range(8,40)) { b->gone=world.now;deed_add(DEEDGONE,0,0,pack_beast(n));continue; }
-        if (rand_range(1,100)<=34+beast_hunger(b->kind)) {
+        if (rand_range(1,100)<=34+beast_hunger(b->kind)-idea_help(6)/6) {
             i=pick_resident(world.now,0,NOBODY);if (i==NOBODY) { continue; }
             b->raids++;
             if (rand_range(1,100)>beast_bite[b->kind]*2) { deed_add(DEEDRAID,rec_of(i),0,pack_beast(n));town.who[i].money=bigger(town.who[i].money-4,0); }
@@ -1012,11 +1198,24 @@ void mustache_contest() {
 #include "digging.c"
 #include "nearby.c"
 #include "plots.c"
+void lead_found(int who);
+void pipes_laid(int kind,int year);
+#include "land.c"
 #include "beliefs.c"
 #include "fights.c"
 #include "paper.c"
 #include "ghosts.c"
 #include "schemes.c"
+#include "ideas.c"
+#include "yard.c"
+#include "owes.c"
+#include "lingo.c"
+#include "works.c"
+#include "outlaws.c"
+#include "minetown.c"
+#include "pets.c"
+#include "night.c"
+#include "orders.c"
 
 void add_near(char* text,int name) { if (in_range(name,NEARNAMES)) { text_add(text,near_names[name]); } }
 void add_wild(char* text,int kind) { const char* one[WILDS]={ "grass","a tree","a rabbit","a deer","a buffalo","a beaver","a wild pigeon","a mouse","a fish","a wolf","a fox","a bear","an owl","a bee","a grasshopper","a crow" };if (in_range(kind,WILDS)) { text_add(text,one[kind]); } }
@@ -1031,8 +1230,10 @@ void souls_year(int year) {
     for (n=0;n<TOWNSPOTS;n++) { if (town.who[n].used) { soul_one_year(n); } }
     everybody_meets();
     things_year();beasts_year();crime_year();rumors_year();clubs_year();mustache_contest();
-    wild_year(year);dig_town(year);near_year(year);sects_year(year);plots_year(year);couples_year(year);
+    wild_year(year);dig_town(year);near_year(year);sects_year(year);plots_year(year);town_ground_year(year);couples_year(year);
     songs_year();feasts_year();fights_year();paper_year(year);ghosts_year();schemes_year(year);
+    ideas_year(year);yard_year(year);debts_year(year);lingo_year(year);
+    sites_year(year);outlaws_year(year);mine_year(year);pets_year(year);night_year(year);orders_year(year);
 }
 
 #endif

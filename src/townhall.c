@@ -230,6 +230,7 @@ void hall_screen(struct game* g,int* ans) {
             y=UITOP;
             gfx_draw_string(330,y,"The town's laws",GOLD);y+=18;
         }
+        if (world.decree.used) { print_text("There's a sign up: ");print_text(order_table[world.decree.used-1].what);print_text("\n"); }
         print_text("Laws:\n");
         for (on=0,n=0;n<LAWCOUNT;n++) {
             if (!law_on(n)) { continue; }
@@ -243,6 +244,7 @@ void hall_screen(struct game* g,int* ans) {
             if (!on) { gfx_draw_raw(330,y,"None yet. Do what you like.",GRAY);y+=20; }
             t[0]='\0';text_add(t,"Your town taxes: $");text_add_int(t,town_tax(count_farms(g->farms)));text_add(t," a year");
             gfx_draw_raw(330,y+4,t,GOLD);
+            if (world.decree.used) { t[0]='\0';text_add(t,"There's a sign up: ");add_order(t,world.decree.used-1);text_add(t,". ");text_add_int(t,world.decree.broke);text_add(t," fined so far.");gfx_draw_wrapped(330,y+22,54,t,CYAN); }
             /* the council's faces, and how many voters every party has */
             gfx_draw_raw(UILEFT,444,"The council",GOLD);
             for (n=0;n<COUNCIL;n++) {
@@ -287,24 +289,26 @@ void hall_screen(struct game* g,int* ans) {
 #include "countyscreen.c"
 #include "mindscreen.c"
 #include "darkscreen.c"
+#include "yardscreen.c"
+#include "goingson.c"
 
-#define TOWNROW 52
+#define TOWNROW 47
 void town_menu(struct game* g,int* ans) {
-    int n,y,at,pick,rows=18;
+    int n,y,at,pick,rows=20;
     char t[TOWNLOGLEN+20],label[60];
-    const char *labels[18],*notes[18];
+    const char *labels[20],*notes[20];
     for (;;) {
         copy_string(label,social_now(g->year)->name);
         labels[0]="Back";labels[1]=label;labels[2]="Town hall";labels[3]="People in town";labels[4]="The town's book";
         labels[5]="Who lives here";labels[6]="Barn & seeds";labels[7]="Land & loans";labels[8]="Sickness";labels[9]="Legends";labels[10]="Woods & river";labels[11]="The county";labels[12]="The streets";
-        labels[13]="Go somewhere";labels[14]="The paper";labels[15]="You, inside";labels[16]="The graveyard";labels[17]="Secrets";notes[16]="Everybody who stayed for good";notes[17]="Who's up to something";
-        notes[0]="";notes[1]=house.evening?"You already went out this season":"Meet somebody. Costs 4% harvest";
-        notes[2]="The mayor, the laws and running yourself";notes[3]="Families, friends and feuds";
-        notes[4]="Everything that happened";notes[5]="Where the families came from";
-        notes[6]="Hold crops back, breed better seeds";notes[7]="Mortgage, insurance, town lots, gold";
-        notes[8]="What's going around, who's safe";notes[9]="Everybody who ever lived here";notes[10]="Who eats who, and what's left";
-        notes[11]="The other towns, and who hates you";notes[12]="Who owns every building";notes[13]="Take a wagon and three friends";
-        notes[14]="What happened, says the editor";notes[15]="What you need, want and can do";
+        labels[13]="Go somewhere";labels[14]="The paper";labels[15]="You, inside";labels[16]="The graveyard";labels[17]="Secrets";labels[18]="The yard";labels[19]="What people know";notes[18]="And who owes who";notes[19]="Some of it's true";notes[16]="Who stayed for good";notes[17]="Who's up to something";
+        notes[0]="";notes[1]=house.evening?"You already went out":"Costs 4% harvest";
+        notes[2]="The mayor, the laws";notes[3]="Friends and feuds";
+        notes[4]="What happened when";notes[5]="Where they came from";
+        notes[6]="Save crops and seeds";notes[7]="Insurance and gold";
+        notes[8]="What's going around";notes[9]="Everybody ever";notes[10]="Who eats who";
+        notes[11]="Who hates you";notes[12]="And what's going on";notes[13]="Bring three friends";
+        notes[14]="Says the editor";notes[15]="What you want";
         gui_basic_utils(g->money,g->year);
         print_text("\n=== Town ===\n");
         for (n=0;n<rows;n++) { print_int(n+1);print_text("-");print_text(labels[n]);print_text("  ");print_text(notes[n]);print_text("\n"); }
@@ -350,7 +354,9 @@ void town_menu(struct game* g,int* ans) {
             case 15: { paper_menu(g,ans);break; }
             case 16: { mind_menu(g,ans);break; }
             case 17: { grave_menu(g,ans);break; }
-            default: { secrets_menu(g,ans); }
+            case 18: { secrets_menu(g,ans);break; }
+            case 19: { yard_menu(g,ans);break; }
+            default: { ideas_menu(g,ans); }
         }
     }
 }

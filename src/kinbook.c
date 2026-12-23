@@ -266,9 +266,10 @@ struct heirloom {
 #define CAUSEFLU 8
 #define CAUSELUNGS 9
 #define CAUSETONIC 10
-#define CAUSES 11
-const char* cause_words[CAUSES]={ "","in their sleep","of a fever","having a baby","in the war","from a gunshot","in an accident","of cholera","of the flu","of consumption","from a mystery tonic" };
-const char* cause_names[CAUSES]={ "","Old age","Fever","Having a baby","War","Shot","Accident","Cholera","The flu","Consumption","Tonic" };
+#define CAUSELEAD 11
+#define CAUSES 12
+const char* cause_words[CAUSES]={ "","in their sleep","of a fever","having a baby","in the war","from a gunshot","in an accident","of cholera","of the flu","of consumption","from a mystery tonic","of the water" };
+const char* cause_names[CAUSES]={ "","Old age","Fever","Having a baby","War","Shot","Accident","Cholera","The flu","Consumption","Tonic","Lead" };
 
 struct relative {
     struct person person;

@@ -12,7 +12,7 @@ it's about people in town it doesn't need you: they do whatever they were going 
 In the text: @ and # are the two people, % is the shop or the house, and
 ~t a thing, ~n an animal, ~l a place, ~o another town, ~f food, ~p something baked, ~k a drink, ~g hello, ~b goodbye, ~u a swear word,
 ~h your state, ~c a church, ~r the preacher, ~m the mayor, ~s the sheriff, ~i your wife, ~j one of your kids, ~y how many
-years it's been, and ~d what happened back then. {one/two/three} picks one, and it's the same one all through the story.
+years it's been, and ~d what happened back then, ~e the river and ~w the hill or whatever it is. {one/two/three} picks one, and it's the same one all through the story.
 */
 
 #define TALEPICKS 3
@@ -56,6 +56,9 @@ years it's been, and ~d what happened back then. {one/two/three} picks one, and 
 #define WHENMILLER 34
 #define WHENJUDGE 35
 #define WHENTEMPER 36
+#define WHENRIVER 37        /* there's a river through town */
+#define WHENHIGH 38         /* there's a hill or a swamp or something */
+#define WHENLEAD 39         /* @ has lead in them */
 #define WHENFARM 40         /* you, and whoever's around */
 #define WHENWIFE 41
 #define WHENMADWIFE 42
@@ -83,9 +86,11 @@ struct tale_step { const char *name,*title,*scene;int when,first,last;const char
 #include "talebook7.c"
 #include "talebook8.c"
 #include "talebook9.c"
-#define TALEBOOKS 9
-const struct tale_step* const tale_books[TALEBOOKS]={ tale_book1,tale_book2,tale_book3,tale_book4,tale_book5,tale_book6,tale_book7,tale_book8,tale_book9 };
-const int tale_sizes[TALEBOOKS]={ sizeof(tale_book1)/sizeof(struct tale_step),sizeof(tale_book2)/sizeof(struct tale_step),sizeof(tale_book3)/sizeof(struct tale_step),sizeof(tale_book4)/sizeof(struct tale_step),sizeof(tale_book5)/sizeof(struct tale_step),sizeof(tale_book6)/sizeof(struct tale_step),sizeof(tale_book7)/sizeof(struct tale_step),sizeof(tale_book8)/sizeof(struct tale_step),sizeof(tale_book9)/sizeof(struct tale_step) };
+#include "talebook10.c"
+#include "talebook11.c"
+#define TALEBOOKS 11
+const struct tale_step* const tale_books[TALEBOOKS]={ tale_book1,tale_book2,tale_book3,tale_book4,tale_book5,tale_book6,tale_book7,tale_book8,tale_book9,tale_book10,tale_book11 };
+const int tale_sizes[TALEBOOKS]={ sizeof(tale_book1)/sizeof(struct tale_step),sizeof(tale_book2)/sizeof(struct tale_step),sizeof(tale_book3)/sizeof(struct tale_step),sizeof(tale_book4)/sizeof(struct tale_step),sizeof(tale_book5)/sizeof(struct tale_step),sizeof(tale_book6)/sizeof(struct tale_step),sizeof(tale_book7)/sizeof(struct tale_step),sizeof(tale_book8)/sizeof(struct tale_step),sizeof(tale_book9)/sizeof(struct tale_step),sizeof(tale_book10)/sizeof(struct tale_step),sizeof(tale_book11)/sizeof(struct tale_step) };
 
 int tale_count() { int n,sum=0;for (n=0;n<TALEBOOKS;n++) { sum+=tale_sizes[n]; } return sum; }
 const struct tale_step* tale_step_at(int n) { int k;for (k=0;k<TALEBOOKS;k++) { if (n<tale_sizes[k]) { return &tale_books[k][n]; } n-=tale_sizes[k]; } return &tale_books[0][0]; }
@@ -140,6 +145,8 @@ void tale_word(char* text,char c,const struct tale* t) {
         case 'r': { n=tale_church(t);if (n<0||spot_of(world.sect[n].preacher)==NOBODY) { text_add(text,"the preacher"); } else { text_add(text,creed_table[world.sect[n].creed].preacher);text_add(text," ");text_add(text,surnames[world.rec[world.sect[n].preacher].family]); } break; }
         case 'm': { if (town.mayor==TOWNYOU||town.mayor==NOBODY) { text_add(text,"the town clerk"); } else { text_add(text,town_word(SAYMAYOR,world.now));text_add(text," ");text_add(text,surnames[town.who[town.mayor].family]); } break; }
         case 's': { add_job_holder(text,WORKSHERIFF,"the sheriff's dog");break; }
+        case 'e': { text_add(text,world.land.river?river_name():"the creek");break; }
+        case 'w': { text_add(text,high_name());break; }
         case 'i': { text_add(text,wife_name());break; }
         case 'j': { text_add(text,labor.kid_count?kid_names[labor.kids[t->seed%labor.kid_count].name]:"the neighbor's kid");break; }
         case 'y': { text_add_int(text,bigger(world.now-t->began,1));break; }
@@ -240,6 +247,9 @@ int tale_cast(const struct tale_step* s,struct tale* t,const struct game* g) {
                 i=spot_of(t->from_a);if (i==NOBODY||resident_age(i,year)<18) { i=pick_resident(year,0,NOBODY); }
                 break;
             }
+            case WHENRIVER: { if (!world.land.river) { return 0; } i=n;break; }
+            case WHENHIGH: { if (!world.land.high) { return 0; } i=n;break; }
+            case WHENLEAD: { if (town.who[n].person.lead>=LEADTIRED) { i=n; } break; }
             case WHENANY: { i=n;break; }
             default: {
                 if (g==NULL) { return 0; }
@@ -343,6 +353,9 @@ int tale_does(struct game* g,struct tale* t,const char* p,int cost,int* ans) {
     else if (is_word(p,"join")) { if (world.soul[j].faith) { world.soul[i].faith=world.soul[j].faith; } }
     else if (is_word(p,"quitchurch")) { world.soul[i].faith=0; }
     else if (is_word(p,"beast")) { new_beast(world.now,-1); }
+    else if (is_word(p,"bridge")) { int at=bridge_down();if (n>0) { if (at>=0) { build_bridge(at,world.now,j); } } else { for (at=0;at<BRIDGES;at++) { world.land.bridge[at].shape=keep_between(world.land.bridge[at].shape+n,0,100); } } }
+    else if (is_word(p,"lead")) { town.who[i].person.lead=keep_between(town.who[i].person.lead+n,0,100); }
+    else if (is_word(p,"leadb")) { town.who[j].person.lead=keep_between(town.who[j].person.lead+n,0,100); }
     else if (is_word(p,"mayor")) { if (town.mayor!=TOWNYOU) { town.mayor=i; } }
     else if (is_word(p,"did")) { for (;*p&&*p!=':';p++) { } n=find_tale_line(p+1);if (n<0) { return 0; } deed_add(DEEDTALE,t->a,t->b,n); }
     else { return 0; }
@@ -465,6 +478,10 @@ void tale_hook(int kind,int a,int b,int thing) {
     int n,k,count=0,list[16];
     struct tale *t=free_tale(),made;
     int i=spot_of(a);
+    /* the hungry winter happened to everybody, whoever got found out is already gone, and a word belongs to the whole family */
+    if (kind>=DEEDIDEA&&(a==0||kind==DEEDFOUNDOUT)) { n=i;i=pick_resident(world.now,0,spot_of(b));if (i==n) { i=NOBODY; } }
+    if (kind==DEEDWORD&&i==NOBODY) { for (n=0;n<TOWNSPOTS;n++) { if (town.who[n].used&&town.who[n].family==world.rec[a].family&&resident_age(n,world.now)>=18) { i=n; } } }
+    if (kind>=DEEDIDEA&&i!=NOBODY) { a=rec_of(i); }
     if (kind==DEEDTALE||t==NULL||i==NOBODY||resident_age(i,world.now)<18||world.soul[i].jail||rand_range(1,100)>35) { return; }
     for (n=0;n<tale_count()&&count<16;n++) { if (tale_step_at(n)->when==WHENDEED+kind&&(!world.told[n]||world.now-world.told[n]>=15)) { list[count++]=n; } }
     if (!count) { return; }

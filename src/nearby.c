@@ -114,12 +114,13 @@ void near_new(int year) {
     for (n=0;n<NEARS;n++) { if (world.near[n].used) { t->feel[n]=rand_range(-20,20);world.near[n].feel[at]=rand_range(-20,20); } }
     near_tell(NEWSFOUNDED,at,-1);
 }
+void land_start();
 void near_start(int year) {
     int n;
     struct near *t=&world.near[NEARHOME];
     t->used=1;t->people=22;t->money=40;t->since=year;t->x=rand_range(42,58);t->y=rand_range(40,60);
     for (n=0;n<NEARBENDS;n++) { world.bends[n]=keep_between((n?world.bends[n-1]:rand_range(20,80))+rand_range(-16,16),8,92); }
-    world.seat=NEARHOME;world.bell=NEARHOME;near_new(year);near_new(year);
+    world.seat=NEARHOME;world.bell=NEARHOME;land_start();near_new(year);near_new(year);
 }
 
 /* people move to and from towns in proportion to how big they are. Returns where, or -1 for out west */

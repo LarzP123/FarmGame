@@ -10,7 +10,7 @@ whole year to do something about it: call the doctor, visit somebody, pay more, 
 */
 
 /* the parts of somebody's mood goal, so the hover box can list them. Returns the goal */
-#define MOODPARTS 12
+#define MOODPARTS 14
 struct mood_part { const char* name;int value; };
 
 int mood_goal(const struct crew_member* m,struct game* g,struct mood_part* parts,int* count) {
@@ -40,6 +40,8 @@ int mood_goal(const struct crew_member* m,struct game* g,struct mood_part* parts
     }
     PART("Your personality",m?farmer_traits[labor.farmer].morale:0);
     PART("Their quirks",quirk_morale(p)*3);
+    PART("The water",water_mood());
+    PART("Lead in them",p->lead>=LEADTIRED?-p->lead/6:0);
     PART("Being sick",is_sick(p,g->year+1)?-15:0);
 #undef PART
     for (i=0;i<n;i++) { goal+=parts[i].value; }
@@ -68,7 +70,7 @@ void maybe_sick(struct person* p,const char* name,int year) {
     char text[180];
     const int helps[ILLPICKS]={ HIDFLU,HIDAGUE,NOGENE,NOGENE,NOGENE,NOGENE,HIDLUNGS };
     if (is_sick(p,year+1)) { return; }
-    if (rand_range(1,100)>bigger(7+(year-p->born>50?5:0)+born_sick(p)-(law_on(LAWDOCTOR)?2:0),2)) { return; }
+    if (rand_range(1,100)>bigger(7+(world.land.high==HIGHSWAMP?3:0)-(home_water(WATERSULFUR)>=45?1:0)+(year-p->born>50?5:0)+born_sick(p)-(law_on(LAWDOCTOR)?2:0)-(world.your_ideas&1)-(world.your_ideas>>11&1)+(world.your_ideas>>15&1),2)) { return; }
     pick=rand_range(1,100);
     for (n=0;n<ILLPICKS-1&&pick>illness_table[n].odds;n++) { pick-=illness_table[n].odds; }
     if (n==5&&year-p->born<40) { n=0; }

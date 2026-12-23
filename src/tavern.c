@@ -165,7 +165,7 @@ void back_room(struct game* g,int* ans) {
     }
     if(p==5) {
         if(rand_range(1,2)==1) { earn(g,6,"Fight purse"); }
-        else { life.carry-=6;life.self.scar=1;town_result("A split cheek. You lose another 6% of the harvest."); }
+        else { life.carry=bigger(life.carry-6,-60);life.self.scar=1;town_result("A split cheek. You lose another 6% of the harvest."); }
     }
     if(p==6) {
         if(rand_range(1,3)==1) { earn(g,8,"Sold a worthless deed"); }

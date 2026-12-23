@@ -104,6 +104,20 @@ void draw_for_sale(int x) {
 void draw_cross(int x,int y,unsigned int color) { pen_box(x,y-7,1,7,color);pen_box(x-2,y-5,5,1,color); }
 void draw_ashes() { int n;for (n=0;n<8;n++) { pen_box(-18+n*5,-7-(n*7%5),6,7+(n*7%5),n%2?COLRGB(50,46,46):COLRGB(90,84,80)); } }
 
+/* a wheel when it's on the river and sails when it isn't. wide is how far out the wall is */
+int river_side(int n);
+void draw_mill(const struct building* p,int wide,int top) {
+    int n,side=river_side((int)(p-world.plot));
+    const unsigned int wood=COLRGB(126,90,56),dark=COLRGB(90,62,40);
+    if (side) {
+        side=side<0?-wide-5:wide+5;
+        for (n=0;n<15;n++) { int w=n<5?5+n*2:n>9?5+(14-n)*2:14;pen_box(side-w/2,-14+n,w,1,wood); }
+        pen_box(side-1,-14,2,15,dark);pen_box(side-7,-7,14,2,dark);return;
+    }
+    for (n=2;n<13;n++) { pen_box(n,top-n,2,2,wood);pen_box(-n-1,top-n,2,2,wood);pen_box(n,top+n-1,2,2,wood);pen_box(-n-1,top+n-1,2,2,wood); }
+    pen_box(-1,top-1,3,3,dark);
+}
+
 /* a church goes by what they believe and where they're from. The small ones out of logs are the early ones */
 void draw_church(const struct building* p) {
     const struct sect *s=p->sect?&world.sect[p->sect-1]:NULL;
@@ -212,7 +226,7 @@ void draw_town_house(const struct building* p) {
     if (kind==PLOTSCHOOL) { pen_box(-4,-rise-peak-5,8,6,trim);pen_box(-1,-rise-peak-4,3,3,GOLD);pen_roof(0,-rise-peak-5,10,1,4,l->top); }
     if (kind==PLOTJAIL) { for (n=0;n<3;n++) { pen_box(left+4+n*2,-10,1,5,BLACK);pen_box(-left-8+n*2,-10,1,5,BLACK); } }
     if (kind==PLOTSMITHY&&!dark) { pen_box(-left-7,-rise-peak-4,4,12,COLRGB(70,70,76));pen_box(-left-6,-rise-peak-8,4,3,COLRGB(170,170,170)); }
-    if (kind==PLOTMILL) { for (n=0;n<13;n++) { int wide=n<6?5+n:16-n;pen_box(left-6-wide/2+3,-13+n,wide,1,n%3?COLRGB(126,90,56):COLRGB(90,62,40)); } }
+    if (kind==PLOTMILL) { draw_mill(p,w/2,-rise-peak-2); }
     if (plot_table[kind].shop||kind==PLOTBANK) { draw_shop_sign(kind,0,roof==ROOFFLAT?-rise-6:-rise+1); }
     if (p->shape<40) { pen_box(left+5,-rise-4,5,3,COLRGB(50,56,50));pen_box(-left-8,-4,4,4,COLRGB(50,50,50)); }
     if (p->closed) { draw_for_sale(0); }
@@ -253,14 +267,16 @@ void draw_plain_house(const struct building* p) {
     if (kind==PLOTHOUSE) { for (n=-1;n<=1;n+=2) { pen_box(n*8-2,-8,4,4,p->closed||!p->owner?COLRGB(40,40,50):COLRGB(250,220,110)); } }
     if (kind==PLOTCOURT) { pen_box(0,-rise-20,1,12,BLACK);pen_box(1,-rise-20,8,5,coin==COINPOUNDS?RED:COLRGB(60,90,190)); }
     if (kind==PLOTSCHOOL) { pen_box(-4,-rise-14,8,7,wall);pen_box(-1,-rise-12,3,3,GOLD); }
+    if (kind==PLOTMILL) { draw_mill(p,w/2,-rise-12); }
     if (plot_table[kind].shop) { draw_shop_sign(kind,0,-rise+1); }
     if (p->closed) { draw_for_sale(0); }
 }
 
+void draw_worksite(const struct building* p);
 /* x is the middle and y is the ground. s is how big. In the town they're plain, and up close they've got everything */
 void draw_building(int x,int y,int s,const struct building* p) {
     pen_x=x;pen_y=y;pen_s=s;
-    if (p->used-1==PLOTASHES) { draw_ashes(); } else if (s==1&&p->used-1==PLOTCHURCH) { draw_plain_church(p); } else if (s==1) { draw_plain_house(p); } else if (p->used-1==PLOTCHURCH) { draw_church(p); } else { draw_town_house(p); }
+    if (p->used-1==PLOTASHES) { draw_ashes(); } else if (p->used-1>PLOTASHES) { draw_worksite(p); } else if (s==1&&p->used-1==PLOTCHURCH) { draw_plain_church(p); } else if (s==1) { draw_plain_house(p); } else if (p->used-1==PLOTCHURCH) { draw_church(p); } else { draw_town_house(p); }
 }
 
 #endif
