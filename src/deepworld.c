@@ -80,6 +80,23 @@ struct building {
 };
 #define PLOTINTS ((int)(sizeof(struct building)/sizeof(int)))
 
+/* what it's all built on, the bridges and what's in the water (land.c) */
+#define BRIDGES 5                /* one for every street */
+#define WATERS 7
+struct bridge { int kind,built,shape,down,rec; }; /* down is the year it fell in, or 0 */
+struct land {
+    int river,river_name;        /* the column it runs down, plus 1, or 0 */
+    int high,high_name,high_x,high_y,high_w; /* a hill or something, and where */
+    int levee,flood,falls;       /* the year of the last flood, and how many bridges ever fell */
+    int water[WATERS],spot[WATERS]; /* how much of everything is under town, and where it's worst */
+    int pipes,pipe_year;
+    int told,shut;               /* the year somebody found the lead, and the year they shut the bad wells */
+    int well_at,well_deep;       /* your well, on the same map as digging.c */
+    int tested,barrel,asked;     /* the year you had it tested, 1 for a rain barrel, and what's come up already */
+    struct bridge bridge[BRIDGES];
+};
+#define LANDINTS ((int)(sizeof(struct land)/sizeof(int)))
+
 /* churches, songs and holidays (beliefs.c), and who hit who with what (fights.c) */
 /* what a church is. The ones people make up themselves are 0 */
 #define CREEDOWN 0
@@ -126,5 +143,55 @@ struct ghost { int used,rec,why,about,since; }; /* used is 1 */
 #define SCHEMES 6
 struct scheme { int used,kind,boss,helper,target,year,step,known; }; /* known is 0 to 100. The town finds out at 100 */
 #define SCHEMEINTS ((int)(sizeof(struct scheme)/sizeof(int)))
+
+/* what people know (ideas.c). Everybody has a bit for every idea, true or not */
+#define IDEAS 20
+struct idea { int first,year,from,tested,works,lost; }; /* who had it first and when, the town it came from plus 1, the year you tested it, 1 when it's true, and how often it was forgotten */
+#define IDEAINTS ((int)(sizeof(struct idea)/sizeof(int)))
+#define BOOKS 14
+struct book { int used,writer,year,idea,deed_kind,a,b,x,title,copies; }; /* idea is one more than the idea in it, or 0 when it's a story */
+#define BOOKINTS ((int)(sizeof(struct book)/sizeof(int)))
+
+/* what the town makes out of what, and what's left of it (yard.c). It's counted in tenths of a wagon */
+#define STUFFS 16
+#define YARDYEARS 173
+struct yard {
+    int have[STUFFS],made[STUFFS],used[STUFFS],came[STUFFS],went[STUFFS],price[STUFFS],yours[STUFFS],paid[STUFFS];
+    int past[STUFFS][YARDYEARS]; /* the price every year, in percent of what it usually is */
+    int winter,hungry,cold,wagons,robbed,hunger_year; /* how bad the winter was, 0 to 100, and who went without */
+};
+
+/* who owes who (owes.c). Both ends are records, and either one can be you */
+#define DEBTS 48
+struct debt { int used,who,to,amount,year,due,missed,why; }; /* used is 1 */
+#define DEBTINTS ((int)(sizeof(struct debt)/sizeof(int)))
+
+/* words the town made up about things that happened (lingo.c) */
+#define WORDS 24
+struct coined { int used,family,rec,kind,year,known,x; }; /* known is the percent of the town that says it */
+#define WORDINTS ((int)(sizeof(struct coined)/sizeof(int)))
+
+/* the clock tower and everything else the town starts and maybe finishes (works.c) */
+#define WORKSITES 6
+struct worksite { int used,plot,boss,start,done,share,money,stuck,hurt,who; }; /* used is the kind plus 1, share is percent done, and who is whoever the statue's of */
+#define WORKSITEINTS ((int)(sizeof(struct worksite)/sizeof(int)))
+/* the ones who rob wagons (outlaws.c). Everybody in it has a house in town and waves at you */
+#define GANGMOST 6
+struct gang { int used,name,boss,member[GANGMOST],year,loot,heat,jobs,known,gone,you; }; /* heat is how close the sheriff is, and known is what you know, in bits */
+#define GANGINTS ((int)(sizeof(struct gang)/sizeof(int)))
+/* the hole somebody's getting rich out of (minetown.c) */
+struct shaft { int used,ore,owner,year,deep,left,timber,gas,wet,crew,hurt,strike,closed,yours,paid,sank,sealed; };
+#define SHAFTINTS ((int)(sizeof(struct shaft)/sizeof(int)))
+/* cats and dogs (pets.c) */
+#define PETS 24
+struct pet { int used,dog,name,color,born,owner,catches,saved; }; /* used is 1, owner is a record or 0 */
+#define PETINTS ((int)(sizeof(struct pet)/sizeof(int)))
+/* somebody in town who doesn't get any older (night.c) */
+struct stranger { int rec,born,fed,since,left,blamed,tried,guess[4]; };
+#define STRANGERINTS ((int)(sizeof(struct stranger)/sizeof(int)))
+
+/* what the mayor's decided this time (orders.c) */
+struct decree { int used,year,until,by,broke,jailed,last; }; /* used is the order plus 1, and broke is how many people got fined */
+#define DECREEINTS ((int)(sizeof(struct decree)/sizeof(int)))
 
 #endif

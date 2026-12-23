@@ -45,6 +45,7 @@ struct person {
     int gene[2];            /* what they were born with. See genes.c */
     int hidden[2];          /* and what no page ever tells you about */
     int mark;               /* something about their face. A spot in mark_table, and nearly always 0 */
+    int lead,dull;          /* how much lead is in them, 0 to 100, and what it did to their head when they were a kid, 0 to 5 */
 };
 struct contact {
     struct person person;
@@ -168,7 +169,7 @@ void new_person(struct person* p,int born,int female) {
     p->style=rand_range(0,255);p->scar=rand_range(1,9)==1;
     p->sensitized=0;p->origin=LOCALFAMILY;p->mark=roll_mark();
     pick_quirks(p->quirks,NOQUIRK);
-    p->illness=0;p->sick_until=0;p->mood=60;p->immune=0;
+    p->illness=0;p->sick_until=0;p->mood=60;p->immune=0;p->lead=0;p->dull=0;
 }
 
 /* how often a copy of a looks gene is the darker, curlier, taller, hairier one, in percent. It only changes looks */
@@ -214,7 +215,7 @@ void inherit_person(struct person* baby,const struct person* a,const struct pers
     /* both sides too much alike, and it shows on some of them */
     if (!baby->mark&&gene_flaws(baby)>=3&&rand_range(1,4)==1) { baby->mark=odd_face(); }
     /* they go by their father's name, and talk and dress like his side */
-    baby->origin=a->origin;baby->immune=0;baby->illness=0;baby->sick_until=0;baby->mood=70;
+    baby->origin=a->origin;baby->immune=0;baby->illness=0;baby->sick_until=0;baby->mood=70;baby->dull=0;baby->lead=b->lead/2;
     /* they pick up one habit from a parent, and the other is all their own */
     pick_quirks(baby->quirks,(rand_range(0,1)?a:b)->quirks[rand_range(0,QUIRKSEACH-1)]);
 }
@@ -255,6 +256,7 @@ int pregnancy_loss(struct person* mother,const struct person* baby) {
     if (clash&&rand_range(1,100)<=1+2*fight) { loss=1; }
     /* a baby who gets both copies of a lot of flaws might not make it */
     if (gene_flaws(baby)>=4&&rand_range(1,100)<=30) { loss=1; }
+    if (mother->lead>=30&&rand_range(1,100)<=mother->lead/4) { loss=1; }
     return loss;
 }
 int quirk_harvest(const struct person* p) { return quirk_table[p->quirks[0]].harvest+quirk_table[p->quirks[1]].harvest; }
@@ -266,6 +268,7 @@ int is_sick(const struct person* p,int year) { return p->sick_until>=year; }
 int work_share(const struct person* p,int year) {
     int share=is_sick(p,year)?illness_table[p->illness].left:100;
     share=share*(100+born_work(p))/100;
+    if (p->lead>=30) { share-=share*p->lead/250; }
     if (p->mood<MOODLOW) { share-=share/5; }
     if (p->mood>=MOODHIGH) { share+=share/10; }
     return share;

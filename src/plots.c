@@ -21,7 +21,13 @@ goes without. Fire goes from one wooden wall to the next one. Brick mostly stays
 #define PLOTCOFFINS 11
 #define PLOTPAPER 12
 #define PLOTASHES 13
-#define PLOTKINDS 14
+#define PLOTTOWER 14
+#define PLOTLIBRARY 15
+#define PLOTTHEATER 16
+#define PLOTSTATUE 17
+#define PLOTBAND 18
+#define PLOTWATER 19
+#define PLOTKINDS 20
 struct plot_info { const char* name;int job;int shop;unsigned int wall,roof; }; /* shop: 1 when it can go broke */
 /* Begin comma spacing override so lots of rows fit on a line */
 const struct plot_info plot_table[PLOTKINDS]={
@@ -38,7 +44,13 @@ const struct plot_info plot_table[PLOTKINDS]={
     { "Tavern",WORKBARKEEP,1,COLRGB(160,100,60),COLRGB(200,150,60) },
     { "Undertaker's",WORKUNDERTAKER,1,COLRGB(80,70,90),COLRGB(40,36,50) },
     { "Newspaper",WORKEDITOR,1,COLRGB(200,200,180),COLRGB(70,70,70) },
-    { "Ashes",WORKHOME,0,COLRGB(60,56,56),COLRGB(40,36,36) }
+    { "Ashes",WORKHOME,0,COLRGB(60,56,56),COLRGB(40,36,36) },
+    { "Clock tower",WORKHOME,0,COLRGB(170,170,160),COLRGB(80,70,60) },
+    { "Library",WORKHOME,0,COLRGB(170,170,160),COLRGB(80,70,60) },
+    { "Theater",WORKHOME,0,COLRGB(170,170,160),COLRGB(80,70,60) },
+    { "Statue",WORKHOME,0,COLRGB(170,170,160),COLRGB(80,70,60) },
+    { "Bandstand",WORKHOME,0,COLRGB(170,170,160),COLRGB(80,70,60) },
+    { "Water tower",WORKHOME,0,COLRGB(170,170,160),COLRGB(80,70,60) }
 };
 /* End comma spacing override */
 
@@ -97,18 +109,22 @@ int home_plot(int i) {
     if (n<0&&r->mother!=NOBODY) { n=house_owned(world.soul[r->mother].rec); }
     return n;
 }
-/* the emptiest spot closest to the middle, more or less */
-int free_plot() {
+int plot_land(int n);
+int site_done(int kind);
+int river_side(int n);
+int mill_luck(int n);
+/* the emptiest spot closest to the middle, more or less. A mill goes by the river if there is one */
+int free_plot(int kind) {
     int n,best=-1,score,most=9999;
     for (n=0;n<PLOTS;n++) {
-        if (world.plot[n].used&&plot_kind(n)!=PLOTASHES) { continue; }
-        score=abs_val(n%PLOTSWIDE*2-PLOTSWIDE+1)*3+abs_val(n/PLOTSWIDE-2)*9+rand_range(0,16);
+        if (plot_land(n)||(world.plot[n].used&&plot_kind(n)!=PLOTASHES)) { continue; }
+        score=abs_val(n%PLOTSWIDE*2-PLOTSWIDE+1)*3+abs_val(n/PLOTSWIDE-2)*9+rand_range(0,16)-(kind==PLOTMILL&&river_side(n)?200:0);
         if (score<most) { most=score;best=n; }
     }
     return best;
 }
 int build_plot(int kind,int owner,int brick) {
-    int n=free_plot();
+    int n=free_plot(kind);
     struct building *p;
     if (n<0) { return n; }
     p=&world.plot[n];mem_set(p,0,sizeof(*p));
@@ -118,6 +134,8 @@ int build_plot(int kind,int owner,int brick) {
     if (kind==PLOTHOUSE&&owner>RECYOU&&is_native(world.rec[owner].person.origin)) { p->style=KINDNATIVE*110+era_of(world.now);if (world.now<1850&&style_era(p->style)==1&&rand_range(0,1)) { p->style--; } }
     if (native_home(p->style)) { p->brick=0; }
     if (kind!=PLOTHOUSE) { name_shop(p,owner,world.now); }
+    /* four wagons of boards or it's mostly tarp */
+    if (world.yard.have[1]>=4) { world.yard.have[1]-=4; } else if (!brick) { p->shape-=20; }
     return n;
 }
 int brick_odds(int year) { return year<1800?3:year<1850?12:year<1880?28:45; }
@@ -128,7 +146,7 @@ int plots_burn(int first,int help) {
     const int way_x[4]={ 1,-1,0,0 },way_y[4]={ 0,0,1,-1 };
     for (n=0;n<PLOTS;n++) { hit[n]=0; }
     if (first<0||!world.plot[first].used||plot_kind(first)==PLOTASHES) { return 0; }
-    odds=(law_on(LAWWATCH)?20:32)+(rain<85?14:rain>120?-10:0);odds=odds*(100-help)/100;
+    odds=(law_on(LAWWATCH)?20:32)+(rain<85?14:rain>120?-10:0);odds=odds*(100-help)/100*(200-idea_help(13))/200*(site_done(5)?70:100)/100;
     list[count++]=first;hit[first]=1;
     for (at=0;at<count;at++) {
         x=list[at]%PLOTSWIDE;y=list[at]/PLOTSWIDE;
@@ -209,7 +227,7 @@ void shops_year(int year) {
         p->owner=i==NOBODY?0:rec_of(i);
         if (!plot_table[kind].shop) { continue; }
         if (i==NOBODY) { continue; }
-        p->cash=smaller(p->cash+3+world.soul[i].skill[job_skill(town.who[i].job)]/3+town_opinion(i)/10-rand_range(1,10),90);
+        p->cash=smaller(p->cash+3+world.soul[i].skill[job_skill(town.who[i].job)]/3+town_opinion(i)/10-rand_range(1,10)+(world.soul[i].ideas>>10&1)+(site_done(0)?1:0)+(kind==PLOTMILL?mill_luck(at):0),90);
         if (p->cash>40) { town.who[i].money+=3;p->cash-=3; }
         if (p->cash<-10) { shop_fails(at,year); }
     }
@@ -245,7 +263,7 @@ void plots_year(int year) {
         p=&world.plot[n];
         if (!p->used) { continue; }
         if (plot_kind(n)==PLOTASHES) { if (p->built<year-1) { mem_set(p,0,sizeof(*p)); } continue; }
-        i=spot_of(p->owner);
+        i=spot_of(p->owner);if (plot_kind(n)>PLOTASHES) { continue; }
         p->shape=keep_between(p->shape-rand_range(0,p->brick?2:4)+(i==NOBODY?-5:town.who[i].money>=10||world.soul[i].skill[SKILLWOOD]>=8?3:0),0,100);
         if (plot_kind(n)==PLOTHOUSE&&i==NOBODY&&p->owner) {
             int rec=p->owner;
@@ -271,7 +289,7 @@ void plots_year(int year) {
         if (at>=0) { world.plot[at].owner=world.soul[i].rec; }
         else { build_plot(PLOTHOUSE,world.soul[i].rec,rand_range(1,100)<=brick_odds(year)); }
     }
-    if (rand_range(1,100)<=5) {
+    if (rand_range(1,1000)<=50-idea_help(4)/5) {
         for (k=0,n=rand_range(0,PLOTS-1);k<PLOTS&&(!world.plot[n].used||plot_kind(n)==PLOTASHES);k++) { n=(n+1)%PLOTS; }
         i=world.plot[n].owner;k=plots_burn(n,0);
         if (k>0&&k<5) { deed_add(k==1?DEEDBURNED:DEEDBURNEDFEW,i,0,-1); }

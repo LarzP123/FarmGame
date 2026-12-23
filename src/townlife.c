@@ -288,7 +288,7 @@ void resident_dies(int i,int year,const char* why) {
     text[0]='\0';add_resident(text,i);text_add(text,why);text_add(text," Age ");text_add_int(text,resident_age(i,year));text_add(text,".");
     town_log(year,GRAY,text);
     world.fate=FATEDEAD;world.now=year;
-    party_town(PARTYFUNERAL,i,NOBODY,year,name_has(why,"cholera")?CAUSECHOLERA:name_has(why,"flu")?CAUSEFLU:name_has(why,"consumption")?CAUSELUNGS:name_has(why,"fever")||name_has(why,"smallpox")||name_has(why,"measles")||name_has(why,"typhoid")||name_has(why,"strangles")?CAUSEFEVER:name_has(why,"sleep")?CAUSEAGE:name_has(why,"hill")?CAUSEGUN:CAUSEACCIDENT);
+    party_town(PARTYFUNERAL,i,NOBODY,year,name_has(why,"cholera")?CAUSECHOLERA:name_has(why,"flu")?CAUSEFLU:name_has(why,"consumption")?CAUSELUNGS:name_has(why,"fever")||name_has(why,"smallpox")||name_has(why,"measles")||name_has(why,"typhoid")||name_has(why,"strangles")?CAUSEFEVER:name_has(why,"water")?CAUSELEAD:name_has(why,"sleep")?CAUSEAGE:name_has(why,"hill")?CAUSEGUN:CAUSEACCIDENT);
     resident_gone(i);
 }
 
@@ -391,7 +391,7 @@ void town_life_year(int year) {
         if (r->job==WORKGAMBLER) { r->money=bigger(r->money+rand_range(-9,10),0); }
         if (final_year_of_life(&r->person,year)) { resident_dies(n,year," passed away in their sleep."); }
         else if (resident_age(n,year)>=15&&rand_range(1,10000)<=35*catches(&r->person,HIDLUNGS)/100) { resident_dies(n,year," died of consumption."); }
-        else if (rand_range(1,1000)<=bigger(5+born_sick(&r->person)/2,1)) { resident_dies(n,year,resident_age(n,year)<12?" died of a fever.":" went through the ice on the river."); }
+        else if (rand_range(1,1000)<=bigger(5+born_sick(&r->person)/2,1)) { resident_dies(n,year,resident_age(n,year)<12?" died of a fever.":world.land.river?" went through the ice on the river.":" went through the ice on the pond."); }
         else if (resident_age(n,year)>=20&&r->spouse==NOBODY&&r->bond<3&&n!=town.mayor&&rand_range(1,300)<=2*hidden_sum(&r->person,HIDROAM)) {
             a=near_move(1);
             if (a>0) { moved_to(n,a);resident_gone(n); }
@@ -657,15 +657,21 @@ void town_debts(struct game* g) {
 #include "nearvisits.c"
 #include "culturevisits.c"
 #include "darkvisits.c"
+#include "landvisits.c"
+#include "deepvisits.c"
+#include "townvisits.c"
 #include "soulvisits.c"
 #include "tales.c"
 
 void mayor_visitors(struct game* g,int* ans);
+void home_wells_year(struct game* g);
+void deep_home_year(struct game* g);
 void town_year(struct game* g,int* ans) {
-    town_debts(g);shop_pay(g);mind_year(g);marriage_year(g);
+    town_debts(g);shop_pay(g);mind_year(g);marriage_year(g);home_wells_year(g);deep_home_year(g);
     if (farmer_age(g->year)>=18&&(world.mind.stress>=70||rand_range(1,100)<=15)&&mind_visit(g,ans)) { outcome_show(ans);return; }
     if (house.married&&life.trust==0&&rand_range(1,100)<=30&&divorce_talk(g,1,ans)) { outcome_show(ans);return; }
     if (town.mayor==TOWNYOU&&rand_range(1,100)<=45) { mayor_visitors(g,ans);outcome_show(ans);return; }
+    if (farmer_age(g->year)>=18&&land_visits(g,ans)) { outcome_show(ans);return; }
     if (farmer_age(g->year)>=18&&soul_visits(g,ans)) { outcome_show(ans);return; }
     if (farmer_age(g->year)>=18&&rand_range(1,100)<=50) { town_visits(g,ans);outcome_show(ans); }
 }

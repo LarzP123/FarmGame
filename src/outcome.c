@@ -37,7 +37,7 @@ void outcome_count(int* now) {
     struct farm *farm;
     int n,m;
     mem_set(now,0,sizeof(int)*OUTCOMEROWS);
-    now[0]=g->money;now[1]=labor.bonus;now[2]=life.carry+(house.evening==1?-8:house.evening>=4?-4:house.evening==2?2:0);
+    now[0]=g->money;now[1]=labor.bonus;now[2]=life.carry+evening_work();
     now[3]=labor.morale;now[4]=pay_steps[labor.pay];
     for (n=0;n<roster.count;n++) { if (roster.people[n].away) { now[6]++; } else { now[5]++; } }
     now[7]=labor.kid_count;now[8]=count_farms(g->farms);

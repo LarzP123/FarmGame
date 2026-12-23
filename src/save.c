@@ -547,7 +547,7 @@ void write_person(char* line,const struct person* p) {
     line_int(line,p->style);line_int(line,p->scar);line_int(line,p->sensitized);
     line_int(line,p->origin);line_int(line,p->quirks[0]);line_int(line,p->quirks[1]);
     line_int(line,p->illness);line_int(line,p->sick_until);line_int(line,p->mood);line_int(line,p->gene[0]);line_int(line,p->gene[1]);
-    line_int(line,p->hidden[0]);line_int(line,p->hidden[1]);line_int(line,p->mark);line_int(line,p->immune);
+    line_int(line,p->hidden[0]);line_int(line,p->hidden[1]);line_int(line,p->mark);line_int(line,p->immune);line_int(line,p->lead);line_int(line,p->dull);
 }
 
 #define BARNNUMBERS 17
@@ -637,7 +637,14 @@ void write_world(void* file,char* line) {
     write_rows(file,line,"PAPERS",(const int*)world.issue,ISSUEINTS,PAPERYEARS);
     write_rows(file,line,"TALES",(const int*)world.tale,TALEINTS,TALES);
     write_rows(file,line,"TOLD",world.told,30,TALEMOST/30);
+    write_ints(file,line,"LAND",(const int*)&world.land,LANDINTS);
     write_ints(file,line,"MIND",(const int*)&world.mind,MINDINTS);
+    write_rows(file,line,"IDEAS",(const int*)world.idea,IDEAINTS,IDEAS);write_rows(file,line,"BOOKS",(const int*)world.book,BOOKINTS,BOOKS);
+    write_rows(file,line,"YARD",world.yard.have,STUFFS,8);for (n=0;n<STUFFS;n++) { write_ints(file,line,"YARDPAST",world.yard.past[n],YARDYEARS); }
+    write_rows(file,line,"DEBTS",(const int*)world.debt,DEBTINTS,DEBTS);write_rows(file,line,"WORDS",(const int*)world.word,WORDINTS,WORDS);
+    write_rows(file,line,"SITES",(const int*)world.site,WORKSITEINTS,WORKSITES);write_rows(file,line,"PETS",(const int*)world.pet,PETINTS,PETS);
+    write_ints(file,line,"GANG",(const int*)&world.gang,GANGINTS);write_ints(file,line,"MINE",(const int*)&world.mine,SHAFTINTS);write_ints(file,line,"NIGHT",(const int*)&world.night,STRANGERINTS);write_ints(file,line,"DECREE",(const int*)&world.decree,DECREEINTS);
+    text_add(line,"PURSE");line_int(line,world.your_ideas);line_int(line,world.purse);line_int(line,world.failed);line_int(line,world.panic);line_int(line,world.yard.winter);line_int(line,world.yard.hungry);line_int(line,world.yard.cold);line_int(line,world.yard.wagons);line_int(line,world.yard.robbed);line_int(line,world.yard.hunger_year);line_int(line,world.your_talk);line_int(line,world.your_ride);write_line(file,line);
     text_add(line,"COUNTYSEAT");line_int(line,world.near_told);line_int(line,world.seat);line_int(line,world.bell);line_int(line,world.great_fire);line_int(line,world.great_size);line_int(line,world.left_church);line_int(line,world.paper_title);write_line(file,line);
 }
 
@@ -1253,7 +1260,7 @@ void read_person(struct reader* r,struct person* p,int year) {
     p->style=read_int(r);p->scar=read_int(r);p->sensitized=read_int(r);
     p->origin=read_int(r);p->quirks[0]=read_int(r);p->quirks[1]=read_int(r);
     p->illness=read_int(r);p->sick_until=read_int(r);p->mood=read_int(r);p->gene[0]=read_int(r);p->gene[1]=read_int(r);
-    p->hidden[0]=read_int(r);p->hidden[1]=read_int(r);p->mark=read_int(r);p->immune=read_int(r);
+    p->hidden[0]=read_int(r);p->hidden[1]=read_int(r);p->mark=read_int(r);p->immune=read_int(r);p->lead=read_under(r,101);p->dull=read_under(r,6);
     if (p->hidden[0]<0||p->hidden[0]>MASKGENE||p->hidden[1]<0||p->hidden[1]>MASKGENE) { r->broken=1; }
     if (p->mark<0||p->mark>=MARKS) { r->broken=1;p->mark=0; }
     if (p->gene[0]<0||p->gene[0]>MASKGENE||p->gene[1]<0||p->gene[1]>MASKGENE) { r->broken=1; }
@@ -1369,7 +1376,14 @@ void read_world(struct reader* r) {
     read_rows(r,"PAPERS",(int*)world.issue,ISSUEINTS,PAPERYEARS);
     read_rows(r,"TALES",(int*)world.tale,TALEINTS,TALES);
     read_rows(r,"TOLD",world.told,30,TALEMOST/30);
+    read_ints(r,"LAND",(int*)&world.land,LANDINTS);
     read_ints(r,"MIND",(int*)&world.mind,MINDINTS);
+    read_rows(r,"IDEAS",(int*)world.idea,IDEAINTS,IDEAS);read_rows(r,"BOOKS",(int*)world.book,BOOKINTS,BOOKS);
+    read_rows(r,"YARD",world.yard.have,STUFFS,8);for (n=0;n<STUFFS&&!r->broken;n++) { read_ints(r,"YARDPAST",world.yard.past[n],YARDYEARS); }
+    read_rows(r,"DEBTS",(int*)world.debt,DEBTINTS,DEBTS);read_rows(r,"WORDS",(int*)world.word,WORDINTS,WORDS);
+    read_rows(r,"SITES",(int*)world.site,WORKSITEINTS,WORKSITES);read_rows(r,"PETS",(int*)world.pet,PETINTS,PETS);
+    read_ints(r,"GANG",(int*)&world.gang,GANGINTS);read_ints(r,"MINE",(int*)&world.mine,SHAFTINTS);read_ints(r,"NIGHT",(int*)&world.night,STRANGERINTS);read_ints(r,"DECREE",(int*)&world.decree,DECREEINTS);
+    expect(r,"PURSE");world.your_ideas=read_int(r);world.purse=read_int(r);world.failed=read_int(r);world.panic=read_int(r);world.yard.winter=read_int(r);world.yard.hungry=read_int(r);world.yard.cold=read_int(r);world.yard.wagons=read_int(r);world.yard.robbed=read_int(r);world.yard.hunger_year=read_int(r);world.your_talk=read_int(r);world.your_ride=read_int(r);
     expect(r,"COUNTYSEAT");world.near_told=read_int(r);world.seat=read_under(r,NEARS);world.bell=read_under(r,NEARS);world.great_fire=read_int(r);world.great_size=read_int(r);world.left_church=read_under(r,2);world.paper_title=read_under(r,1000);
     if (!world_fine()) { r->broken=1;mem_set(&world,0,sizeof(world)); }
 }

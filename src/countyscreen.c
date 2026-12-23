@@ -1,6 +1,8 @@
 #ifndef COUNTYSCREEN
 #define COUNTYSCREEN
 
+#include "landscreen.c"
+
 /* The county from above, and the town from above */
 
 #define COUNTYX 30
@@ -19,6 +21,8 @@ void gui_county(int at) {
         x=COUNTYX+6+(n*97+31)%(COUNTYW-16);y=COUNTYY+8+(n*61+17)%(COUNTYH-18);
         for (k=0;k<5;k++) { gfx_hline(x+4-k,x+4+k,y+k,COLRGB(46,92,50)); }
     }
+    if (world.land.high==HIGHHILL||world.land.high==HIGHMOUNTAIN) { for (n=0;n<3;n++) { flat_peak(near_x(0)+(world.land.high_x?34:-34)+n*13-13,near_y(0)+(n%2?2:9),10,world.land.high==HIGHMOUNTAIN?17:10,world.land.high==HIGHMOUNTAIN?COLRGB(120,120,126):COLRGB(76,118,58)); } }
+    if (world.land.high==HIGHLAKE) { for (n=0;n<14;n++) { k=n<4?4-n:n>9?n-9:0;gfx_hline(near_x(0)+(world.land.high_x?20:-42)+k,near_x(0)+(world.land.high_x?42:-20)-k,near_y(0)-7+n,COLRGB(60,120,200)); } }
     for (n=0;n<NEARBENDS-1;n++) {
         for (k=0;k<6;k++) { gfx_line(COUNTYX+smaller(world.bends[n]*COUNTYW/100+k,COUNTYW-1),COUNTYY+n*COUNTYH/(NEARBENDS-1),COUNTYX+smaller(world.bends[n+1]*COUNTYW/100+k,COUNTYW-1),COUNTYY+(n+1)*COUNTYH/(NEARBENDS-1)-1,COLRGB(60,120,200)); }
     }
@@ -102,6 +106,15 @@ void building_text(char* t,int n) {
     const struct building *p=&world.plot[n];
     int kind=p->used-1;
     if (kind==PLOTASHES) { text_add(t,"It burned down in ");text_add_int(t,p->built);text_add(t,".");return; }
+    if (kind>PLOTASHES) {
+        const struct worksite *s=site_at(n)<0?NULL:&world.site[site_at(n)];
+        if (s==NULL) { return; }
+        if (s->used==SITESTATUE+1&&s->who) { text_add(t,"It's of ");add_record(t,s->who);text_add(t,". "); }
+        if (s->done) { text_add(t,"Finished in ");text_add_int(t,s->done);text_add(t," by ");add_record(t,s->boss);text_add(t,". ");text_add(t,site_table[s->used-1].does); }
+        else { text_add_int(t,s->share);text_add(t,"% done. Started in ");text_add_int(t,s->start);text_add(t,". ");add_record(t,s->boss);text_add(t,s->stuck?" is out of money and says it's supposed to look like that.":" is up on it right now."); }
+        if (s->hurt) { text_add(t," ");text_add_int(t,s->hurt);text_add(t," fell off it."); }
+        return;
+    }
     if (p->owner) { add_record(t,p->owner);text_add(t,". "); }
     if (kind==PLOTCHURCH) { text_add(t,p->sect?creed_table[world.sect[p->sect-1].creed].name:"Nobody's");text_add(t,", "); }
     else { text_add(t,look_names[style_kind(p->style)][style_era(p->style)]);text_add(t,", "); }
@@ -110,6 +123,7 @@ void building_text(char* t,int n) {
     text_add(t,p->shape>=70?". Good roof.":p->shape>=40?". It leans.":". Falling down.");
     if (p->closed&&kind!=PLOTCHURCH) { text_add(t," For sale since ");text_add_int(t,p->closed);text_add(t,"."); }
     else if (plot_table[kind].shop) { text_add(t,p->cash>=30?" The cash box is heavy.":p->cash>=8?" It pays the bills.":" The cash box is mostly buttons."); }
+    if (kind==PLOTMILL&&!p->closed) { text_add(t,river_side(n)?(weather.rain[home_area()]<80?" The river's too low to turn the wheel.":" The river turns the wheel for nothing."):" It goes when the wind does."); }
     if (p->yours) { text_add(t," Part of it is yours."); }
 }
 void building_page(struct game* g,int n,int* ans) {
@@ -126,7 +140,8 @@ void building_page(struct game* g,int n,int* ans) {
         print_text("\n=== ");print_text(name);print_text(" ===\n");print_text(t);print_text("\n");
         if (gfx_present()) {
             ui_screen(name,GOLD);gfx_rect_fill(UILEFT,UITOP-4,360,330,COLRGB(120,170,214));gfx_rect_fill(UILEFT,UITOP+256,360,70,COLRGB(104,146,80));gfx_rect_fill(UILEFT,UITOP+286,360,22,COLRGB(190,164,120));
-            draw_building(UILEFT+180,UITOP+278,p->used-1==PLOTCHURCH?5:6,p);
+            if (p->used-1==PLOTMILL&&river_side(n)) { gfx_rect_fill(river_side(n)<0?UILEFT:UILEFT+304,UITOP+272,56,54,WATERBLUE); }
+            draw_building(UILEFT+180-(p->used-1==PLOTMILL?river_side(n)*20:0),UITOP+278,p->used-1==PLOTCHURCH?5:6,p);
             y=gfx_draw_wrapped(410,UITOP,44,t,WHITE)+10;
             if (p->ran) { t[0]='\0';world_story(t,"@ went broke in here.",p->ran,0,XNOTHING,0);y=gfx_draw_wrapped(410,y,44,t,ORANGE)+10; }
             if (p->used-1==PLOTCHURCH&&p->sect) {
@@ -155,17 +170,17 @@ void building_page(struct game* g,int n,int* ans) {
     }
 }
 
+void goings_menu(struct game* g,int* ans);
 void streets_menu(struct game* g,int* ans) {
     int n,k,x,y,pick,kind,empty=0,brick=0,all=0;
     char t[300],name[80];
     for (;;) {
         gui_basic_utils(g->money,g->year);empty=brick=all=0;
         print_text("\n=== The streets ===\n1-Back\n");
-        if (gfx_present()) { ui_screen("The streets",GOLD);gfx_rect_fill(UILEFT,UITOP-4,740,390,COLRGB(104,146,80)); }
+        if (gfx_present()) { ui_screen("The streets",GOLD);draw_ground(); }
         for (n=0;n<PLOTS;n++) {
             const struct building *p=&world.plot[n];
-            x=UILEFT+n%PLOTSWIDE*61+34;y=UITOP+n/PLOTSWIDE*77+56;
-            if (gfx_present()&&n%PLOTSWIDE==0) { gfx_rect_fill(UILEFT,y+2,740,13,COLRGB(190,164,120)); }
+            x=STREETX(n%PLOTSWIDE);y=STREETY(n/PLOTSWIDE);
             if (!p->used) { continue; }
             kind=plot_kind(n);k=spot_of(p->owner);
             if (kind!=PLOTASHES) { all++;brick+=p->brick;empty+=!p->owner||p->closed; }
@@ -177,16 +192,21 @@ void streets_menu(struct game* g,int* ans) {
             if (p->yours) { gfx_rect(x-26,y-44,54,46,GOLD); }
             add_tip(x-24,y-40,52,44,name,t);add_hitbox(x-24,y-40,52,44,n+2);
         }
+        for (n=0;n<BRIDGES&&world.land.river;n++) { print_int(PLOTS+2+n);print_text("-");print_text(bridge_name(name,n));t[0]='\0';bridge_text(t,n);print_text(". ");print_text(t);print_text("\n"); }
+        print_int(PLOTS+BRIDGES+2);print_text("-Well water\n");print_int(PLOTS+BRIDGES+3);print_text("-What's going on\n");
         if (gfx_present()) {
             t[0]='\0';text_add_int(t,all);text_add(t," buildings. Brick: ");text_add_int(t,brick);text_add(t,". Empty: ");text_add_int(t,empty);text_add(t,".");
             if (world.great_fire) { text_add(t," The Great Fire of ");text_add_int(t,world.great_fire);text_add(t," took ");text_add_int(t,world.great_size);text_add(t,"."); }
             gfx_draw_raw(UILEFT,460,t,WHITE);
             gfx_draw_raw(UILEFT,476,"Point at a building to see whose it is. Click it to go in. A new one looks like the town does.",GRAY);
             gfx_draw_raw(UILEFT,490,"Fire goes from wood to wood, and mostly stops at brick.",GRAY);
-            add_button(UILEFT,524,140,30,"Back",1,0,0);
+            add_button(UILEFT,524,140,30,"Back",1,0,0);add_button(UILEFT+156,524,160,30,"Well water",PLOTS+BRIDGES+2,0,0);add_button(UILEFT+332,524,200,30,"What's going on",PLOTS+BRIDGES+3,0,0);
         }
-        pick=wait_for_pick("Whose door? ",PLOTS+1,ans);
+        pick=wait_for_pick("Whose door? ",PLOTS+BRIDGES+3,ans);
+        if (pick==PLOTS+BRIDGES+3) { goings_menu(g,ans);continue; }
         if (pick==1) { return; }
+        if (pick==PLOTS+BRIDGES+2) { water_menu(g,ans);continue; }
+        if (pick>=PLOTS+2) { if (world.land.river) { bridge_page(g,pick-PLOTS-2,ans); } continue; }
         if (world.plot[pick-2].used) { building_page(g,pick-2,ans); }
     }
 }

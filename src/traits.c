@@ -140,7 +140,8 @@ const struct quirk quirk_table[QUIRKCOUNT]={
 
 /* ─── being sick, and how people feel ───────────────────────────── */
 
-#define ILLNESSES 16
+#define ILLNESSES 17
+#define ILLLEAD 16
 #define ILLPICKS 7     /* the ones anybody can get any year. The rest need a reason */
 #define ILLSHOT 9
 struct illness {
@@ -166,7 +167,8 @@ const struct illness illness_table[ILLNESSES]={
     { "Scarlet fever",35,1,0,"Red all over and mad about it." },
     { "Typhoid",25,1,0,"Somebody's well was too close to somebody's outhouse." },
     { "The strangles",30,1,0,"A sore throat that means it." },
-    { "The hiccups",85,1,0,"Nine weeks now. They've tried everything, including the pond." }
+    { "The hiccups",85,1,0,"Nine weeks now. They've tried everything, including the pond." },
+    { "Lead colic",45,2,0,"A bellyache, shaky hands and a blue line on the gums. It's in the water." }
 };
 
 #define MOODLOW 30     /* under this they do less and think about leaving */

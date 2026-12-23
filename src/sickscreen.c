@@ -26,13 +26,13 @@ void sick_menu(struct game* g,int* ans) {
         gfx_draw_raw(UILEFT,UITOP,t,info->color);
         /* the town: four rows of houses, the river on top and your farm at the end of the road */
         gfx_rect_fill(UILEFT,UITOP+14,340,150,COLRGB(24,54,24));
-        gfx_rect_fill(UILEFT,UITOP+14,340,12,BLUE);gfx_rect_fill(UILEFT,UITOP+88,340,5,BROWN);
+        if (world.land.river) { gfx_rect_fill(UILEFT,UITOP+14,340,12,BLUE); } gfx_rect_fill(UILEFT,UITOP+88,340,5,BROWN);
         for (n=0;n<TOWNSPOTS;n++) { sick_house(UILEFT+8+(n%LOTSWIDE)*26,UITOP+(n/LOTSWIDE<2?32:36)+(n/LOTSWIDE)*30,sick.house[n]); }
         sick_house(UILEFT+308,UITOP+66,sick.home);gfx_draw_raw(UILEFT+302,UITOP+54,"You",GOLD);
         gfx_rect_fill(UILEFT,UITOP+171,8,8,COLRGB(200,190,170));gfx_draw_raw(UILEFT+12,UITOP+171,"Fine",WHITE);
         gfx_rect_fill(UILEFT+60,UITOP+171,8,8,ORANGE);gfx_draw_raw(UILEFT+72,UITOP+171,"Sick",WHITE);
         gfx_rect_fill(UILEFT+120,UITOP+171,8,8,RED);gfx_draw_raw(UILEFT+132,UITOP+171,"Somebody died",WHITE);
-        gfx_draw_raw(UILEFT+252,UITOP+171,"River on top",BLUE);
+        if (world.land.river) { gfx_draw_raw(UILEFT+252,UITOP+171,"River on top",BLUE); }
         /* how it went */
         line[0]=info->color;
         gfx_draw_raw(430,UITOP,"People sick, by week",WHITE);

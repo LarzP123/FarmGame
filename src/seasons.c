@@ -60,6 +60,7 @@ void ground_year(struct game* g) {
         int i=f->name-'A',crop=f->current_crop;
         int water=wetness[i]+(weather.rain[home_area()]-90)/3+(crop==FARMRESTING?20:4-4*(crop%4))+(i==0?dig_well():0);
         wetness[i]=keep_between(water,0,100);
+        if ((world.your_ideas>>3&1)&&(g->year+i)%3==0) { add_mineral(f,0,1); } /* you turn the fields */
         if (water<15&&crop!=FARMRESTING) { add_mineral(f,0,-1);add_early_news("Dust stripped nitrogen from dry fields. Rest them to recover moisture."); }
     }
 }

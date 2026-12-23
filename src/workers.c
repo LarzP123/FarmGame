@@ -213,8 +213,11 @@ struct household house;
 int wild_harvest();
 int wild_chores();
 int mind_harvest();
+int water_harvest();
+/* what you did last night does to the harvest */
+int evening_work(void) { return house.evening==1?-8:house.evening>=4?-4:house.evening==2?2:0; }
 int planned_work_bonus(void) {
-    return life.carry+law_harvest()+neighbor_help()+tool_help()+wild_harvest()-wild_chores()+mind_harvest()+house.helper*6-(house.evening==1?8:house.evening>=4?4:0)+(house.evening==2?2:0);
+    return life.carry+law_harvest()+neighbor_help()+tool_help()+wild_harvest()-wild_chores()+mind_harvest()+water_harvest()+house.helper*6+evening_work();
 }
 const char* spouse_role(void) { return "Wife"; }
 const char* farmer_name(void) { return life.heir<0?"You":kid_names[life.heir]; }
@@ -355,7 +358,7 @@ int family_name(int origin) {
 
 /* a kid's personality comes out of their genes, with some luck. Two calm parents don't usually get a little devil */
 int born_personality(const struct person* p) {
-    int odds[KIDTRAITS],n,total=0,temper=hidden_sum(p,HIDTEMPER),cheer=hidden_sum(p,HIDCHEER),roam=hidden_sum(p,HIDROAM),wits=gene_sum(p,GENEWITS);
+    int odds[KIDTRAITS],n,total=0,temper=hidden_sum(p,HIDTEMPER),cheer=hidden_sum(p,HIDCHEER),roam=hidden_sum(p,HIDROAM),wits=bigger(gene_sum(p,GENEWITS)-p->dull,0);
     odds[TRAITHARD]=4+gene_sum(p,GENEHARDY)*5;odds[TRAITLAZY]=4+(6-gene_sum(p,GENEHARDY))*4;
     odds[TRAITCLEVER]=2+wits*wits*2;odds[TRAITBOOKISH]=2+wits*wits*2;
     odds[TRAITRESTLESS]=2+roam*roam*2;odds[TRAITHOMEBODY]=2+(6-roam)*(6-roam)*2;

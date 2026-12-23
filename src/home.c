@@ -55,6 +55,7 @@ int roll_home() { return rand_range(1,100)<=10?rand_range(USHOMES,HOMES-1):rand_
 int home_area() { return home_table[home_pick].area; }
 
 /* what shipping costs from here, in percent of what it costs from Ohio */
-int home_freight() { return 100+home_table[home_pick].far*FARFREIGHT; }
+int land_freight();
+int home_freight() { return 100+land_freight()+home_table[home_pick].far*FARFREIGHT; }
 
 #endif

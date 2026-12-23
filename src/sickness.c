@@ -122,7 +122,7 @@ int sick_near(const struct patient* a,const struct patient* b,int way) {
         const struct soul *s=&world.soul[a->spot],*q=&world.soul[b->spot];
         near+=(s->faith&&s->faith==q->faith?1:0)+(s->club&&s->club==q->club?2:0)+(town.who[a->spot].pal==b->spot?4:0)-(town.who[a->spot].foe==b->spot?near-1:0);
     }
-    if (way==WAYWATER&&a->lot/LOTSWIDE==0&&b->lot/LOTSWIDE==0) { near+=6; }
+    if (way==WAYWATER&&world.land.river&&a->lot/LOTSWIDE==0&&b->lot/LOTSWIDE==0) { near+=6; }
     return near;
 }
 
@@ -215,7 +215,7 @@ void sickness_year(struct game* g,int year,int* ans) {
     }
     kind=sick_comes(year);if (kind<0) { return; }
     info=&sick_table[kind];force=epidemic(year)!=0;
-    by=year>=1855&&rand_range(1,10)<=6?2:rand_range(1,info->river+info->road)<=info->river?0:1;
+    by=year>=1855&&rand_range(1,10)<=6?2:rand_range(1,info->river+info->road)<=info->river&&world.land.river?0:1;
     find_patients(year,g!=NULL);
     for (n=0,open=0,total=0;n<patient_count;n++) { if (!patients[n].sort) { total++;open+=!is_safe(patients[n].who,kind); } }
     open=open*100/bigger(total,1);if (open<12&&!force) { return; } /* it came and went and nobody noticed */
@@ -227,6 +227,13 @@ void sickness_year(struct game* g,int year,int* ans) {
         if (!p->sort) { sick.house[p->lot]=1; }
         if (is_safe(p->who,kind)) { p->state=-1; }
         p->danger=catches(p->who,sick_gene(kind))*(p->sort?farm:law_on(LAWDOCTOR)?85:100)/100;
+        /* it doesn't get down into a deep well, and it doesn't come out of a faucet much */
+        if (info->way==WAYWATER&&(p->sort?world.land.well_deep>8:world.land.pipes)) { p->danger/=2; }
+        if (info->way==WAYWATER) { p->danger=p->danger*(200-idea_help(1))/200; }
+        /* you and yours do whatever you believe */
+        if (p->sort) { p->danger=p->danger*(info->way==WAYWATER&&(world.your_ideas>>1&1)?50:100)/100*(kind==SICKPOX&&(world.your_ideas>>5&1)?25:100)/100*(100+(world.your_ideas>>15&1)*20+(world.your_ideas>>16&1)*12)/100; }
+        if (kind==SICKPOX) { p->danger=p->danger*(200-idea_help(5))/200; }
+        if (!p->sort) { p->danger=p->danger*(100+(world.soul[p->spot].ideas>>15&1)*20+(world.soul[p->spot].ideas>>16&1)*12)/100; }
         if (info->way==WAYSCHOOL&&!p->young) { p->danger=p->danger*6/10; }
     }
     /* two people get off the boat with it, or shake hands with whoever did. After that it's on its own */
@@ -292,6 +299,18 @@ void sickness_year(struct game* g,int year,int* ans) {
         }
     }
     if (g!=NULL) { sick_home_deaths(g,kind,ans); }
+}
+
+/* everybody at your place drinks it too */
+void home_wells_year(struct game* g) {
+    int n,level=home_water(WATERLEAD);
+    find_patients(g->year,1);
+    for (n=0;n<patient_count;n++) {
+        struct patient *p=&patients[n];
+        if (!p->sort) { continue; }
+        lead_year(p->who,level,g->year);
+        if (p->who->lead>=LEADSHAKES&&!is_sick(p->who,g->year+1)&&rand_range(1,100)<=20) { p->who->illness=ILLLEAD;p->who->sick_until=g->year+illness_table[ILLLEAD].years; }
+    }
 }
 
 #endif

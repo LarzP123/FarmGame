@@ -430,7 +430,14 @@ Every year each of the 8 parts of the country gets its own rain, and the Pacific
   season. Shops have a name and an owner, and a broke one has a FOR SALE sign on it until somebody buys it.
 - Churches are Catholic, Lutheran, Anglican, Presbyterian, Baptist or made up here (`src/beliefs.c`). If your wife is done with you, the
   judge can end it, unless your church says there's no such thing (`src/divorce.c`).
-- Stories go on for years (`src/tales.c`). Every step is a row in `src/talebook1.c` to `src/talebook9.c`, with real people and shops in it,
+- The town sits on real ground (`src/land.c`): usually a river with bridges that wear out and once in a while fall in, and now and then a
+  hill, a mountain, a lake or a swamp. Wells have whatever is under them in the water, and lead makes people tired, cross and slow.
+- The town makes 16 things out of each other in the yard (`src/yard.c`): trees into boards, hides into shoes, grain into flour and whiskey. Every house has a pantry, and then it's winter.
+- What people know (`src/ideas.c`) goes from friend to friend, gets written down in books and gets forgotten. Some of it isn't true, and that changes every game.
+- People owe each other money (`src/owes.c`). When one can't pay, the next one might not either.
+- What people do turns into words (`src/lingo.c`).
+- The town builds big things (`src/works.c`), digs a mine (`src/minetown.c`), keeps too many cats (`src/pets.c`), gets robbed by people it knows (`src/outlaws.c`), and once in a while somebody in it doesn't get older (`src/night.c`). The mayor puts up signs about it (`src/orders.c`).
+- Stories go on for years (`src/tales.c`). Every step is a row in `src/talebook1.c` to `src/talebook11.c`, with real people and shops in it,
   and what you pick decides which one comes back later. The town has them without you too, starting in 1750.
 - Votes on the council follow what people are like, and kids can get a feud from their parents.
 - Some men have a mustache worth looking at, by year and where they're from (`stache_of` in `src/portraits.c`).

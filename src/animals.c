@@ -165,7 +165,7 @@ void next_season(struct game* g) {
     int n,feed=0;
     char t[120];
     if (life.season<3) {
-        life.carry=planned_work_bonus()-house.helper*6;
+        life.carry=keep_between(life.carry+evening_work(),-60,30); /* the rest of the bonus gets added at the harvest */
         house.evening=0;
     }
     life.season++;life.sold=0;

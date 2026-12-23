@@ -68,6 +68,9 @@ struct soul {
     int club;                /* one more than its spot, or 0 */
     int love;                /* the record of somebody they never told */
     int faith;               /* one more than their church, or 0 */
+    int ideas;               /* a bit for everything in ideas.c they believe */
+    int pantry;              /* months of food in the house */
+    int rot;                 /* a cut that went bad, 0 to 100 */
 };
 #define SOULINTS ((int)(sizeof(struct soul)/sizeof(int)))
 #define FATEHERE 0
@@ -119,6 +122,22 @@ struct world {
     int paper_title;         /* what the paper's called now, or 0 */
     struct ghost ghost[GHOSTS];
     struct scheme scheme[SCHEMES];
+    struct land land;
+    struct idea idea[IDEAS];
+    int your_ride;           /* the last year you sat in a ditch looking for robbers */
+    int your_talk;           /* the last year you stood on the barrel */
+    int your_ideas;          /* a bit for each one you know */
+    struct book book[BOOKS];
+    struct yard yard;
+    struct debt debt[DEBTS];
+    int purse,failed,panic;  /* what people paid you back since you looked, how many couldn't pay this year, and the year of the last panic */
+    struct coined word[WORDS];
+    struct worksite site[WORKSITES];
+    struct gang gang;
+    struct shaft mine;
+    struct pet pet[PETS];
+    struct stranger night;
+    struct decree decree;
     int great_fire,great_size; /* the year of the last big one, and how many buildings it took */
 };
 struct world world;
