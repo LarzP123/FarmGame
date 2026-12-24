@@ -334,7 +334,7 @@ int gui_year_summary(struct this_year* summary,int x,int y,int max_y,int chars) 
 
     if (summary->news_count>0) {
         gfx_draw_string(x,y,"News",WHITE);y+=14;
-        for (n=0;n<summary->news_count&&y<max_y-80;n++) {
+        for (n=0;n<summary->news_count&&y+26+12*wrapped_lines(summary->news[n].text,chars)<=max_y-60;n++) {
             /* dark blue is hard to read on black */
             gfx_draw_string(x,y,summary->news[n].name,(summary->news[n].color==BLUE)?CYAN:summary->news[n].color);y+=12;
             y=gfx_draw_wrapped(x+8,y,chars,summary->news[n].text,WHITE)+2;

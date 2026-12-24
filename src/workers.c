@@ -181,7 +181,6 @@ struct labor {
     int drafted;      /* tenths of hands away in the army. Come back when the war's over */
     int work;         /* percent of a full crew's work your farms get this year */
     int bonus;        /* percent more or less the farms get done this year from events */
-    int more_kids;    /* 1: you'd like more kids */
     int farm_age;     /* family plan, overridden on each child's profile */
     int school_year;  /* when the school board sends its reminder */
     int bunkhouse;
@@ -267,8 +266,10 @@ int crew_space(void) {
     return bigger(0,spaces);
 }
 
+int dad_works(void) { return life.dad_hand&&hand_index(life.dad_hand-1)>=0; }
 void add_hand_name(char* text,int id) {
     int i,origin=life.applicant.origin;
+    if (life.dad_hand&&id+1==life.dad_hand) { text_add(text,"Dad");return; }
     for (i=0;i<roster.count;i++) {
         if (roster.people[i].id==id) { origin=roster.people[i].person.origin;break; }
     }
@@ -421,8 +422,18 @@ int kid_tenths(const struct kid* kid,int year) {
     return (tenths*work_share(&kid->person,year)+50)/100;
 }
 
+#define PARENTWORKS 66 /* too old to hire after this */
+/* what your parents get done when they live with you */
+int parent_tenths(int year) {
+    int n,age,total=0;
+    for (n=0;n<2;n++) {
+        age=year-life.parent[n].born;
+        if (life.roomers&(1<<n)) { total+=((age<60?7:age<70?4:age<80?2:1)*work_share(&life.parent[n],year)+50)/100; }
+    }
+    return total;
+}
 int family_tenths(int year) {
-    int n,total=0;
+    int n,total=parent_tenths(year);
     for (n=0;n<labor.kid_count;n++) { total+=kid_tenths(&labor.kids[n],year); }
     return total;
 }
@@ -437,9 +448,10 @@ int mother_age(int year) { return year-life.town[house.partner].person.born; }
 
 int family_chance(int year) {
     int age=mother_age(year),chance;
-    if (!house.married||!labor.more_kids||!crew_space()||labor.kid_count>=MAXKIDS||
+    if (!house.married||!crew_space()||labor.kid_count>=MAXKIDS||
         labor.baby_due||age<18||age>=45||farmer_age(year)<18) { return 0; }
-    chance=3+house.bond*4+life.trust*4+(this_year.evening==2?9:0);
+    /* two people who can't stand each other don't have many. Two who can't leave each other alone have a lot */
+    chance=1+house.bond*6+life.trust*3+(this_year.evening==2?10:0);
     if (age>=35) { chance=chance*(46-age)/12; }
     return chance*big_family(&life.town[house.partner].person)/100;
 }
@@ -458,7 +470,7 @@ void marry_contact(int i) {
     kin_wife(i,history_year);
     life.wife=life.town[i].person;
     house.partner=i;house.married=1;house.bond=bigger(life.town[i].bond,3);
-    life.town[i].bond=house.bond;life.trust=3;life.last_supper=history_year;life.widowed=0;labor.more_kids=1;
+    life.town[i].bond=house.bond;life.trust=3;life.last_supper=history_year;life.widowed=0;
 }
 
 /* food and clothes for the kids at home, and college for the ones away. Dollars at town prices */
@@ -468,6 +480,7 @@ int family_cost() {
         if (labor.kids[n].status==KIDHOME) { hundredths+=KIDCOST; }
         if (labor.kids[n].status==KIDCOLLEGE) { dollars+=TUITION; }
     }
+    hundredths+=KIDCOST*((life.roomers&1)+((life.roomers>>1)&1));
     if (labor.farmer==FARMERTHRIFTY) { hundredths=hundredths*3/4; }
     return town_dollars(hundredths)/100+town_dollars(dollars);
 }
@@ -522,6 +535,35 @@ int planned_coverage(int needed,int year,int extra) {
     return smaller(100,per_hundred(owner_work(year)+family_tenths(year)+bigger(crew_tenths(year)+extra,0),bigger(1,needed)));
 }
 
+/*
+How much of a full harvest that much work brings in, both out of 1000. Two people get more done than one twice, since
+somebody can hold the other end. After about half a crew every new worker adds less than the last one, a full crew gets
+all of it, and past that they mostly get in each other's way.
+*/
+#define CREWMOST 1390
+int crew_curve_made(int work) {
+    int t=keep_between(work,0,CREWMOST),square=t*t/1000;
+    return (857*t+551*square-408*(square*t/1000))/1000;
+}
+/* what one more worker's worth of work adds, at that point on the curve */
+int crew_curve_next(int work) {
+    int t=keep_between(work,0,CREWMOST);
+    return 857+1102*t/1000-1224*(t*t/1000)/1000;
+}
+int work_there_is(int year,int extra) { return owner_work(year)+family_tenths(year)+bigger(crew_tenths(year)+extra,0); }
+/* percent of a full harvest */
+int crew_made(int needed,int year,int extra) { return (crew_curve_made(work_there_is(year,extra)*1000/bigger(1,needed))+5)/10; }
+
+/* how many farms there's anybody to plant. A farm needs a bit more than half the workers it could use, and you can always
+do one by yourself */
+int farms_with_crew(struct items* items,int year,int extra) {
+    int need=hands_a_farm(items)*10;
+    return bigger(1,(2*work_there_is(year,extra)+need)/(2*need));
+}
+int farms_you_can_plant(struct items* items,int year) { return farms_with_crew(items,year,0); }
+/* farms with something growing on them. Nobody works on an empty one */
+int farms_planted(struct farm* farms) { int n=0;for (;farms!=NULL;farms=farms->next_farm) { n+=farms->current_crop!=FARMRESTING; } return n; }
+
 #define QUIRKHARVESTMAX 8 /* the most everybody's quirks can add to the harvest, or take off */
 #define QUIRKMORALEMAX 8
 
@@ -569,8 +611,8 @@ int crew_output(int coverage,int year,int bonus,int hired) {
 }
 
 int forecast_work(struct items* items,int farms,int year,int extra) {
-    int needed=hands_a_farm(items)*10*farms;
-    return crew_output(planned_coverage(needed,year,extra),year,planned_work_bonus()+roster.visit_bonus,labor.hired+extra);
+    int needed=hands_a_farm(items)*10*smaller(farms,farms_with_crew(items,year,extra));
+    return crew_output(crew_made(needed,year,extra),year,planned_work_bonus()+roster.visit_bonus,labor.hired+extra);
 }
 
 /* what you pay a hand a year, hundredths of a dollar at 1800 prices */
@@ -608,7 +650,7 @@ void labor_defaults(int kids) {
     labor.black=80;labor.farm_value=100;
     labor.per_farm=HANDSAFARM;
     labor.work=OWNERWORK*10/HANDSAFARM;
-    labor.more_kids=1;
+    
     labor.wave=rand_range(50,150);
     for (n=0;n<kids;n++) { add_kid(1800-rand_range(0,6)); }
 }
@@ -617,9 +659,9 @@ void labor_start() {
     labor_defaults(0);
     { int i;for(i=0;i<26;i++) { wetness[i]=60; } }
     mem_set(&house,0,sizeof(house));
-    roster.next=rand_range(0,HANDNAMES-1);
+    roster.next=next_hand_id(rand_range(0,HANDNAMES-1));
     new_applicant(roster.next,1800);
-    labor.more_kids=0;
+    
 }
 
 #endif

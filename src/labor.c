@@ -31,7 +31,7 @@ The events about slavery are told plainly. There's no way to own anyone, and not
 #define PLACEWEST 1
 #define PLACEGOLD 2
 #define PLACEWAR 3
-#define KIDPLACES 13
+#define KIDPLACES 14
 
 struct kid_place {
     const char* went;   /* "Ezekiel moved to town to work at the mill." */
@@ -54,7 +54,8 @@ const struct kid_place kid_places[KIDPLACES]={
     { "ran off with a traveling circus.","from the circus.",1800,LASTYEAR,PLACEANY },
     { "moved to the big city back east.","from back east.",1800,LASTYEAR,PLACEANY },
     { "went to work on a riverboat.","from the river.",1811,LASTYEAR,PLACEANY },
-    { "got a job building motor cars in a big factory.","from the motor car factory.",1908,LASTYEAR,PLACEANY }
+    { "got a job building motor cars in a big factory.","from the motor car factory.",1908,LASTYEAR,PLACEANY },
+    { "went to pour drinks at a bar in the next town.","from the bar.",1800,LASTYEAR,PLACEANY }
 };
 
 #define CREWEVENTS 17
@@ -305,14 +306,17 @@ int place_ok(int place,int year) {
     }
 }
 
+/* girls get married, teach, tend bar or go live with an aunt. Everything else is for the boys */
+#define KIDBAR 13
 int pick_place(const struct kid* kid,int year) {
     int place,tries;
-    for (tries=0;tries<30;tries++) {
+    for (tries=0;tries<60;tries++) {
         place=rand_range(0,KIDPLACES-1);
+        if (kid->person.female?place!=1&&place!=7&&place!=10&&place!=KIDBAR:place==KIDBAR) { continue; }
         if (kid->trait==TRAITRESTLESS&&tries<10&&place!=2&&place!=3&&place!=5&&place!=9) { continue; }
         if (place_ok(place,year)) { return place; }
     }
-    return 0;
+    return 1;
 }
 
 void kid_news(struct game* game,const char* name,unsigned int color,const char* text,int* ans) {
@@ -373,7 +377,7 @@ void sick_child(struct game* game,struct kid* kid,int* ans) {
 #include "kinship.c"
 #include "townlife.c"
 #include "sickness.c"
-#include "townvote.c"
+#include "mayor.c"
 #include "barnyear.c"
 
 /* one kid's year. Returns 1 if there was news */
@@ -922,7 +926,7 @@ void labor_year(struct game* game,int* ans) {
     family_year(game,ans);
     outcome_show(ans);
     if (life.line_ended) { return; }
-    if (life.dad&&life.generation==0&&farmer_age(game->year)>=20&&farmer_age(game->year)<30&&rand_range(1,4)<=life.dad) {
+    if (life.dad&&life.generation==0&&!turn_events&&farmer_age(game->year)>=20&&farmer_age(game->year)<30&&rand_range(1,4)<=life.dad) {
         if (!house.bond) {
             struct event_info e;
             const char* options[]={ "Have supper together","Maybe another time" };
@@ -937,7 +941,7 @@ void labor_year(struct game* game,int* ans) {
         } else { labor.bonus+=3;remember_home("Father came by to mend the fence. +3% harvest.",GOLD); }
     }
     outcome_show(ans);
-    native_visit(game,ans);
+    if (!turn_events) { native_visit(game,ans); }
     outcome_show(ans);
     war_year(game,ans);
     outcome_show(ans);
@@ -950,18 +954,19 @@ void labor_year(struct game* game,int* ans) {
     if (life.line_ended) { return; }
     family_events(game,ans);
     outcome_show(ans);
-    animal_fair(game,ans);
+    if (turn_open(TURNFARM)) { animal_fair(game,ans); }
     outcome_show(ans);
-    land_fever(game,ans);
+    if (!turn_events) { land_fever(game,ans); }
     outcome_show(ans);
     if (life.line_ended) { return; }
     needed=crew_needed(count_farms(game->farms));
     labor.wanted=bigger(needed-owner_work(game->year)-family_tenths(game->year),0);
+    needed=crew_needed(bigger(1,farms_planted(game->farms)));
     staffed=planned_coverage(needed,game->year,0);
     if (labor.hired) { labor.morale=keep_between((labor.morale*2+morale_target(staffed,game->year))/3,0,100); }
 
-    if (labor.morale<35&&labor.hired>=10&&game->year-labor.threat_year>=2&&rand_range(1,100)<=70) { ask_threat(game,ans); }
-    else if (labor.hired&&rand_range(1,100)<=45) {
+    if (labor.morale<35&&labor.hired>=10&&game->year-labor.threat_year>=2&&rand_range(1,100)<=70&&!turn_events) { ask_threat(game,ans); }
+    else if (labor.hired&&rand_range(1,100)<=45&&turn_open(TURNFARM)) {
         event=pick_crew_event(game);
         if (event>=0) { run_crew_event(game,event,ans); }
     }
@@ -987,7 +992,7 @@ void labor_year(struct game* game,int* ans) {
     }
 
     book_rest("The crew");
-    labor.work=crew_output(planned_coverage(needed,game->year,0),game->year,labor.bonus,labor.hired);
+    labor.work=crew_output(crew_made(needed,game->year,0),game->year,labor.bonus,labor.hired);
     this_year.bonds=crew_bonds(game->year);
     work_percent=labor.work;
     labor_record(game->year);

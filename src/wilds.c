@@ -37,7 +37,10 @@ const struct wild_info wild_table[WILDS]={
     { "Crows", { WILDMICE,WILDHOPPERS,WILDGRASS },90,40,40,COLRGB(120,110,200),"They know which day you plant." }
 };
 /* End comma spacing override */
-const char* rule_words[3]={ "Leave them alone","Hunt them","Look after them" };
+
+/* what one of them is worth in the pantry, in portions, and how many you get in a good year */
+int wild_meat(int kind) { return kind==WILDBUFFALO?9:kind==WILDDEER?4:kind==WILDBEARS?5:kind==WILDBEAVER||kind==WILDRABBITS||kind==WILDFISH||kind==WILDPIGEONS; }
+int wild_most(int kind) { return kind==WILDBUFFALO||kind==WILDBEARS?2:kind==WILDDEER?4:kind==WILDWOLVES||kind==WILDFOXES||kind==WILDBEAVER?6:14; }
 
 /* 0 when nobody lived out here, 100 when it's all farms */
 int settled(int year) { return keep_between((year-1782)*7/8,0,100); }
@@ -91,7 +94,11 @@ void wild_year(int year) {
         if (n==WILDHOPPERS) { food=food*keep_between(230-rain*3/2,30,190)/100; }
         if (n==WILDPIGEONS&&was[n]<170) { food=0; } /* a few of them don't know what to do */
         for (k=0,eaten=0;k<WILDS;k++) { if (k>=WILDWOLVES&&k!=WILDBEES&&k!=WILDCROWS&&k!=WILDHOPPERS&&wild_eats(k,n)) { eaten+=was[k]/(k==WILDBEARS?160:60); } }
-        if (w->rule[n]==RULEHUNT) { take+=14; }
+        w->bag[n]=0;
+        if (w->rule[n]==RULEHUNT) {
+            take+=14;w->bag[n]=wild_most(n)*was[n]*rand_range(70,130)/60000;
+            life.meat=smaller(life.meat+w->bag[n]*wild_meat(n),100);
+        }
         if (w->rule[n]==RULEKEEP) { take=take/2;food+=80; }
         change=was[n]*wild_table[n].grows/100*keep_between(food-was[n],-900,900)/1000-was[n]*(eaten+take)/100+was[n]*rand_range(-7,7)/100;
         w->now[n]=keep_between(was[n]+change,wild_table[n].least,1000);

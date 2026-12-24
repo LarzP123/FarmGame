@@ -8,7 +8,7 @@ The Workers screens. The Town menu has a Workers button, and so do the tabs.
 - Crew: how many hands the farms need, who's doing the work, what you pay, morale, and why hands came to town or left.
 - Family: your kids, how old they are, what they're like and what they do.
 - Wages: the going wage and what you pay over the years, and how many hands worked your farms.
-Pay Less and Pay More change what you pay. More Kids? and School? switch those on and off.
+Pay Less and Pay More change what you pay. Your wife opens the page about her.
 */
 
 #define WORKERSVIEWS 3
@@ -22,11 +22,11 @@ Pay Less and Pay More change what you pay. More Kids? and School? switch those o
 #define WORKERSOPTIONS 8
 #define CREWLINES 30
 
-const char* workers_labels[WORKERSOPTIONS]={ "Back","Crew","Family","Wages","Pay Less","Pay More","More Kids?","School & work" };
+const char* workers_labels[WORKERSOPTIONS]={ "Back","Crew","Family","Wages","Pay Less","Pay More","Your wife","School & work" };
 
 const char* kid_where[KIDPLACES]={
     "At the mill","Down the road","Out west","In California","In the army","At sea","On the railroad",
-    "Teaching school","Pie shop","With the circus","Back east","On a riverboat","At the car factory"
+    "Teaching school","Pie shop","With the circus","Back east","On a riverboat","At the car factory","At a tavern"
 };
 
 /* "2.5" for 25 tenths of a hand */
@@ -71,13 +71,13 @@ int crew_line(struct game* game,int line,char* text,unsigned int* color) {
         return 1;
     }
     if (line==row++) {
-        text_add(text,"Kids cover ");text_add_tenths(text,family_tenths(year));text_add(text," jobs. Hired workers cover ");
+        text_add(text,"Your family covers ");text_add_tenths(text,family_tenths(year));text_add(text," jobs. Hired workers cover ");
         text_add_int(text,hired_hands());text_add(text,". Payroll $");text_add_int(text,wage_bill(labor.hired));text_add(text,".");
         return 1;
     }
     if (line==row++) {
         if (short_by>0) {
-            text_add(text,"Uncovered jobs ");text_add_tenths(text,short_by);
+            text_add_tenths(text,short_by);text_add(text," jobs have nobody doing them");
             text_add(text,crew_space()?". See Workers to plan your crew.":". Crew full. Try machinery.");*color=YELLOW;
         } else { text_add(text,"All jobs covered.");*color=GREEN; }
         return 1;
@@ -95,8 +95,8 @@ int crew_line(struct game* game,int line,char* text,unsigned int* color) {
     }
     if (line==row++) {
         int work=forecast_work(&game->items,farms,year,0);
-        text_add(text,"Estimated work ");text_add_int(text,work);
-        text_add(text,"%. Bonds add ");text_add_int(text,crew_bonds(year));text_add(text," work.");
+        text_add(text,"About ");text_add_int(text,work);text_add(text,"% of the work gets done.");
+        if (crew_bonds(year)>0) { text_add(text," Good friends add ");text_add_int(text,crew_bonds(year));text_add(text,"% of it."); }
         *color=work>=100?GREEN:YELLOW;
         return 1;
     }
@@ -181,7 +181,7 @@ void family_line(char* text) {
     if (house.bond) {
         text_add(text,house.married?spouse_role():"Courting");text_add(text," ");text_add(text,local_name(house.partner));text_add(text,". ");
     }
-    text_add(text,tr("More kids"));text_add(text,": ");text_add(text,tr(labor.more_kids?"yes":"no"));text_add(text,". ");
+    if (house.married&&family_chance(history_year)) { text_add_int(text,family_chance(history_year));text_add(text,"% chance of a baby this year. "); }
     text_add(text,"Family plan - farm at ");text_add_int(text,labor.farm_age);text_add(text,". ");
     text_add(text,tr("Food and clothes cost $"));text_add_int(text,family_cost());text_add(text," ");text_add(text,tr("a year."));
     if (labor.baby_due) { text_add(text," ");text_add(text,tr("A baby is on the way!")); }
@@ -325,7 +325,7 @@ void gui_workers_crew(struct game* game) {
     y+=18;
     for (line=0;line<CREWLINES&&crew_line(game,line,text,&color);line++) {
         if (text[0]=='\0') { y+=6;continue; }
-        y=gfx_draw_wrapped(TABLEX,y,61,text,color)+2;
+        y=gfx_draw_wrapped(TABLEX,y,59,text,color)+2;
         if (y>SCREENH-60) { break; }
     }
     if (y<UIHINTY-84) { crew_bar(game,y+12); }
@@ -338,7 +338,7 @@ void gui_workers_family(struct game* game) {
     gfx_draw_string(TABLEX,y,"Your family",WHITE);
     y+=18;
     family_line(text);
-    y=gfx_draw_wrapped(TABLEX,y,61,text,WHITE)+8;
+    y=gfx_draw_wrapped(TABLEX,y,59,text,WHITE)+8;
     if (labor.kid_count==0) { gfx_draw_string(TABLEX,y,"No kids yet.",GRAY);y+=TABLEROW; }
     for (n=0;n<labor.kid_count;n++) {
         kid=&labor.kids[n];
@@ -355,7 +355,7 @@ void gui_workers_family(struct game* game) {
         kid=&labor.kids[n];
         if (kid->status!=KIDHOME) { continue; }
         text[0]='\0';text_add(text,kid_names[kid->name]);text_add(text,": ");text_add(text,tr(kid_traits[kid->trait].about));
-        y=gfx_draw_wrapped(TABLEX,y,61,text,GRAY)+2;
+        y=gfx_draw_wrapped(TABLEX,y,59,text,GRAY)+2;
         if (y>SCREENH-140) { break; }
     }
     y=gfx_draw_wrapped(TABLEX,y+4,59,family_about,GRAY)+12;
@@ -419,15 +419,14 @@ void gui_workers_numbers(struct game* game,int y) {
     gfx_draw_raw(UILEFT,y,text,WHITE);y+=14;
     text[0]='\0';text_add(text,tr("Morale"));text_add(text," ");text_add_int(text,labor.morale);
     gfx_draw_raw(UILEFT,y,labor.hired?text:"No paid workers on duty",labor.hired?mood_color():WHITE);y+=14;
-    text[0]='\0';text_add(text,tr("More kids"));text_add(text,": ");text_add(text,tr(labor.more_kids?"yes":"no"));
-    gfx_draw_raw(UILEFT,y,text,WHITE);y+=14;
+    if (house.married) { text[0]='\0';text_add(text,"Baby chance ");text_add_int(text,family_chance(year));text_add(text,"%");gfx_draw_raw(UILEFT,y,text,WHITE);y+=14; }
     text[0]='\0';text_add(text,"Family plan - farm at ");text_add_int(text,labor.farm_age);
     gfx_draw_raw(UILEFT,y,text,WHITE);
 }
 
 void gui_workers(struct game* game,int view) {
     int n;
-    if (!gfx_present()) { return; }
+    if (!gfx_ready()) { return; }
     ui_screen("Pay & school",GREEN);
     for (n=0;n<WORKERSOPTIONS;n++) { ui_button(UITOP,n,workers_labels[n],NULL,view==n); }
     gui_workers_view(game,view);
@@ -443,7 +442,6 @@ void say_workers_change(int pick) {
         text_add(text,tr("You'll pay"));text_add(text," ");text_add_int(text,pay_steps[labor.pay]);text_add(text,"% ");
         text_add(text,tr("of the going wage."));
     }
-    if (pick==WORKERSKIDS) { text_add(text,tr("More kids"));text_add(text,": ");text_add(text,tr(labor.more_kids?"yes":"no")); }
     print_text(text);say("\n");
     history_add(GREEN,text);
 }
@@ -475,7 +473,7 @@ int choose_school_plan(struct game* g,struct kid* kid,int* ans,char* result) {
             text_add(t,kid_in_school(kid,year)?"School  ":!kid_tenths(kid,year)?"At home ":kid_age(kid,year)<8?"Chores  ":"Farm    ");
             text_add_tenths(t,kid_tenths(kid,year));text_add(t," jobs");
         } else {
-            text_add(t,"Kids cover ");text_add_tenths(t,family_tenths(year));text_add(t," jobs");
+            text_add(t,"Your family covers ");text_add_tenths(t,family_tenths(year));text_add(t," jobs");
         }
         text_add(t,"    Work ");text_add_int(t,forecast_work(&g->items,farms,year,0));text_add(t,"%");
         if (!ages[n]) { text_add(t,"   Farm at ");text_add_int(t,labor.farm_age); }
@@ -493,6 +491,7 @@ int choose_school_plan(struct game* g,struct kid* kid,int* ans,char* result) {
 }
 
 /* the Workers screen, from the Town menu. You stay until you pick Back */
+void household_detail(struct game* g,int* ans);
 void workers_menu(struct game* game,int* ans) {
     char prompt[300],result[100];
     int view=WORKERSCREW,pick;
@@ -513,17 +512,17 @@ void workers_menu(struct game* game,int* ans) {
             if (pick<=WORKERSVIEWS) { view=pick; }
             if (pick==WORKERSPAYLESS&&labor.pay>0) { labor.pay--; }
             if (pick==WORKERSPAYMORE&&labor.pay<PAYSTEPS-1) { labor.pay++; }
-            if (pick==WORKERSKIDS&&!house.married) {
-                feedback_update("Meet someone in Town and marry first.\n");*ans=0;continue;
+            if (pick==WORKERSKIDS&&!house.bond) {
+                feedback_update("You aren't married. Meet someone in Town first.\n");*ans=0;continue;
             }
-            if (pick==WORKERSKIDS) { labor.more_kids=!labor.more_kids; }
+            if (pick==WORKERSKIDS) { free_buttons();household_detail(game,ans);view=WORKERSFAMILY; }
             if (pick==WORKERSSCHOOL) {
                 free_buttons();
                 if (choose_school_plan(game,NULL,ans,result)) {
                     history_add(GREEN,result);say(result);say("\n");copy_string(town_note,result);
                 }
                 view=WORKERSFAMILY;
-            } else if (pick>WORKERSVIEWS) { say_workers_change(pick); }
+            } else if (pick>WORKERSVIEWS&&pick!=WORKERSKIDS) { say_workers_change(pick); }
             print_workers_view(game,view);
             free_buttons();
             gui_basic_utils(game->money,game->year);

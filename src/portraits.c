@@ -1073,7 +1073,15 @@ void trait_icon(int x,int y,int scale,int icon,unsigned int color) {
 }
 
 /* one trait: its picture, its name when there's room, and the box you see when you hover over it. Returns the next x */
+#define MARKMOST 24
+struct person_mark { int icon;unsigned int color;const char* name;char text[TIPTEXT]; };
+struct person_mark person_marks[MARKMOST];
+int marking=0,mark_count=0; /* 1 lists the traits in person_marks and draws nothing */
 int draw_trait(int x,int y,int scale,int named,int icon,unsigned int color,const char* name,const char* text) {
+    if (marking) {
+        if (mark_count<MARKMOST) { struct person_mark *m=&person_marks[mark_count++];m->icon=icon;m->color=color;m->name=name;copy_string(m->text,text); }
+        return x;
+    }
     trait_icon(x,y,scale,icon,color);
     if (named) { gfx_draw_raw(x+8*scale+6,y+4*scale-4,name,WHITE); }
     add_tip(x-2,y-2,named?150:8*scale+4,8*scale+4,name,text);
@@ -1108,13 +1116,53 @@ int draw_traits(int x,int y,int scale,int named,const struct person* p,const cha
     if (age<4) { return draw_trait(x,y,scale,named,ICONQUESTION,GRAY,"Still growing","Their personality shows up at age 4. Time together now shapes who they become."); }
     for (n=0;n<QUIRKSEACH;n++) {
         quirk_text(text,p->quirks[n]);
-        if (age<13) { text_add(text," Starts counting at age 13."); }
+        if (age<13) { text_add(text," Kids don't do this until they're 13."); }
         x=draw_trait(x,y,scale,named,quirk_table[p->quirks[n]].icon,quirk_table[p->quirks[n]].color,quirk_table[p->quirks[n]].name,text);
     }
     if (poor_sleep(p)&&age>=6) {
         x=draw_trait(x,y,scale,named,ICONMOON,RED,"Sleep apnea","Snores and wakes up tired. About one year in five, a rough night costs 2% of the harvest.");
     }
     return x;
+}
+/* everything there is to know about somebody, wherever their face is small. Personality first, then what they were born with */
+int marks_of(const struct person* p,const char* trait,int year) {
+    marking=1;mark_count=0;
+    draw_traits(0,0,1,0,p,trait,year-p->born);draw_born(0,0,1,30000,p,year);
+    marking=0;
+    return mark_count;
+}
+void draw_mark(int x,int y,int scale,int n) { draw_trait(x,y,scale,0,person_marks[n].icon,person_marks[n].color,person_marks[n].name,person_marks[n].text); }
+/* a row of them that starts at x, or has mid in its middle, and is never wider than wide */
+void person_row(int x,int y,int scale,int wide,const struct person* p,const char* trait,int year) {
+    int n,count=smaller(marks_of(p,trait,year),(wide+scale*2)/(10*scale));
+    for (n=0;n<count;n++) { draw_mark(x+n*10*scale,y,scale,n); }
+}
+void person_strip(int mid,int y,int scale,int wide,const struct person* p,const char* trait,int year) {
+    int count=smaller(marks_of(p,trait,year),(wide+scale*2)/(10*scale));
+    person_row(mid-(count*10-2)*scale/2,y,scale,wide,p,trait,year);
+}
+/* down both sides of a face in a box, high of them on each side */
+void person_sides(int x,int y,int wide,int scale,int high,const struct person* p,const char* trait,int year) {
+    int n,count=smaller(marks_of(p,trait,year),high*2);
+    for (n=0;n<count;n++) { draw_mark(n%2?x+wide-8*scale:x,y+n/2*10*scale,scale,n); }
+}
+/* the same thing in words, for the box over a tiny face */
+void person_words(char* t,const struct person* p,const char* trait,int year) {
+    int n,count=marks_of(p,trait,year);
+    for (n=0;n<count&&my_strlen(t)<200;n++) { text_add(t,person_marks[n].name);text_add(t,". "); }
+}
+/* names in a box this wide. The letters scoot together when it's a long one */
+void draw_fitted(int x,int y,int wide,const char* text,unsigned int color) {
+    int n,count=(int)my_strlen(text),step=8;
+    char one[2];
+    one[1]='\0';
+    while (step>6&&count*step>wide) { step--; }
+    for (n=0;n<count&&(n+1)*step<=wide+1;n++) { one[0]=text[n];gfx_draw_raw(x+n*step,y,one,color); }
+}
+void draw_middle(int x,int y,int wide,const char* text,unsigned int color) {
+    int step=8,count=(int)my_strlen(text);
+    while (step>6&&count*step>wide) { step--; }
+    draw_fitted(x+bigger(wide-step*count,0)/2,y,wide,text,color);
 }
 void person_panel(const struct person* p,const char* name,const char* role,const char* trait,int year,int bond) {
     char t[160];
@@ -1127,7 +1175,7 @@ void person_panel(const struct person* p,const char* name,const char* role,const
     if (bond>=0) { text_add(t,"   Bond ");text_add_int(t,bond);text_add(t,"/5"); }
     gfx_draw_raw(156,96,t,WHITE);
     draw_traits(158,120,3,1,p,trait,age);
-    draw_born(520,68,3,768,p,year);
+    draw_born(bigger(520,164+16*(int)my_strlen(name)),68,3,768,p,year);
     gfx_draw_raw(156,158,"Hover over a trait to see what it does.",GRAY);
     gfx_hline(UILEFT,770,177,NAVY);
 }
@@ -1135,21 +1183,28 @@ void person_text(const struct person* p,const char* name,int year) {
     say("\n");say(name);say("   Age ");print_int(year-p->born);say("   ");
     say(disposition(p,year-p->born,0));say("\n");
 }
+void person_tree(struct game* g,const struct person* p,const char* name,int* ans);
+/* somebody's page. The last answer is always their family tree, and then it comes back here */
 int person_menu(struct game* g,const struct person* p,const char* name,const char* role,const char* trait,int bond,
         const char* description,const char** choices,const char** notes,int n,int* ans) {
-    int i;
+    int i,pick;
     char prompt[480];
+again:
     gui_basic_utils(g->money,g->year);
     person_text(p,name,g->year);say(role);say("   ");say(trait);say("\n");say(description);say("\n");
-    if (gfx_present()) {
+    if (gfx_ready()) {
         ui_screen(name,GOLD);
         person_panel(p,name,role,trait,g->year,bond);
         gfx_draw_wrapped(UILEFT,198,90,description,WHITE);
         for (i=0;i<n;i++) { ui_button(275,i,choices[i],notes[i],0); }
+        add_button(600,146,170,26,"Family tree",n+1,0,0);
         ui_hint("Esc takes the first option.");
     }
     for (i=0;i<n;i++) { say(choices[i]);say("  ");say(notes[i]);say("\n"); }
     options_prompt(prompt,choices,n);
-    return wait_for_pick(prompt,n,ans);
+    print_int(n+1);print_text("-Family tree\n");
+    pick=wait_for_pick(prompt,n+1,ans);
+    if (pick>n) { *ans=0;person_tree(g,p,name,ans);*ans=0;goto again; }
+    return pick;
 }
 #endif

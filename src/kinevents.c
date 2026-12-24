@@ -95,7 +95,6 @@ void hear_prices(struct game* g) {
 #define GUESTKIN 0
 #define GUESTTOWN 1
 #define GUESTWOMAN 2
-#define PARTYTHINGS 4      /* what you have time for */
 struct guest { int kind,at,talked; }; /* at is a spot in the book, in the town or in life.town */
 
 const struct person* guest_person(const struct guest* t) { return t->kind==GUESTKIN?&kin.who[t->at].person:t->kind==GUESTTOWN?&town.who[t->at].person:&life.town[t->at].person; }
@@ -179,8 +178,8 @@ const char* kid_talk[8]={
 };
 /* the short ones know everything, because nobody sees them down there */
 void party_kid(struct game* g,struct guest* t,const char* name,int* ans) {
-    const char *choices[4]={ "Back","Ask what they heard","Sneak them more dessert","Look at the frog" };
-    const char *notes[4]={ "Look around the room.","Kids repeat everything, and they do the voices.","+1 bond. Their mother is watching you.","It's a good frog. Your mood goes up." };
+    const char *choices[4]={ "Pat them on the head","Ask what they heard","Sneak them more dessert","Look at the frog" };
+    const char *notes[4]={ "They hate that.","Kids repeat everything, and they do the voices.","+1 bond. Their mother is watching you.","It's a good frog. Your mood goes up." };
     const struct person *who=guest_person(t);
     char role[60];
     int pick;
@@ -219,6 +218,44 @@ int ask_cousin(struct game* g,int at,char* said) {
     return 1;
 }
 
+/* puts them under the picture until the event is over. Either one can be NULL */
+void show_faces(const struct person* a,const char* a_name,const struct person* b,const char* b_name) {
+    event_faces[0]=a;event_names[0]=a_name;event_faces[1]=b;event_names[1]=b_name;
+}
+/* a cousin who's in town, a late supper, and a wife who went to bed early. It hardly ever comes to anything */
+void cousin_night(struct game* g,int at,int* ans) {
+    struct cousin *c=&life.cousins[at],was;
+    struct event_info e;
+    const char* options[3]={ "Walk her back to town","Sit up and talk","Kiss her" };
+    char text[EVENTTEXTLEN],name[40];
+    int age=g->year-c->person.born,i,pick;
+    if (!house.married||!c->person.female||age<18||age>44||farmer_age(g->year)<18||rand_range(1,100)>18) { return; }
+    copy_string(name,hand_first_name(c->id,c->person.origin));
+    text[0]='\0';text_add(text,"Your cousin ");text_add(text,name);text_add(text," came for supper and it got late. Your wife went to bed. The fire's low, ");text_add(text,name);
+    text_add(text," is telling you about somebody who left her, and she's sitting closer than she was an hour ago.");
+    labor_event(&e,"A late supper",MAGENTA);show_faces(&c->person,name,NULL,NULL);
+    pick=show_event(&e,text,options,3,ans);show_faces(NULL,"",NULL,"");
+    if (pick==1) { c->bond=smaller(c->bond+1,5);copy_string(text,"You walked her back with a lantern. Your wife was awake when you got home, and she was glad to see you. +1 bond with ");text_add(text,name);text_add(text,".");outcome_say(text);return; }
+    if (pick==2) { c->bond=smaller(c->bond+2,5);copy_string(text,"You talked till the fire went out, and then she slept in the good chair. +2 bond with ");text_add(text,name);text_add(text,".");outcome_say(text);return; }
+    if (rand_range(1,100)>30+c->bond*8) {
+        c->bond=bigger(c->bond-1,0);copy_string(text,name);text_add(text,": ");text_add(text,cousin_no[c->person.style%4]);text_add(text," -1 bond. You both agreed it was the cider.");outcome_say(text);return;
+    }
+    c->bond=5;copy_string(text,"She kissed you back. You blew out the lamp, and she didn't get back to the boarding house until morning.");
+    if (rand_range(1,100)<=45) {
+        life.trust=bigger(life.trust-3,0);house.bond=bigger(house.bond-2,1);life.town[house.partner].bond=house.bond;
+        text_add(text," Your wife found a hairpin that isn't hers. She put it next to your plate at breakfast and didn't say anything. Her trust and bond fell.");
+    } else { text_add(text," Nobody knows but the dog."); }
+    i=courting_spot();
+    if (i>=0&&life.pending<0&&rand_range(1,100)<=30) {
+        /* she takes a room in town, and you'll hear from her */
+        was=*c;kin_at(was.book)->live=LIVECOURTED;new_cousin(at,g->year);
+        mem_set(&life.town[i],0,sizeof(struct contact));
+        life.town[i].person=was.person;life.town[i].bond=was.bond;life.town[i].cousin=was.id+1;life.town[i].book=was.book;life.pending=i;
+        text_add(text," She's taken a room in town for the year, and won't say why.");
+    }
+    outcome_say(text);
+}
+
 /* ─── talking to somebody ───────────────────────────────────────── */
 
 const char* wedding_talk[10]={
@@ -244,28 +281,28 @@ const char* funeral_talk[8]={
     "\"Somebody has to take the dog.\""
 };
 
-/* Returns 1 if it took some of your time */
 int party_guest(struct game* g,const struct party* p,struct guest* t,int* ans) {
     const char *choices[7],*notes[7];
     char text[700],name[60],role[90];
     int n=1,pick,news=0,lore=0,money=0,dance=0,peace=0,known=0,wedding=p->kind==PARTYWEDDING,at=NOPERSON,roll;
     const struct person *who=guest_person(t);
     struct relative *r=t->kind==GUESTKIN?&kin.who[t->at]:NULL;
+    t->talked=1;
     if (t->kind==GUESTWOMAN) { meet_woman(g,t->at,wedding?"At the wedding":"At the funeral",ans);return 1; }
     name[0]='\0';guest_name(name,t);role[0]='\0';
     if (g->year-who->born<14) { party_kid(g,t,name,ans);return t->talked; }
-    if (r) { kin_word(role,kin.self,t->at);text_add(role,", ");text_add(role,kin_jobs[r->job].name);text_add(role,", ");text_add(role,kin_places[r->place]);if (role[0]>='a') { role[0]-=32; } }
+    if (r) { kin_word(role,kin.self,t->at);text_add(role,", ");text_add(role,kin_job_name(t->at));text_add(role,", ");text_add(role,kin_places[r->place]);if (role[0]>='a') { role[0]-=32; } }
     else { text_add(role,resident_work(t->at)); }
     copy_string(text,wedding?wedding_talk[(who->style+t->at)%10]:funeral_talk[(who->style+t->at)%8]);
     text_add(text,"\n");
     if (r) {
-        text_add(text,"Likes ");text_add(text,kin_likes[who->style%KINLIKES]);text_add(text," and ");text_add(text,kin_likes[(who->style/3+7)%KINLIKES]);
+        text_add(text,"Likes ");text_add(text,kin_like(who->style,0));text_add(text," and ");text_add(text,kin_like(who->style,1));
         text_add(text,". Can't stand ");text_add(text,kin_hates[who->style%KINHATES]);text_add(text,".");
         if (r->grudge) { text_add(text,"\n");kin_story(text,grudge_table[r->why],t->at,r->grudge,0); }
         if (r->secret&&r->known) { text_add(text,"\nYou know something: ");kin_story(text,secret_table[r->secret].text,t->at,0,secret_money(t->at)); }
         at=wedding?cousin_free(t->at,g->year):NOPERSON;
     }
-    choices[0]="Back";notes[0]="Look around the room.";
+    choices[0]="Just say hello";notes[0]="And that's them done.";
     news=n+1;choices[n]="Ask who isn't speaking";notes[n++]="Grudges and secrets. People talk at these things.";
     lore=n+1;choices[n]=r?"Ask about the old days":"Ask about the family";notes[n++]="+1 bond. A story from the family book.";
     money=n+1;choices[n]="Talk about money";notes[n++]="Prices, land, the bank and the weather.";
@@ -275,7 +312,7 @@ int party_guest(struct game* g,const struct party* p,struct guest* t,int* ans) {
     if (at>=0&&n<7) { dance=n+1;choices[n]="Ask her to dance";notes[n++]="+1 bond."; }
     pick=person_menu(g,who,name,role,"",guest_bond(t),text,choices,notes,n,ans);*ans=0;
     if (pick==1) { return 0; }
-    text[0]='\0';t->talked=1;
+    text[0]='\0';
     if (pick==news) {
         if (!hear_secret(r?t->at:0)||rand_range(0,3)==0) { hear_grudge(t->at*7+g->year); }
     } else if (pick==lore) {
@@ -338,8 +375,8 @@ const char* wedding_ours[KINDS][3]={
     { "It was day three, and they'd only just started on the soup.","They met them with bread and salt, and then with vodka, and then with a chair.","Everybody shouted \"bitter\" until they kissed, and then shouted it some more." }
 };
 
-void party_room(struct game* g,const struct party* p,const struct guest* list,int count,int left,int spoke,int mine) {
-    int n,x,y,wedding=p->kind==PARTYWEDDING;
+void party_room(struct game* g,const struct party* p,const struct guest* list,int count,int next,int did,int mine) {
+    int n,x,y,wedding=p->kind==PARTYWEDDING,left=0;
     char t[200];
     const struct person *a=p->a?&kin.who[p->a].person:&p->who[0],*b=p->b?&kin.who[p->b].person:&p->who[1];
     const char *name=wedding?"The wedding":"The funeral";
@@ -351,9 +388,11 @@ void party_room(struct game* g,const struct party* p,const struct guest* list,in
     t[0]='\0';
     if (p->a==kin.self) { text_add(t,"Your "); } else if (p->a) { text_add(t,"Your ");kin_word(t,kin.self,p->a);text_add(t,"'s "); } else { text_add(t,"A "); }
     text_add(t,wedding?"wedding":"funeral");text_add(t,p->a?"":" in town");
-    text_add(t,mine?".  Time for ":".  -3% this harvest.  Time for ");text_add_int(t,left);text_add(t,left==1?" more thing.":" more things.");
-    gfx_draw_raw(30,90,t,WHITE);
-    gfx_draw_raw(30,106,town_note,CYAN);
+    for (n=0;n<count;n++) { left+=!list[n].talked; }
+    text_add(t,mine?".  ":". Two days away, so 3% less grows. ");
+    if (left) { text_add_int(t,left);text_add(t,left==1?" person left to talk to.":" people to talk to."); } else { text_add(t,"You talked to everybody."); }
+    y=gfx_draw_wrapped(30,82,wedding?76:74,t,WHITE);
+    gfx_draw_wrapped(30,y+2,wedding?76:74,town_note,CYAN);
     /* the happy couple, or whoever it's all about */
     gfx_rect_fill(30,126,740,214,wall);
     gfx_rect_fill(30,284,740,56,wedding?BROWN:COLRGB(60,50,44));
@@ -375,26 +414,31 @@ void party_room(struct game* g,const struct party* p,const struct guest* list,in
         portrait_stand(x,284,5,138,who,g->year,bond);
         gfx_rect_fill(x-71,284,142,54,NAVY);
         if (list[n].kind==GUESTKIN&&kin.who[list[n].at].grudge==kin.self) { gfx_rect(x-71,284,142,54,RED); }
-        t[0]='\0';guest_name(t,&list[n]);if (my_strlen(t)>17) { t[17]='\0'; }
-        gfx_draw_raw(x-4*(int)my_strlen(t),289,t,GOLD);
+        t[0]='\0';guest_name(t,&list[n]);if (my_strlen(t)>17) { for (y=0;t[y]!=' ';y++) { } t[y]='\0'; }
+        gfx_draw_raw(x-4*(int)my_strlen(t),287,t,GOLD);
+        person_strip(x,309,2,138,who,list[n].kind==GUESTKIN||list[n].kind==GUESTTOWN?"":local_traits[list[n].at],g->year);
         t[0]='\0';
         if (list[n].kind==GUESTKIN) { kin_word(t,kin.self,list[n].at);if (t[0]>='a') { t[0]-=32; } }
         else { text_add(t,list[n].kind==GUESTTOWN?(g->year-who->born<14?"From town":resident_work(list[n].at)):local_traits[list[n].at]); }
-        if (my_strlen(t)>17) { t[17]='\0'; }
-        gfx_draw_raw(x-4*(int)my_strlen(t),302,t,WHITE);
-        copy_string(t,"Age ");text_add_int(t,g->year-who->born);text_add(t,list[n].talked?", talked":"");
-        gfx_draw_raw(x-4*(int)my_strlen(t),314,t,GRAY);
-        for (y=0;y<5;y++) { gfx_rect_fill(x-29+12*y,327,9,7,y<bond?GOLD:BLACK); }
-        add_hitbox(x-71,140,142,198,n+2);
+        /* the ones you already talked to are gray */
+        text_add(t,", ");text_add_int(t,g->year-who->born);draw_middle(x-69,298,138,t,list[n].talked?GRAY:WHITE);
+        /* a green sign when you're done with them, and a gold one when you aren't */
+        gfx_rect_fill(x-44,141,88,15,list[n].talked?COLRGB(20,110,50):COLRGB(120,86,10));gfx_rect(x-44,141,88,15,list[n].talked?GREEN:GOLD);
+        gfx_draw_raw(x-(list[n].talked?26:32),145,list[n].talked?"Talked":"Say hello",WHITE);
+        if (list[n].talked) { gfx_line(x+28,148,x+31,152,WHITE);gfx_line(x+31,152,x+38,143,WHITE); }
+        for (y=0;y<5;y++) { gfx_rect_fill(x-29+12*y,329,9,7,y<bond?GOLD:BLACK); }
+        if (!list[n].talked) { add_hitbox(x-71,140,142,198,n+2); }
     }
-    add_button(30,352,176,32,"Go home",1,0,0);
-    if (!spoke) { add_button(218,352,176,32,wedding?"Give a toast":"Say a few words",count+2,0,0); }
-    add_button(406,352,176,32,wedding?"Eat some cake":"Eat some ham",count+3,0,0);
-    add_button(594,352,176,32,wedding?"Dance":"Dig",count+4,0,0);
+    if (next<0) { copy_string(t,"Go home"); }
+    else { copy_string(t,"Talk to ");n=(int)my_strlen(t);guest_name(t,&list[next]);while (t[n]&&t[n]!=' ') { n++; } t[n]='\0'; }
+    add_button(30,352,176,32,t,1,0,next<0);
+    if (!(did&1)) { add_button(218,352,176,32,wedding?"Give a toast":"Say a few words",count+2,0,0); }
+    if (!(did&2)) { add_button(406,352,176,32,wedding?"Eat some cake":"Eat some ham",count+3,0,0); }
+    if (!(did&4)) { add_button(594,352,176,32,wedding?"Dance":"Dig",count+4,0,0); }
     gfx_draw_raw(30,398,"What you've heard so far",GOLD);
     for (n=0,y=416;n<heard_count;n++) { y=gfx_draw_wrapped(30,y,92,heard[n],heard_color[n])+5; }
     if (!heard_count) { gfx_draw_raw(30,416,"Nothing yet. Click somebody and ask them something.",GRAY); }
-    ui_hint(wedding?"Click somebody to talk or dance. A red frame means they're mad at you.":"Click somebody to talk. People forgive things at funerals.");
+    ui_hint(!left?"You talked to everybody, so you can go home now.":wedding?"You can't leave until you've talked to everybody. A red frame means they're mad at you.":"Talk to everybody before you go. People forgive things at funerals.");
 }
 
 /* a toast or a eulogy: what you say, and whether it lands */
@@ -506,34 +550,36 @@ void party_title(char* text,const struct party* p) {
 
 void run_party(struct game* g,struct party* p,int mine,int* ans) {
     struct guest list[GUESTS+1];
-    int count=guest_list(g,p,list),left=PARTYTHINGS,pick,n,spoke=0,wedding=p->kind==PARTYWEDDING,ate=0;
+    int count=guest_list(g,p,list),next,did=0,pick,n,wedding=p->kind==PARTYWEDDING; /* did: 1 the speech, 2 the food, 4 the dancing */
     char text[200];
     const char* end;
     heard_count=0;town_note[0]='\0';kin.parties++;
     if (!mine) { labor.bonus-=3; }
-    while (left>0) {
+    for (;;) {
+        for (next=0;next<count&&list[next].talked;next++) { }
+        if (next==count) { next=-1; }
         gui_basic_utils(g->money,g->year);
-        print_text(wedding?"\n=== The wedding ===\n1-Go home\n":"\n=== The funeral ===\n1-Go home\n");
-        for (n=0;n<count;n++) { text[0]='\0';text_add_int(text,n+2);text_add(text,"-");guest_name(text,&list[n]);text_add(text,"\n");print_text(text); }
-        if (!spoke) { print_int(count+2);print_text(wedding?"-Give a toast\n":"-Say a few words\n"); }
+        print_text(wedding?"\n=== The wedding ===\n":"\n=== The funeral ===\n");print_text(next<0?"1-Go home\n":"1-Talk to the next one\n");
+        for (n=0;n<count;n++) { text[0]='\0';text_add_int(text,n+2);text_add(text,"-");guest_name(text,&list[n]);text_add(text,list[n].talked?", done\n":"\n");print_text(text); }
+        if (!(did&1)) { print_int(count+2);print_text(wedding?"-Give a toast\n":"-Say a few words\n"); }
         print_int(count+3);print_text("-Eat\n");print_int(count+4);print_text(wedding?"-Dance\n":"-Dig\n");
         for (n=0;n<heard_count;n++) { print_text(heard[n]);print_text("\n"); }
-        if (gfx_present()) { party_room(g,p,list,count,left,spoke,mine); }
+        if (gfx_ready()) { party_room(g,p,list,count,next,did,mine); }
         pick=wait_for_pick("What do you do? ",count+4,ans);*ans=0;town_note[0]='\0';
-        if (pick==1) { break; }
-        if (pick<count+2) { left-=party_guest(g,p,&list[pick-2],ans);continue; }
-        if (pick==count+2) { if (spoke) { continue; } spoke=1;party_speech(g,p,list,count,ans);left--;continue; }
-        left--;
-        if (pick==count+3) {
-            ate++;
-            hear(ate==1?(wedding?"The cake was good, except for the plaster part. You feel better.":"It was a very nice ham."):ate==2?"You had more. An aunt watched you do it.":"You're not leaving until it's gone.",WHITE);
-            life.self.mood=smaller(life.self.mood+3,100);
-        } else if (wedding) {
+        if (pick==1&&next<0) { break; }
+        if (pick==1) { pick=next+2; }
+        if (pick<count+2) { if (!list[pick-2].talked) { party_guest(g,p,&list[pick-2],ans); } continue; }
+        n=1<<(pick-count-2);
+        if (did&n) { continue; }
+        did|=n;
+        if (n==1) { party_speech(g,p,list,count,ans); }
+        else if (n==2) { hear(wedding?"The cake was good, except for the plaster part. You feel better.":"It was a very nice ham.",WHITE);life.self.mood=smaller(life.self.mood+3,100); }
+        else if (wedding) {
             for (n=0;n<count;n++) { if (rand_range(0,2)==0) { if (list[n].kind==GUESTKIN) { kin_bond(list[n].at,1); } else if (list[n].kind==GUESTTOWN) { bond_add(list[n].at,1); } } }
             standing_add(3);hear("You danced with a grandmother, a judge and a chair. The town likes you a little more.",CYAN);
         } else { standing_add(4);for (n=0;n<count;n++) { if (list[n].kind==GUESTKIN&&list[n].at&&rand_range(0,1)) { kin_bond(list[n].at,1); } } hear("You took a turn with the shovel. People remember who took a turn. The town likes you a little more.",WHITE); }
     }
-    if (left<=0) { hear(wedding?"The lamps burned down and everybody found their hats.":"They filled it in, and everybody walked back slowly.",GRAY); }
+    hear(wedding?"The lamps burned down and everybody found their hats.":"They filled it in, and everybody walked back slowly.",GRAY);
     if (wedding) {
         n=rand_range(0,11);
         end=rand_range(0,1)?wedding_ours[town_culture(g->year)][n%3]:wedding_ends[n];
@@ -544,10 +590,6 @@ void run_party(struct game* g,struct party* p,int mine,int* ans) {
     }
 }
 
-/* puts them under the picture until the event is over. Either one can be NULL */
-void show_faces(const struct person* a,const char* a_name,const struct person* b,const char* b_name) {
-    event_faces[0]=a;event_names[0]=a_name;event_faces[1]=b;event_names[1]=b_name;
-}
 /* a wedding or a funeral you've heard about */
 void party_invite(struct game* g,struct party* p,int* ans) {
     struct event_info e;
@@ -708,7 +750,7 @@ const struct drama drama_table[DRAMAS]={
         { { 0,0,0,0,0,0 }, { 0,1,0,1,0,0 }, { 0,2,0,3,-1,0 } }, { DOMADYOU,DOMADYOU,0 } },
     { "The wrong bed","Your wife moved the bed to the other wall. You've walked into it nine times. She says it's better there.",WHOWIFE,0,
         { "Say it's better there","Move it back at night","Sleep in the barn" },0,
-        { "She smiled. You bought peace for one shin.","She moved it to the porch. You sleep on the porch now.","The horse is quieter than you'd think." }, { NULL,"She heard. She let you finish, and then she lit the lamp.",NULL }, { 100,40,100 },
+        { "She smiled. You bought peace for one shin.","She moved it to the porch. You sleep on the porch now.","The cow is quieter than you'd think." }, { NULL,"She heard. She let you finish, and then she lit the lamp.",NULL }, { 100,40,100 },
         { { 0,2,0,2,0,0 }, { 0,0,0,1,0,0 }, { 0,-2,0,-4,0,0 } }, { 0,DOMADYOU,0 } },
     { "Her mother","Your wife's mother is coming to stay. She has views about the floor, the kids, the bread and your face.",WHOWIFE,0,
         { "Be nice for a month","Have a lot of work to do","Agree with everything" },0,
@@ -758,7 +800,7 @@ const struct drama drama_table[DRAMAS]={
         { { 0,0,1,0,0,0 }, { 0,1,-2,3,0,0 }, { 0,1,0,4,0,0 } }, { 0,0,0 } },
     { "A name for the baby","@ is having a baby and wants to name it after you. # says that name is cursed, and has a list.",WHOKIN,0,
         { "Say you're honored","Say # has a point","Ask to see the list" },0,
-        { "The baby has your name and, sadly, your ears.","They named it after the horse. Everybody liked the horse.","It's a long list. You burned it." }, { NULL,"@ named it that anyway, at you.",NULL }, { 100,60,100 },
+        { "The baby has your name and, sadly, your ears.","They named it after the dog. Everybody liked the dog.","It's a long list. You burned it." }, { NULL,"@ named it that anyway, at you.",NULL }, { 100,60,100 },
         { { 0,2,-1,5,0,0 }, { 0,-1,2,0,0,0 }, { 0,1,1,-1,0,0 } }, { 0,DOMADYOU,0 } },
     { "The Bible with a page missing","@ was reading the family Bible and there's a page cut out of the births. The one right after you.",WHOKIN,0,
         { "Ask the oldest person you know","Leave it","Write your own page" },0,
@@ -908,6 +950,8 @@ void run_drama(struct game* g,int at,int a,int b,int* ans) {
 }
 
 /* what the family is up to this year: at most one party and one bit of trouble */
+#include "parents.c"
+
 void family_events(struct game* g,int* ans) {
     int n,best=-1,at,a=0,b=0,tries,wait=kin.funeral;
     struct party p;
@@ -927,10 +971,10 @@ void family_events(struct game* g,int* ans) {
             if (parties[n].a&&parties[n].kind==PARTYWEDDING&&(kin.who[parties[n].a].died||kin.who[parties[n].b].died)) { continue; }
             if (best<0||parties[n].close+rand_range(0,2)+(parties[n].kind==PARTYWEDDING?3:0)>parties[best].close) { best=n; }
         }
-        if (best>=0&&farmer_age(g->year)>=14&&(parties[best].close>=6||rand_range(1,100)<=(parties[best].kind==PARTYWEDDING?80:35))) { p=parties[best];party_invite(g,&p,ans);outcome_show(ans); }
+        if (best>=0&&farmer_age(g->year)>=14&&(parties[best].close>=6||!turn_events)&&(parties[best].close>=6||rand_range(1,100)<=(parties[best].kind==PARTYWEDDING?80:35))) { p=parties[best];party_invite(g,&p,ans);outcome_show(ans); }
     }
     party_count=0;
-    if (life.line_ended||farmer_age(g->year)<14) { return; }
+    if (life.line_ended||farmer_age(g->year)<14||!turn_open(TURNFAMILY)||parents_year(g,ans)) { return; }
     for (n=0;n<KINTHREADS;n++) {
         struct kin_thread *t=&kin.threads[n];
         if (!t->year||t->year>g->year) { continue; }

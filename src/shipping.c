@@ -138,6 +138,14 @@ int price_pct(struct county* county,int good) {
     return keep_between(county->price[good]*100/normal_price(good),50,250);
 }
 
+/* ─── horses ────────────────────────────────────────────────────── */
+
+int horse_price() { return bigger(1,town_dollars(team_table[TEAMHORSES].price)/2); }
+/* every horse past the first two pulls a second plow */
+int horse_help() { return keep_between(freight.horses-2,0,4); }
+void horses_add(int n) { freight.horses=keep_between(freight.horses+n,0,HORSEMOST); }
+const char* barn_animal() { return freight.horses?"horse":"dog"; }
+
 int animal_team() { return freight.team<=TEAMMULES; }
 
 int river_route_open(int year) { return route_open(ROUTEFLATBOAT,year)||route_open(ROUTESTEAMBOAT,year); }
@@ -307,7 +315,7 @@ void freight_loaded(struct county* county,int year) {
 int ship_event_ok(struct game* game,int n) {
     int year=game->year;
     switch (n) {
-        case SHIPHORSETHIEF: { return animal_team()&&freight.team!=TEAMOXEN; }
+        case SHIPHORSETHIEF: { return freight.horses>0; }
         case SHIPWHEEL: { return freight.team!=TEAMMOTOR; }
         case SHIPTOLLROAD: { return year>=1840&&year<1870; }
         case SHIPLOWWATER: { return river_route_open(year); }
@@ -320,7 +328,7 @@ int ship_event_ok(struct game* game,int n) {
         case SHIPSCARE: { return !animal_team(); }
         case SHIPBREAKDOWN: { return !animal_team(); }
         case SHIPCOALSTRIKE: { return year>=1870; }
-        case SHIPSICKTEAM: { return animal_team(); }
+        case SHIPSICKTEAM: { return animal_team()&&(freight.team!=TEAMHORSES||freight.horses>0); }
         case SHIPCARSALE: { return freight.team!=TEAMMOTOR&&year>=freight.motor_year+10; }
         case SHIPFLATTIRE: { return !animal_team()&&year>=1905; }
         case SHIPSPEEDTRAP: { return freight.team==TEAMMOTOR&&year>=1905; }
@@ -349,10 +357,13 @@ void run_ship_event(struct game* game,int n,int* ans) {
     text[0]='\0';
     switch (n) {
         case SHIPHORSETHIEF: {
-            amount=town_dollars(team_table[freight.team].price);
-            text_add(text,tr("A horse thief ran off with your team in the night. New ones cost $"));text_add_int(text,amount);text_add(text,". ");
-            text_add(text,tr("Or you can borrow a neighbor's old oxen."));
-            if (ship_ask(info,text,"Buy a new team","Make do with oxen",ans)!=1||!ship_spend(game,"New team",amount,JOBFARMHANDS)) { freight.team=TEAMOXEN; }
+            int taken=smaller(rand_range(1,2),freight.horses);
+            text_add(text,"You had ");text_add_int(text,freight.horses);text_add(text,freight.horses==1?" horse":" horses");horses_add(-taken);
+            text_add(text,", and a horse thief took ");text_add_int(text,taken);text_add(text," in the night. ");
+            if (freight.team!=TEAMHORSES||freight.horses>=2) { text_add(text,"You have ");text_add_int(text,freight.horses);text_add(text," left.");ship_tell(info,text,ans);break; }
+            amount=horse_price()*(2-freight.horses);
+            text_add(text,"It takes 2 to pull your wagon, and buying what you're missing costs $");text_add_int(text,amount);text_add(text,". Or you can make do with a neighbor's old oxen.");
+            if (ship_ask(info,text,"Buy horses","Make do with oxen",ans)!=1||!ship_spend(game,"Horses",amount,JOBFARMHANDS)) { freight.team=TEAMOXEN; } else { freight.horses=2; }
             break;
         }
         case SHIPWHEEL: {
@@ -430,7 +441,7 @@ void run_ship_event(struct game* game,int n,int* ans) {
         case SHIPSCARE: {
             amount=bigger(town_dollars(2),1);
             text_add(text,tr("Your"));text_add(text," ");text_add(text,tr(team_table[freight.team].name));text_add(text," ");
-            text_add(text,tr("spooked a neighbor's horses and they ran through his fence. He wants $"));text_add_int(text,amount);text_add(text,".");
+            text_add(text,tr("spooked a neighbor's cows and they ran through his fence. He wants $"));text_add_int(text,amount);text_add(text,".");
             if (ship_ask(info,text,"Pay him","Tell him to get a mule",ans)==1) { ship_spend(game,"Neighbor's fence",amount,JOBFARMHANDS); }
             break;
         }
@@ -438,8 +449,8 @@ void run_ship_event(struct game* game,int n,int* ans) {
             amount=bigger(town_dollars(3),1);
             text_add(text,tr("Your"));text_add(text," ");text_add(text,tr(team_table[freight.team].name));text_add(text," ");
             text_add(text,tr("broke down. The blacksmith can fix it for $"));text_add_int(text,amount);text_add(text,". ");
-            text_add(text,tr("Or you can hitch up borrowed horses this year."));
-            if (ship_ask(info,text,"Fix it","Borrow horses",ans)!=1||!ship_spend(game,"Repairs",amount,JOBBLACKSMITHS)) { freight.team_extra+=50; }
+            text_add(text,freight.horses>=2?"Or your horses can do the hauling this year.":"Or you can borrow a neighbor's oxen this year.");
+            if (ship_ask(info,text,"Fix it",freight.horses>=2?"Use the horses":"Borrow oxen",ans)!=1||!ship_spend(game,"Repairs",amount,JOBBLACKSMITHS)) { freight.team_extra+=freight.horses>=2?20:50; }
             break;
         }
         case SHIPCOALSTRIKE: {
@@ -449,9 +460,13 @@ void run_ship_event(struct game* game,int n,int* ans) {
         }
         case SHIPSICKTEAM: {
             amount=bigger(town_dollars(1),1);
-            text_add(text,tr("Your"));text_add(text," ");text_add(text,tr(team_table[freight.team].name));text_add(text," ");
-            text_add(text,tr("came down with colic. The horse doctor wants $"));text_add_int(text,amount);text_add(text,".");
-            if (ship_ask(info,text,"Pay the horse doctor","Let them rest",ans)!=1||!ship_spend(game,"Horse doctor",amount,JOBSHOPKEEPERS)) { freight.team_extra+=40; }
+            if (freight.team==TEAMHORSES) { text_add(text,"One of your ");text_add_int(text,freight.horses);text_add(text," horses"); }
+            else { text_add(text,"Your ");text_add(text,freight.team==TEAMOXEN?"oxen":"mules"); }
+            text_add(text," ate something, and it's lying down and won't get up. The animal doctor wants $");text_add_int(text,amount);text_add(text,".");
+            if (ship_ask(info,text,"Pay the animal doctor","Let it rest",ans)!=1||!ship_spend(game,"Animal doctor",amount,JOBSHOPKEEPERS)) {
+                freight.team_extra+=40;
+                if (freight.team==TEAMHORSES&&freight.horses>2&&roll_pct(30)) { horses_add(-1);ship_tell(info,"The horse didn't make it.",ans); }
+            }
             break;
         }
         case SHIPCARSALE: {
@@ -460,6 +475,7 @@ void run_ship_event(struct game* game,int n,int* ans) {
             text_add(text,tr("drove a shiny motor wagon up to the barn and honked at the chickens. He'll take your old team as part of the price, so it's only $"));
             text_add_int(text,amount);text_add(text,".");
             if (ship_ask(info,text,"Buy the motor wagon","Keep the team",ans)==1&&ship_spend(game,"Motor Wagon",amount,JOBBLACKSMITHS)) {
+                if (freight.team==TEAMHORSES) { horses_add(-2); }
                 freight.team=TEAMMOTOR;
                 ship_tell(info,tr("You honked at the chickens too. They still haven't forgiven you."),ans);
             }
@@ -487,7 +503,7 @@ void run_ship_event(struct game* game,int n,int* ans) {
 void epizootic_year(struct game* game,int* ans) {
     if (freight.epizootic!=0||game->year<1870||game->year>1874||!roll_pct(35)) { return; }
     freight.epizootic=game->year;
-    ship_news("Great Epizootic",MAGENTA,tr("Nearly every horse and mule in the country has the flu. Hauling anything with them costs 3 times as much this year. Oxen are fine."),ans);
+    ship_news("Great Epizootic",MAGENTA,freight.team==TEAMHORSES||freight.team==TEAMMULES?"Nearly every horse and mule in the country has the flu, and so do yours. Hauling costs 3 times as much this year. Oxen are fine.":"Nearly every horse and mule in the country has the flu. Yours aren't pulling anything, so it isn't your problem.",ans);
     if (freight.team==TEAMHORSES||freight.team==TEAMMULES) { freight.team_extra+=200; }
 }
 
@@ -512,7 +528,7 @@ void freight_year(struct game* game,int* ans) {
     canal_year(game,ans);
     epizootic_year(game,ans);
     railroad_rates(year);
-    if (roll_pct(30)) {
+    if (roll_pct(30)&&turn_open(TURNFARM)) {
         event=pick_ship_event(game);
         if (event>=0) { run_ship_event(game,event,ans); }
     }
@@ -638,19 +654,21 @@ void merchant_event(struct game* game,int route,int* ans) {
 
 void ship_season(struct game* game,int* ans) {
     int route=main_route();
-    if (route==NOROUTE) { return; }
+    if (route==NOROUTE||!turn_open(TURNFARM)) { return; }
     if (roll_pct(5)) { merchant_event(game,route,ans);return; }
     cargo_event(game,route,ans);
 }
 
 /* ─── buying a team ─────────────────────────────────────────────── */
 
-int team_price(int team) { return bigger(town_dollars(team_table[team].price),1); }
+/* if you already own enough horses, you only have to hitch them up */
+int team_price(int team) { return team==TEAMHORSES?horse_price()*bigger(2-freight.horses,0): bigger(town_dollars(team_table[team].price),1); }
 
 /* 1 if it went through */
 int buy_team(struct game* game,int team) {
     if (team==freight.team||!team_for_sale(team,game->year)) { return 0; }
-    if (!ship_spend(game,team_table[team].name,team_price(team),(team>=TEAMSTEAM)?JOBBLACKSMITHS:JOBFARMHANDS)) { return 0; }
+    if (team_price(team)&&!ship_spend(game,team_table[team].name,team_price(team),(team>=TEAMSTEAM)?JOBBLACKSMITHS:JOBFARMHANDS)) { return 0; }
+    if (team==TEAMHORSES) { freight.horses=bigger(freight.horses,2); }
     freight.team=team;
     return 1;
 }

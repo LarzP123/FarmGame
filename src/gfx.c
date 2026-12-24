@@ -145,7 +145,8 @@ void gfx_pie(int center_x,int center_y,int radius,int* values,int count,const un
 int gfx_draw_char(int char_x,int char_y,char char_in,unsigned int color) {
     int x_iter,y_iter,char_index=(unsigned char)char_in-32;
     unsigned char char_bitmap;
-    if (char_index<0||char_index>97) { return 0; }
+    if (color==BLUE) { color=COLRGB(96,136,255); } /* dark blue letters are hard to read on black */
+    if (char_index<0||char_index>=FONTCHARS) { return 0; }
     for (x_iter=0;x_iter<8;x_iter++) {
         char_bitmap=gfx_font[char_index][x_iter];
         for (y_iter=0;y_iter<8;y_iter++) {
@@ -218,7 +219,7 @@ int gfx_draw_string(int char_x,int char_y,const char *string,unsigned int color)
 int gfx_draw_big_char(int char_x,int char_y,char char_in,int scale,unsigned int color) {
     int x_iter,y_iter,char_index=(unsigned char)char_in-32;
     unsigned char char_bitmap;
-    if (char_index<0||char_index>97) { return char_x; }
+    if (char_index<0||char_index>=FONTCHARS) { return char_x; }
     for (y_iter=0;y_iter<8;y_iter++) {
         char_bitmap=gfx_font[char_index][y_iter];
         for (x_iter=0;x_iter<8;x_iter++) {
@@ -255,8 +256,15 @@ int gfx_draw_wrapped(int left_x,int top_y,int max_chars,const char *text,unsigne
     return top_y+12;
 }
 
+/* the little square in the top corner of every screen makes the game take up all of yours, and puts it back */
+#define FULLX 778
+void full_button(void) {
+    gfx_rect(FULLX,2,16,11,WHITE);gfx_rect(FULLX+3,4,10,7,GRAY);
+}
+
 static int button_detect(int* ans) {
     struct button *but_head=but_iter;
+    if (click_x>=FULLX-4&&click_y>0&&click_y<16) { click_x=click_y=0;gfx_fullscreen();return 0; }
     if (but_iter==NULL) { return 0; } /* they closed the GUI, so there are no buttons to click */
     do {
         if (click_x>but_iter->left_x&&click_x<but_iter->right_x&&click_y>but_iter->top_y&&click_y<but_iter->bot_y) {
@@ -441,14 +449,16 @@ void watch_next_button(void) {
 void ui_tab_bar() {
     const int tabs[]={ TABHOME,TABTHISYEAR,TABFARMS,TABMARKET,TABWORKERS,TABHISTORY,MORECODE };
     const int play_widths[]={ 196,100,76,84,80,84,96 };
-    const int watch_widths[]={ 114,88,60,68,76,74,96 };
+    /* nobody's farming in a Just Watch game, so there's nothing about a farm, a family or workers */
+    const int watch_tabs[]={ TABHOME,TABMARKET,TABECONOMY,TABNATION,TABBANK,TABTRADE,TABHISTORY };
+    const int watch_widths[]={ 110,76,84,76,60,84,84 };
     const int* widths=watching?watch_widths:play_widths;
     int i,n,tab,x=UILEFT,selected;
     const char *label;
     char short_label[TABTITLELEN+1],back[TABTITLELEN+1];
     gfx_hline(0,SCREENW-1,TABY+TABH-1,WHITE);
     for (i=0;i<7;i++) {
-        tab=tabs[i];
+        tab=watching?watch_tabs[i]:tabs[i];
         selected=tab==ui_tab;
         if (tab==TABHOME) {
             label=selected?ui_home_title:"< Back";
@@ -461,10 +471,16 @@ void ui_tab_bar() {
         } else if (tab==MORECODE) {
             label="More  ";
             selected=ui_tab==TABTRADE||ui_tab==TABBANK||ui_tab==TABECONOMY||ui_tab==TABNATION||ui_tab==TABSHIPPING||ui_tab==TABLABOR;
-        } else { label=tr(tab_labels[tab]); }
+        } else { label=watching&&tab==TABTRADE?"Futures":tr(tab_labels[tab]); }
         for (n=0;label[n]&&n<(widths[i]-12)/8;n++) { short_label[n]=label[n]; }
         short_label[n]='\0';
-        if (label[n]) { short_label[n-1]='.'; }
+        /* a long one stops at the end of a word */
+        if (label[n]) {
+            if (label[n]!=' ') { while (n>8&&label[n-1]!=' ') { n--; } }
+            while (n>1&&label[n-1]==' ') { n--; }
+            if (n>(widths[i]-12)/8-2) { n=(widths[i]-12)/8-2; }
+            short_label[n++]='.';short_label[n++]='.';short_label[n]='\0';
+        }
         add_tab(x,widths[i],short_label,tab,tab==TABHOME?(selected?ui_home_color:GOLD):(selected?YELLOW:WHITE));
         if (tab==MORECODE) {
             for (n=0;n<5;n++) { gfx_hline(x+64+n,x+72-n,TABY+15+n,selected?YELLOW:WHITE); }
@@ -481,7 +497,7 @@ void ui_tab_bar() {
 A screen can say what something means when the mouse is over it. add_tip marks a spot, and ui_wait shows the box and puts
 the pixels under it back when the mouse moves away. They get cleared along with the buttons.
 */
-#define TIPMAX 110
+#define TIPMAX 420
 #define TIPTITLE 48
 #define TIPTEXT 260
 #define TIPW 316
@@ -522,6 +538,9 @@ int wrapped_lines(const char* text,int max_chars) {
     }
     return lines;
 }
+
+/* is there a window? Only the places that wait show the picture, so nobody sees half of one */
+int gfx_ready() { return g_running; }
 
 /* puts back what was under the box */
 void tip_hide() {
@@ -654,9 +673,9 @@ int ui_more_pick(int* ans) {
         say("\n1-Back, 2-Year Report, 3-Futures Market, 4-Bank, 5-Economy, 6-Nation, 7-Shipping, 8-Pay & school: ");
     }
     *ans=0;
-    if (gfx_present()) { ui_more_draw(); }
+    if (gfx_ready()) { ui_more_draw(); }
     while (!pick) {
-        if (!gfx_present()&&!ui_at_town) { return 0; }
+        if (!gfx_ready()&&!ui_at_town) { return 0; }
         if (watching&&!watch_final&&(enter_pressed||(click_x>WATCHNEXTX&&click_x<WATCHNEXTX+WATCHNEXTW&&click_y>TABY&&click_y<TABY+TABH))) {
             enter_pressed=0;pick=-1;
         }
@@ -753,9 +772,10 @@ void gui_basic_utils(int money,int year) {
     char num_buf[12];
     int text_pos,step,width=0;
 
-    if (!gfx_present()) { return; }
+    if (!gfx_ready()) { return; }
     /* only the strip gets redrawn. The last screen stays up until the next one is drawn, so nothing flashes black */
     gfx_rect_fill(0,0,SCREENW,15,NAVY);
+    full_button();
 
     int_to_str(year,num_buf);
     text_pos=gfx_draw_string(UILEFT,4,"Year",WHITE)+8;
@@ -791,7 +811,7 @@ void gui_basic_utils(int money,int year) {
 
 void feedback_update(char* string) {
     say(string);
-    if (!gfx_present()) { return; }
+    if (!gfx_ready()) { return; }
     gfx_clear(580);
     gfx_draw_string(gfx_draw_string(UILEFT,580,"Invalid Input:",RED),580,string,RED);
 }

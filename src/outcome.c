@@ -11,12 +11,13 @@ family. It compares the farm before and after, so every event gets one without d
 Events call outcome_say when there's something the numbers don't say.
 */
 
-#define OUTCOMEROWS 18
+#define OUTCOMEROWS 19
 #define OUTCOMESTORY 700
 #define OUTCOMEEFFECTS 60
 
 struct outcome {
     int open;
+    int note;       /* only a long message, so it doesn't say what changed */
     char scene[60],name[60],choice[90],story[OUTCOMESTORY];
     unsigned int color;
     char icon;
@@ -30,7 +31,7 @@ void text_add_wage(char* text,int wage);
 extern struct game* tab_game;
 
 const char* outcome_labels[OUTCOMEROWS]={ "Your money","This harvest","Next harvest","Crew morale","Pay","Workers on the farm","Workers away","Children","Farms","Tools and buildings",
-    "Minerals in your soil","Trust at home","Your mood","Work you can do","Jobs done by people helping","Wedding ring","What the town thinks of you","Your stress" };
+    "Minerals in your soil","Trust at home","Your mood","Work you can do","Jobs done by people helping","Wedding ring","What the town thinks of you","Your stress","Horses" };
 
 void outcome_count(int* now) {
     struct game *g=tab_game;
@@ -48,7 +49,7 @@ void outcome_count(int* now) {
     }
     now[11]=house.married?life.trust:0;now[12]=life.self.mood;now[13]=is_sick(&life.self,g->year+1)?illness_table[life.self.illness].left:100;
     now[14]=house.helper;now[15]=house.married;
-    now[16]=town.standing;now[17]=world.mind.stress;
+    now[16]=town.standing;now[17]=world.mind.stress;now[18]=freight.horses;
 }
 
 /* the next question is still the same event, like day two of a trip. It gets one outcome screen, and that one compares
@@ -71,7 +72,7 @@ void outcome_start(const char* scene,const char* name,char icon,unsigned int col
     int same=outcome_same;
     outcome_same=0;
     if (watching||tab_game==NULL) { return; }
-    outcome.open=1;outcome.story[0]='\0';outcome.color=color;outcome.icon=icon;
+    outcome.open=1;outcome.note=0;outcome.story[0]='\0';outcome.color=color;outcome.icon=icon;
     for (n=0;n<59&&name[n];n++) { outcome.name[n]=name[n]; }
     outcome.name[n]='\0';
     copy_string(outcome.scene,scene_now!=NULL?scene_now:scene);
@@ -126,24 +127,24 @@ void outcome_show(int* ans) {
         rows+=n==outcome.effect_count;
     }
     if (outcome.story[0]=='\0') { copy_string(outcome.story,rows?"That's settled then. Here's what it did.":"Life went on like before."); }
+    if (rows||outcome_note_count) { outcome.note=0; }
     rows=0;
     gui_basic_utils(tab_game->money,tab_game->year);
     print_text("\n--- What happened ---\n");print_text(outcome.story);print_text("\n");
     y=UITOP;
-    if (gfx_present()) {
+    if (gfx_ready()) {
         ui_screen("What happened",outcome.color);
-        gfx_draw_big_string(UILEFT,y,outcome.name,2,outcome.color);y+=24;
-        gfx_draw_raw(UILEFT,y,"You picked:",GRAY);gfx_draw_raw(UILEFT+96,y,outcome.choice,WHITE);y+=20;
+        gfx_draw_big_string(UILEFT,y,outcome.name,my_strlen(tr(outcome.name))>39?1:2,outcome.color);y+=24;
+        if (outcome.choice[0]) { gfx_draw_raw(UILEFT,y,"You picked:",GRAY);gfx_draw_raw(UILEFT+96,y,outcome.choice,WHITE);y+=20; }
         gfx_rect(SCREENW-UILEFT-100,UITOP,100,100,outcome.color);draw_scene(outcome.scene,SCREENW-UILEFT-98,UITOP+2,3);
         y=bigger(gfx_draw_wrapped(UILEFT,y,78,outcome.story,WHITE)+14,UITOP+116);
-        gfx_hline(UILEFT,770,y-6,NAVY);
-        gfx_draw_string(UILEFT,y,"What's different now",GOLD);y+=20;
+        if (!outcome.note) { gfx_hline(UILEFT,770,y-6,NAVY);gfx_draw_string(UILEFT,y,"What's different now",GOLD);y+=20; }
     }
     for (n=0;n<OUTCOMEROWS;n++) {
         if (!outcome_row(label,text,n,now[n],&good)) { continue; }
         rows++;
         print_text(label);print_text("  ");print_text(text);print_text("\n");
-        if (gfx_present()) {
+        if (gfx_ready()) {
             gfx_rect_fill(UILEFT,y-4,740,18,NAVY);gfx_rect_fill(UILEFT,y-4,5,18,good?GREEN:RED);
             gfx_draw_string(UILEFT+14,y,label,WHITE);gfx_draw_raw(UILEFT+260,y,text,good?GREEN:RED);y+=21;
         }
@@ -154,7 +155,7 @@ void outcome_show(int* ans) {
         rows++;
         text[0]='\0';effect_description(text,effect,tab_game->crops);
         print_text(text);print_text("\n");
-        if (gfx_present()&&y<470) {
+        if (gfx_ready()&&y<470) {
             gfx_rect_fill(UILEFT,y-4,740,18,NAVY);gfx_rect_fill(UILEFT,y-4,5,18,GOLD);
             gfx_draw_raw(UILEFT+14,y,text,GOLD);y+=21;
         }
@@ -162,13 +163,13 @@ void outcome_show(int* ans) {
     for (n=0;n<outcome_note_count;n++) {
         rows++;
         print_text(outcome_notes[n]);print_text("\n");
-        if (gfx_present()&&y<490) { gfx_rect_fill(UILEFT,y-4,740,18,NAVY);gfx_rect_fill(UILEFT,y-4,5,18,outcome_note_color[n]);gfx_draw_raw(UILEFT+14,y,outcome_notes[n],outcome_note_color[n]);y+=21; }
+        if (gfx_ready()&&y<490) { gfx_rect_fill(UILEFT,y-4,740,18,NAVY);gfx_rect_fill(UILEFT,y-4,5,18,outcome_note_color[n]);gfx_draw_raw(UILEFT+14,y,outcome_notes[n],outcome_note_color[n]);y+=21; }
     }
-    if (!rows) {
+    if (!rows&&!outcome.note) {
         print_text("Nothing about the farm changed.\n");
-        if (gfx_present()) { gfx_draw_string(UILEFT+14,y,"Nothing about the farm changed.",GRAY);y+=21; }
+        if (gfx_ready()) { gfx_draw_string(UILEFT+14,y,"Nothing about the farm changed.",GRAY);y+=21; }
     }
-    if (gfx_present()) { add_button(UILEFT,smaller(y+12,520),200,UIBUTTONH,"Okay",1,0,1);ui_hint("Okay goes on with the year."); }
+    if (gfx_ready()) { add_button(UILEFT,smaller(y+12,520),200,UIBUTTONH,"Okay",1,0,1);ui_hint("Okay goes on with the year."); }
     wait_for_pick("1-Okay: ",1,ans);
     *ans=0;
     gui_basic_utils(tab_game->money,tab_game->year);

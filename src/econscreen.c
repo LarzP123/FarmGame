@@ -435,7 +435,7 @@ void gui_growth(struct county* county) {
 void gui_cobweb(struct county* county) {
     struct economy *eco=&county->bank.eco;
     struct plot p;
-    int n,x,y,good=eco->cob_good,first=-1,last_n=-1,price,buy,last_price=0,last_buy=0,shown=0;
+    int n,x,y,good=eco->cob_good,first=-1,last_n=-1,price,buy,last_price=0,last_buy=0,shown=0,placed=0,year_x[COBYEARS+2],year_y[COBYEARS+2];
     char t[300];
     y=GRAPHTOP;
     if (!eco->cob_start) {
@@ -487,8 +487,13 @@ void gui_cobweb(struct county* county) {
         price=county->past_price[n][good];buy=county->past_sold[n][good];
         if (price<=0) { continue; }
         plot_dot(&p,buy,price,7,n==last_n?WHITE:good_table[good].color);
+        /* the year next to its dot, unless another year is already sitting there */
+        x=smaller(plot_x(&p,buy)+6,p.left+p.wide-34);price=(first-n)%4>1?smaller(plot_y(&p,price)+6,p.top+p.high-10):bigger(plot_y(&p,price)-11,p.top+2);
+        for (buy=0;buy<placed&&(abs_val(year_x[buy]-x)>34||abs_val(year_y[buy]-price)>9);buy++) { }
+        if (buy<placed||placed>=COBYEARS+2) { continue; }
+        year_x[placed]=x;year_y[placed++]=price;
         int_to_str(county->past_year[n],t);
-        gfx_draw_raw(smaller(plot_x(&p,buy)+6,p.left+p.wide-34),(first-n)%4>1?smaller(plot_y(&p,price)+6,p.top+p.high-10):bigger(plot_y(&p,price)-11,p.top+2),t,n==last_n?WHITE:GRAY);
+        gfx_draw_raw(x,price,t,n==last_n?WHITE:GRAY);
     }
     y=GRAPHTOP+292;
     x=legend_item(GRAPHLEFT,y,YELLOW,"The web");if (eco->cob_left) { legend_item(x,y,CYAN,"Demand this year"); }
@@ -545,7 +550,7 @@ void gui_econ_numbers(struct county* county,int y) {
 
 void gui_econ(struct county* county,int view) {
     int n;
-    if (!gfx_present()) { return; }
+    if (!gfx_ready()) { return; }
     ui_screen("Economy",GOLD);
     for (n=0;n<ECONOPTIONS;n++) { ui_button(UITOP,n,econ_labels[n],NULL,view==n); }
     gui_econ_view(county,view);

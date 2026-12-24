@@ -42,18 +42,20 @@ void text_add_signed(char* text,int value) {
     text_add(text,value>0?"+":"");text_add_int(text,value);text_add(text,"%");
 }
 
+int parts_little=0,parts_lumped=0; /* parts this small go together when the line gets too long */
 void add_part(char* text,const char* name,int value) {
     if (value==0) { return; }
+    if (abs_val(value)<=parts_little) { parts_lumped+=value;return; }
     text_add(text,"  ");text_add(text,name);text_add(text," ");text_add_signed(text,value);
 }
 
 /* "Jobs covered 50%  Trips -8%  Bonds +2%  = Next harvest 44% of a full one" */
-void harvest_parts(struct game* g,char* text) {
-    int farms=count_farms(g->farms),year=g->year+(ui_step!=0),needed=hands_a_farm(&g->items)*10*farms;
-    int covered=planned_coverage(needed,year,0),sum=covered,part,total;
+void harvest_line(struct game* g,char* text) {
+    int farms=count_farms(g->farms),year=g->year+(ui_step!=0),needed=hands_a_farm(&g->items)*10*(ui_step==0?bigger(1,farms_planted(g->farms)):smaller(farms,farms_you_can_plant(&g->items,year)));
+    int covered=crew_made(needed,year,0),sum=covered,part,total;
     text[0]='\0';
-    text_add(text,"Jobs ");text_add_int(text,covered);text_add(text,"%");
-    part=ui_step==0?labor.bonus:planned_work_bonus()-house.helper*6-law_harvest()-neighbor_help()-tool_help()-wild_harvest()+wild_chores()-mind_harvest()-water_harvest();sum+=part;add_part(text,ui_step==0?"This year":"Trips",part);
+    text_add(text,"Crew ");text_add_int(text,covered);text_add(text,"%");
+    part=ui_step==0?labor.bonus:planned_work_bonus()-house.helper*6-law_harvest()-neighbor_help()-tool_help()-wild_harvest()+wild_chores()-mind_harvest()-water_harvest();sum+=part;add_part(text,ui_step==0?"This year":"Days you were away",part);
     if (ui_step!=0) {
         part=house.helper*6;sum+=part;add_part(text,"Seasonal help",part);
         part=law_harvest();sum+=part;add_part(text,"Town laws",part);
@@ -69,9 +71,19 @@ void harvest_parts(struct game* g,char* text) {
     part=kid_bonus(year);sum+=part;add_part(text,"Schooling",part);
     total=crew_output(covered,year,ui_step==0?labor.bonus:planned_work_bonus()+roster.visit_bonus,labor.hired);
     if (labor.hired&&labor.union_deal) { add_part(text,"Union rules",-1);sum--; }
+    if (parts_lumped) { text_add(text,"  Little things ");text_add_signed(text,parts_lumped); }
     if (total>sum) { text_add(text,"  (never under 20%)"); }
     if (total<sum) { text_add(text,"  (125% at most)"); }
     text_add(text,"  =  ");text_add_int(text,total);text_add(text,"%");
+}
+
+#define PARTSWIDE 74
+void harvest_parts(struct game* g,char* text) {
+    for (parts_little=0;parts_little<9;parts_little++) {
+        parts_lumped=0;harvest_line(g,text);
+        if (my_strlen(text)<=PARTSWIDE) { break; }
+    }
+    parts_little=0;
 }
 
 /* everybody's tenths of a job, you first. The rest is what nobody does. Returns how many there are */
@@ -84,6 +96,7 @@ int work_slices(struct game* g,int* tenths,char names[SLICES][24]) {
         copy_string(names[count],m.name);
         count++;
     }
+    if (life.roomers&&count<SLICES-1) { tenths[count]=parent_tenths(year);copy_string(names[count++],life.roomers==3?"Parents":life.roomers==1?"Father":"Mother"); }
     return count;
 }
 
@@ -120,57 +133,87 @@ void work_pie(int y,const int* tenths,char names[SLICES][24],int count,int neede
 }
 
 /*
-Too few workers and jobs go undone. Too many and you pay people with nothing to do. Every point is what the harvest sells
-for with that many workers, less what they get paid.
+What it costs to grow one farm's worth of harvest, by how much you grow. All of it comes from the same curve the harvest
+does (crew_curve_made), what you pay and what the farms cost. The first workers make each other faster, so the next bit
+gets cheaper. After that everybody gets in the way, and it gets expensive in a hurry. It pays to hire until the red line
+is over the price. Your family's work counts as if you paid for it.
 */
+#define COSTSTEPS 90
+#define COSTFROM 90      /* where the curves start, out of 1000 of the work there is */
+#define COSTMC 0
+#define COSTATC 1
+#define COSTAVC 2
+#define COSTAFC 3
+int cost_at(int curve,int work,int wages,int fixed) {
+    int made=bigger(crew_curve_made(work),1),avc,afc;
+    if (curve==COSTMC) { return wages*10/bigger(crew_curve_next(work)/10,1)*10; }
+    avc=wages/made*work+wages%made*work/made;
+    afc=fixed/made*1000+fixed%made*1000/made;
+    return curve==COSTAVC?avc:curve==COSTAFC?afc:avc+afc;
+}
 void crew_curve(struct game* g,int top) {
+    const char* names[4]={ "MC","ATC","AVC","AFC" };
+    const unsigned int colors[4]={ RED,COLRGB(90,150,255),GREEN,ORANGE };
     int farms=count_farms(g->farms),year=g->year+(ui_step!=0),needed=hands_a_farm(&g->items)*10*farms;
-    int base=full_harvest_sales(g),have=labor.hired/10,full,n,i,most=1,low=0,best=0;
-    int sales[CREWCAP+CREWMORE+1],pay[CREWCAP+CREWMORE+1],kept[CREWCAP+CREWMORE+1];
-    int x_0=CHARTX+34,w=CHARTW-40,h=112,x,last_x=0,y_0=top+30,zero;
-    char text[80];
-    full=bigger(needed-owner_work(year)-family_tenths(year)+9,0)/10;
-    n=keep_between(bigger(full,have)+CREWMORE,4,CREWCAP+CREWMORE);
+    int base=full_harvest_sales(g),have=labor.hired/10,n,i,k,best=0,most=-1000000,kept=0,now=0,price,wages,fixed,work,high,x,y,last_x,last_y,low;
+    int name_y=1000,x_0=CHARTX+30,w=CHARTW-60,h=112,y_0=top+36;
+    char text[90];
+    /* the best number of workers, one at a time, the way the harvest works it out */
+    n=keep_between(needed/10+2,4,CREWCAP+CREWMORE);
     for (i=0;i<=n;i++) {
-        sales[i]=base*forecast_work(&g->items,farms,year,i*10-labor.hired)/100;
-        pay[i]=wage_bill(i*10);kept[i]=sales[i]-pay[i];
-        most=bigger(most,bigger(sales[i],pay[i]));low=smaller(low,kept[i]);
-        if (kept[i]>kept[best]) { best=i; }
+        k=smaller(farms,farms_with_crew(&g->items,year,i*10-labor.hired));
+        kept=base*k/farms*forecast_work(&g->items,farms,year,i*10-labor.hired)/100-wage_bill(i*10);
+        if (kept>most) { most=kept;best=i; }
+        if (i==have) { now=kept; }
     }
-    gfx_draw_raw(CHARTX,top,"How many workers pay off?",GOLD);
-    /* green is right, red is too many and blue isn't enough */
-    x=x_0+w*best/n;
-    gfx_rect_fill(x_0,y_0,x-x_0,h,COLRGB(18,24,60));
-    gfx_rect_fill(x,y_0,x_0+w-x,h,COLRGB(60,18,18));
-    if (best>1) { gfx_draw_raw(x_0+4,y_0+3,x-x_0>=90?"Not enough":"Few",GRAY); }
-    gfx_draw_raw(x_0+w-68,y_0+h-11,"Too many",GRAY);
-    zero=y_0+h-h*(0-low)/bigger(most-low,1);
-    gfx_hline(x_0,x_0+w,smaller(zero,y_0+h),GRAY);
-    gfx_vline(x,y_0,y_0+h,GREEN);
-    if (have<=n) { gfx_vline(x_0+w*have/n+1,y_0,y_0+h,WHITE); }
-    for (i=0;i<=n;i++) {
-        x=x_0+w*i/n;
-#define CREWY(v) (y_0+h-h*((v)-low)/bigger(most-low,1))
-        if (i>0) {
-            gfx_line(last_x,CREWY(sales[i-1]),x,CREWY(sales[i]),CYAN);
-            gfx_line(last_x,CREWY(pay[i-1]),x,CREWY(pay[i]),ORANGE);
-            gfx_line(last_x,CREWY(kept[i-1]),x,CREWY(kept[i]),GREEN);
+    /* cents for one farm's harvest */
+    price=base*100/farms;wages=town_dollars(hands_a_farm(&g->items)*pay_rate());
+    fixed=bigger(farm_overhead(g->effects,farms)+town_dollars(farms*HANDSAFARM*BASEWAGE)/100,0)*100/farms;
+    low=cost_at(COSTATC,COSTFROM,wages,fixed);
+    for (i=COSTFROM;i<1250;i+=10) { low=smaller(low,cost_at(COSTATC,i,wages,fixed)); }
+    high=bigger(bigger(low*5/2,price*5/4),100);
+#define COSTX(v) (x_0+w*crew_curve_made(v)/1160)
+#define COSTY(v) (y_0+h-h*((v)/10)/bigger(high/10,1))
+    gfx_draw_raw(CHARTX,top,"What the next bit costs to grow",GOLD);
+    for (i=1;i<4;i++) { gfx_hline(x_0,x_0+w,y_0+h*i/4,NAVY); }
+    gfx_vline(x_0,y_0,y_0+h,WHITE);gfx_hline(x_0,x_0+w,y_0+h,WHITE);
+    /* what a farm's harvest sells for */
+    y=COSTY(price);
+    if (price>0) { gfx_hline(x_0,x_0+w,y,YELLOW);gfx_draw_raw(x_0+w*6/10,y-10,"Price",YELLOW); }
+    for (k=3;k>=0;k--) {
+        last_x=-1;last_y=0;
+        for (i=0;i<=COSTSTEPS;i++) {
+            work=COSTFROM+(CREWMOST-20-COSTFROM)*i/COSTSTEPS;
+            low=cost_at(k,work,wages,fixed);
+            if (low>high) { if (last_x>=0) { gfx_line(last_x,last_y,smaller(last_x+2,x_0+w),y_0,colors[k]);break; } continue; }
+            x=COSTX(work);y=COSTY(low);
+            if (last_x>=0&&(k!=COSTAFC||i%4<2)) { gfx_line(last_x,last_y,x,y,colors[k]); }
+            last_x=x;last_y=y;
         }
-        gfx_rect_fill(x-1,CREWY(sales[i])-1,3,3,CYAN);
-        gfx_rect_fill(x-1,CREWY(pay[i])-1,3,3,ORANGE);
-        gfx_rect_fill(x-2,CREWY(kept[i])-2,5,5,GREEN);
-#undef CREWY
-        int_to_str(i,text);
-        if (n<=10||i%2==0||i==best||i==have) { gfx_draw_raw(x-4,y_0+h+5,text,i==best?GREEN:i==have?WHITE:GRAY); }
-        last_x=x;
+        /* names that would land on each other move up */
+        if (last_x>=0&&k!=COSTMC) { if (last_y-3>name_y-9) { last_y=name_y-6; } name_y=keep_between(last_y-3,y_0,y_0+h-8); }
+        if (last_x>=0) { gfx_draw_raw(k==COSTMC?smaller(last_x-22,x_0+w-20):x_0+w+4,k==COSTMC?y_0+2:keep_between(last_y-3,y_0,y_0+h-8),names[k],colors[k]); }
     }
-    text[0]='\0';text_add(text,"$");text_add_int(text,most);gfx_draw_raw(CHARTX-6,y_0,text,GRAY);
-    x=gfx_draw_raw(CHARTX,top+13,"Sales",CYAN)+10;x=gfx_draw_raw(x,top+13,"Wages",ORANGE)+10;gfx_draw_raw(x,top+13,"What you keep",GREEN);
+    /* where the red line crosses the bottoms of the other two */
+    for (k=COSTATC;k<=COSTAVC;k++) {
+        for (work=COSTFROM,i=COSTFROM;i<CREWMOST-20;i+=5) { if (cost_at(k,i,wages,fixed)<cost_at(k,work,wages,fixed)) { work=i; } }
+        gfx_rect_fill(COSTX(work)-2,COSTY(cost_at(k,work,wages,fixed))-2,5,5,WHITE);
+    }
+    /* you're here */
+    x=COSTX(work_there_is(year,0)*1000/bigger(needed,1));
+    for (i=y_0;i<y_0+h;i+=6) { gfx_vline(x,i,i+2,WHITE); }
+    gfx_draw_raw(keep_between(x-12,x_0+2,x_0+w-24),y_0-10,"You",WHITE);
+    for (i=0;i<=100;i+=50) { text[0]='\0';text_add_int(text,i);text_add(text,"%");gfx_draw_raw(x_0+w*i*10/1160-(i?12:4),y_0+h+5,text,GRAY); }
+    text[0]='\0';text_add(text,"$");text_add_int(text,high/100);gfx_draw_raw(CHARTX-6,y_0,text,GRAY);
+    if (price>0) { text[0]='\0';text_add(text,"$");text_add_int(text,price/100);y=COSTY(price)-3;gfx_draw_raw(CHARTX-6,y<y_0+10?y_0+10:y,text,YELLOW); }
+    gfx_draw_raw(CHARTX,top+12,"Cost of one farm's harvest",GRAY);
     text[0]='\0';text_add(text,"You have ");text_add_int(text,have);text_add(text,". Best is ");text_add_int(text,best);
-    if (best!=have) { text_add(text,": ");text_add_money(text,kept[best]-kept[smaller(have,n)]);text_add(text," a year"); }
+    if (best!=have&&have<=n&&most>now) { text_add(text,": ");text_add_money(text,most-now);text_add(text," a year"); }
     gfx_draw_raw(CHARTX,y_0+h+19,text,best==have?GREEN:YELLOW);
-    add_tip(CHARTX,top,CHARTW,h+60,"How many workers pay off?",
-        "Each worker does one job, until there are no jobs left. Up to the green line another worker brings in more than they cost. Past it you pay people with nothing to do.");
+    add_tip(CHARTX,top,CHARTW,h+60,"What the next bit costs to grow",
+        "Left to right is how much you grow. MC is what a little more costs, ATC everything, AVC the workers and AFC the land, for each farm's harvest. Hiring pays until MC is over the price.");
+#undef COSTX
+#undef COSTY
 }
 
 /* everything on the right side of the Workers screen */

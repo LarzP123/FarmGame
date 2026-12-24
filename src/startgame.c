@@ -1,5 +1,6 @@
 #include "tabs.c"
 #include "farmhouse.c"
+#include "kintree.c"
 #include "familytree.c"
 #include "kinscreen.c"
 #include "seasons.c"
@@ -94,6 +95,7 @@ int play_game(struct game* game,int* ans) {
         history_year=game->year;
         history_start=history_first;
         year_start(game->year);
+        turn_roll();
         say("Year: ");print_int(game->year);say("\n");
         gui_basic_utils(game->money,game->year);
         weather_year(game);

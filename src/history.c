@@ -10,7 +10,8 @@ It gets saved with the game. When it fills up, the oldest lines fall off the end
 */
 
 #define HISTORYMAX 500
-#define HISTORYLEN 84 /* fits across the screen next to the year */
+#define HISTORYLEN 200
+#define HISTORYWIDE 84 /* fits across the screen next to the year. Longer ones open when you click them */
 
 struct history_line {
     int year;

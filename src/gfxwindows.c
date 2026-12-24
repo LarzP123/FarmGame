@@ -76,6 +76,13 @@ struct winuser_thread_msg { /* MSG */
 extern void * __stdcall CreateThread(void *,unsigned long,unsigned long(__stdcall *)(void *),void *,unsigned long,unsigned long *);
 extern void * __stdcall RegisterClassExA(const struct wind_class *);
 extern void * __stdcall CreateWindowExA(unsigned int,const char*,const char*,unsigned int,int,int,int,int,void*,void*,void*,void*);
+extern int    __stdcall SetProcessDPIAware(void);
+extern int    __stdcall GetSystemMetrics(int);
+extern int    __stdcall GetWindowRect(void*,struct rect*);
+extern int    __stdcall SetWindowLongA(void*,int,int);
+extern int    __stdcall SetWindowPos(void*,void*,int,int,int,int,unsigned int);
+extern void * __stdcall MonitorFromWindow(void*,unsigned int);
+extern int    __stdcall GetMonitorInfoA(void*,void*);
 extern int    __stdcall AdjustWindowRect(struct rect*,unsigned int,int);
 extern void * __stdcall GetDC(void*);
 extern int    __stdcall ReleaseDC(void*,void*);
@@ -101,6 +108,7 @@ static void *create_thread(void *a,unsigned long b,unsigned long(__stdcall *c)(v
 /* utils.asm */
 extern int abs_val(int x);
 extern void mem_set(void *dst,int val,unsigned int n);
+extern void *mem_alloc(unsigned long size);
 
 /* ── internal state ──────────────────────────────────────────────────────── */
 unsigned int *frame_buffer=0;
@@ -119,6 +127,53 @@ static int mouse_y=-1;
 static int escape_pressed=0;
 static int enter_pressed=0;
 
+#include "gfxview.c"
+
+static unsigned int *g_bits=0;    /* what goes in the window */
+static int g_bits_w=0,g_bits_h=0;
+static int g_full=0;              /* 1 when it takes up the whole screen */
+static struct rect g_before;      /* and where the window was before that */
+
+static void win_draw(void) {
+    void *bits=0,*fresh,*old;
+    if (!g_hdc||!frame_buffer) { return; }
+    if (!g_hbm||g_bits_w!=win_w||g_bits_h!=win_h) {
+        mem_set(&g_bmi,0,sizeof(g_bmi));
+        g_bmi.bmi_header.bi_size=sizeof(struct bitmap_info_header);
+        g_bmi.bmi_header.bi_width=win_w;
+        g_bmi.bmi_header.bi_height=-win_h;
+        g_bmi.bmi_header.bi_planes=1;
+        g_bmi.bmi_header.bi_bit_count=32;
+        g_bmi.bmi_header.bi_compression=0;
+        fresh=CreateDIBSection(g_memdc,&g_bmi,0,&bits,0,0);
+        if (!fresh) { return; }
+        old=g_hbm;
+        SelectObject(g_memdc,fresh);
+        if (old) { DeleteObject(old); }
+        g_hbm=fresh;g_bits=(unsigned int *)bits;g_bits_w=win_w;g_bits_h=win_h;
+    }
+    view_draw(frame_buffer,g_bits);
+    BitBlt(g_hdc,0,0,win_w,win_h,g_memdc,0,0,0x00CC0020); /* SRCCOPY */
+}
+
+/* the whole screen, or back to a window */
+void gfx_fullscreen(void) {
+    struct { unsigned int cb_size;struct rect all,work;unsigned int flags; } monitor; /* MONITORINFO */
+    if (!g_hwnd) { return; }
+    if (!g_full) {
+        monitor.cb_size=sizeof(monitor);
+        GetWindowRect(g_hwnd,&g_before);
+        if (!GetMonitorInfoA(MonitorFromWindow(g_hwnd,2),&monitor)) { return; } /* MONITOR_DEFAULTTONEAREST */
+        g_full=1;
+        SetWindowLongA(g_hwnd,-16,(int)0x90000000); /* GWL_STYLE, WS_POPUP&WS_VISIBLE */
+        SetWindowPos(g_hwnd,0,monitor.all.left,monitor.all.top,monitor.all.right-monitor.all.left,monitor.all.bottom-monitor.all.top,0x0020); /* SWP_FRAMECHANGED */
+    } else {
+        g_full=0;
+        SetWindowLongA(g_hwnd,-16,0x10CF0000); /* WS_OVERLAPPEDWINDOW&WS_VISIBLE */
+        SetWindowPos(g_hwnd,0,g_before.left,g_before.top,g_before.right-g_before.left,g_before.bottom-g_before.top,0x0020);
+    }
+}
+
 /* window procedure */
 static void * __stdcall wnd_proc(void *hwnd,unsigned int msg,void *wp,void *lp) {
     switch (msg) {
@@ -131,19 +186,34 @@ static void * __stdcall wnd_proc(void *hwnd,unsigned int msg,void *wp,void *lp) 
             /* VK_ESCAPE. Bit 30 marks a repeat while the key is held. */
             if (wp==(void *)0x1B&&!(((unsigned char*)&lp)[3]&0x40)) { escape_pressed=1; }
             if (wp==(void *)0x0D) { enter_pressed=1; }
+            if (wp==(void *)0x7A&&!(((unsigned char*)&lp)[3]&0x40)) { gfx_fullscreen(); } /* VK_F11 */
             return 0;
+        }
+        case 0x0104: { /* WM_SYSKEYDOWN. Alt and Enter is the same as F11 */
+            if (wp==(void *)0x0D) { if (!(((unsigned char*)&lp)[3]&0x40)) { gfx_fullscreen(); } return 0; }
+            break;
+        }
+        case 0x0005: { /* WM_SIZE */
+            unsigned char *lp_char=(unsigned char *)&lp;
+            view_fit(lp_char[0]|(lp_char[1]<<8),lp_char[2]|(lp_char[3]<<8));
+            win_draw();
+            return 0;
+        }
+        case 0x000F: { /* WM_PAINT */
+            view_new=1;
+            break;
         }
         case 0x0200: { /* WM_MOUSEMOVE */
             unsigned char *lp_char=(unsigned char *)&lp;
-            mouse_x=(short)(lp_char[0]|(lp_char[1]<<8));
-            mouse_y=(short)(lp_char[2]|(lp_char[3]<<8));
+            mouse_x=view_to_x((short)(lp_char[0]|(lp_char[1]<<8)));
+            mouse_y=view_to_y((short)(lp_char[2]|(lp_char[3]<<8)));
             return 0;
         }
         case 0x0201: { /* WM_LBUTTONDOWN */
             unsigned char *lp_char=(unsigned char *)&lp;
-            click_x=(short)(lp_char[0]|(lp_char[1]<<8));
-            click_y=(short)(lp_char[2]|(lp_char[3]<<8));
-
+            click_x=view_to_x((short)(lp_char[0]|(lp_char[1]<<8)));
+            click_y=view_to_y((short)(lp_char[2]|(lp_char[3]<<8)));
+            if (click_x<0||click_y<0) { click_x=click_y=0; }
             return 0;
         }
     }
@@ -158,12 +228,13 @@ void gfx_clear(int height_start) {
 int gfx_init(const char *title) {
     struct wind_class wind_class_inst;
     struct rect window_rect;
-    void *bits;
+    int high,wide;
     union {
         void *(__stdcall *fn)(void*,unsigned int,void*,void*);
         void *ptr;
     } proc_cast;
 
+    SetProcessDPIAware(); /* so a big screen gives us all of its pixels */
     mem_set(&wind_class_inst,0,sizeof(struct wind_class));
     wind_class_inst.cb_size=sizeof(struct wind_class);
     wind_class_inst.style=0x0020; /* CS_OWNDC */
@@ -175,6 +246,10 @@ int gfx_init(const char *title) {
     RegisterClassExA(&wind_class_inst);
 
     window_rect.left=0;window_rect.top=0;window_rect.right=SCREENW;window_rect.bottom=SCREENH;
+    /* the window starts out as big as fits comfortably */
+    high=GetSystemMetrics(1)*4/5;wide=GetSystemMetrics(0)*9/10; /* SM_CYSCREEN, SM_CXSCREEN */
+    if (high*SCREENW/SCREENH>wide) { high=wide*SCREENH/SCREENW; }
+    if (high>SCREENH) { window_rect.right=high*SCREENW/SCREENH;window_rect.bottom=high; }
     AdjustWindowRect(&window_rect,0x00CF0000,0); /* WS_OVERLAPPEDWINDOW */
 
     g_hwnd=CreateWindowExA(
@@ -185,23 +260,10 @@ int gfx_init(const char *title) {
     );
     if (!g_hwnd) { return 0; }
 
+    frame_buffer=(unsigned int *)mem_alloc(4*SCREENW*SCREENH);
+    if (!frame_buffer) { return 0; }
     g_hdc=GetDC(g_hwnd);
     g_memdc=CreateCompatibleDC(g_hdc);
-
-    mem_set(&g_bmi,0,sizeof(g_bmi));
-    g_bmi.bmi_header.bi_size=sizeof(struct bitmap_info_header);
-    g_bmi.bmi_header.bi_width=SCREENW;
-    g_bmi.bmi_header.bi_height=-SCREENH;
-    g_bmi.bmi_header.bi_planes=1;
-    g_bmi.bmi_header.bi_bit_count=32;
-    g_bmi.bmi_header.bi_compression=0;
-
-    bits=0;
-    g_hbm=CreateDIBSection(g_memdc,&g_bmi,0,&bits,0,0);
-    if (!g_hbm) { return 0; }
-
-    SelectObject(g_memdc,g_hbm);
-    frame_buffer=(unsigned int *)bits;
 
     gfx_clear(0);
     return 1;
@@ -219,7 +281,7 @@ int gfx_present(void) {
         TranslateMessage(&msg);
         DispatchMessageA(&msg);
     }
-    BitBlt(g_hdc,0,0,SCREENW,SCREENH,g_memdc,0,0,0x00CC0020); /* SRCCOPY */
+    if (view_changed(frame_buffer)) { win_draw(); }
     return g_running;
 }
 

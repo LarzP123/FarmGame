@@ -72,17 +72,17 @@ struct market {
 
 const char* news_shortage[]={
     " shortage! People are lining up at the general store.",
-    " is scarce. The mayor is blaming the weather.",
+    " ran short. The mayor is blaming the weather.",
     " prices soar. Grandma is hiding hers in the cellar.",
-    " is so pricey the bank started taking it instead of money.",
-    " is gone from every shelf in town. Riots are being considered."
+    " prices went so high that the bank takes sacks instead of money.",
+    " ran out on every shelf in town. Riots are being considered."
 };
 const char* news_glut[]={
-    " glut! Farmers are feeding it to the pigs.",
-    " prices crash. There is a pile of it outside the church.",
-    " is everywhere. Kids are throwing it at each other.",
-    " is so cheap the general store gives it away with nails.",
-    " is worth less than the barrel it comes in."
+    " glut! The pigs are eating most of the crop.",
+    " prices crashed. There's a pile outside the church.",
+    " piled up everywhere. Kids are throwing some at each other.",
+    " got so cheap that the general store gives some away with nails.",
+    " went for less than the price of the barrel."
 };
 const char* news_rush[]={
     "Rival farmers are rushing to plant ",
@@ -120,6 +120,12 @@ struct market* create_market() {
 int early_count=0;
 char early_news[MAXNEWS][NEWSLEN];
 
+/* "the Red Rock Ore Co.. Prices" only needs one of those */
+void one_dot(char* text) {
+    int n,at=0;
+    for (n=0;text[n];n++) { if (text[n]!='.'||text[n+1]!='.'||text[n+2]=='.'||(n>0&&text[n-1]=='.')) { text[at++]=text[n]; } }
+    text[at]='\0';
+}
 void add_early_news(const char* text) {
     int n;
     if (early_count>=MAXNEWS) { return; }
@@ -139,6 +145,7 @@ void add_news(struct market* market,const char* part_1,const char* part_2,const 
     text_add(whole,part_1);
     text_add(whole,part_2);
     text_add(whole,part_3);
+    one_dot(whole);
     for (n=0;whole[n]!='\0'&&n<NEWSLEN-1;n++) { line[n]=whole[n]; }
     line[n]='\0';
 }
@@ -308,7 +315,7 @@ void cobweb_year(struct market* market,struct crop* crops) {
         if (picked==NULL) { return; }
         eco->cob_good=good_for_crop(picked);eco->cob_start=market->county.past_year[0];eco->cob_left=COBYEARS;
         eco->cob_farms=picked->rival_farms;eco->cob_count++;
-        add_news(market,"Everybody saw what ",picked->name," sells for, and now everybody is planting it.");
+        add_news(market,"Everybody saw the price of ",picked->name,", and now everybody wants to plant some.");
     }
     for (crop=crops;crop!=NULL&&good_for_crop(crop)!=eco->cob_good;crop=crop->next_crop) { }
     if (crop==NULL) { eco->cob_left=0;return; }
@@ -316,7 +323,7 @@ void cobweb_year(struct market* market,struct crop* crops) {
     most=cob_most[eco->cob_left];
     pct=market->county.price[eco->cob_good]*100/normal_price(eco->cob_good);
     crop->rival_farms=bigger(part_of(eco->cob_farms,100+keep_between((pct-100)*2,-most,most),100),1);
-    if (!eco->cob_left) { add_news(market,"The farmers growing ",crop->name," finally stopped guessing. It should calm down."); }
+    if (!eco->cob_left) { add_news(market,"The price of ",crop->name," should stop jumping up and down so much now."); }
 }
 
 /* People move in or out and switch jobs, rival farmers decide what to plant next year, and tastes change */
@@ -367,7 +374,7 @@ void market_plan_next_year(struct market* market,struct crop* crops) {
         if (crop_iter->price<crop_iter->base_price*FARMPREMIUM/100*2/3&&rand_range(0,1)) { crop_iter->taste++; }
         if (rand_range(1,12)==1) {
             crop_iter->taste+=rand_range(0,1)?2:-2;
-            add_news(market,crop_iter->name,(crop_iter->taste>10)?" is suddenly all the rage in town.":" is suddenly out of style in town.","");
+            add_news(market,crop_iter->name,(crop_iter->taste>10)?" got popular in town, so people buy more.":" went out of style in town, so people buy less.","");
         }
         if (crop_iter->taste<4) { crop_iter->taste=4; }
         if (crop_iter->taste>20) { crop_iter->taste=20; }
@@ -781,13 +788,16 @@ void gui_line_graph(int* values,int series_count,int point_count,const unsigned 
     }
 }
 
-void gui_crop_legend(struct crop* crops,int y) {
+/* returns the y of its last line */
+int gui_crop_legend(struct crop* crops,int y) {
     int x=GRAPHLEFT;
     while (crops!=NULL) {
+        if (x+12+8*(int)my_strlen(tr(crops->name))>SCREENW-UILEFT) { x=GRAPHLEFT;y+=12; }
         gfx_rect_fill(x,y,8,8,crops->color);
         x=gfx_draw_string(x+12,y,crops->name,crops->color)+16;
         crops=crops->next_crop;
     }
+    return y;
 }
 
 
@@ -814,11 +824,13 @@ int gui_headlines(struct market* market,struct crop* crops,struct effect* effect
     int n;
     if (market->news_count>0&&y<max_y) { gfx_draw_string(x,y,"Headlines",WHITE);y+=14; }
     for (n=0;n<market->news_count&&y<max_y;n++) {
+        if (y+12*wrapped_lines(market->news[n],chars)>max_y) { break; }
         y=gfx_draw_wrapped(x+8,y,chars,market->news[n],YELLOW);
     }
     if (effects!=NULL&&y<max_y-16) { y+=4;gfx_draw_string(x,y,"Ongoing",WHITE);y+=14; }
     for (;effects!=NULL&&y<max_y;effects=effects->next_effect) {
         effect_description(effect_text,effects,crops);
+        if (y+12*wrapped_lines(effect_text,chars)>max_y) { break; }
         y=gfx_draw_wrapped(x+8,y,chars,effect_text,CYAN);
     }
     return y;
@@ -968,7 +980,7 @@ void gui_market_graph(struct market* market,struct crop* crops,struct effect* ef
             count=all_crop_history(crops,FIELDPRICE,values,&series);
             for (crop_iter=crops,n=0;crop_iter!=NULL&&n<MAXCROPS;crop_iter=crop_iter->next_crop) { colors[n++]=crop_iter->color; }
             gui_line_graph(values,series,count,colors,"Crop Prices","$",first_graph_year(market,count));
-            gui_crop_legend(crops,GRAPHTOP+GRAPHH+20);
+            news_y=bigger(news_y,gui_crop_legend(crops,GRAPHTOP+GRAPHH+20)+18);
             break;
         }
         case VIEWLAND: { gui_crop_land(crops,history_year);return; }
@@ -980,7 +992,7 @@ void gui_market_graph(struct market* market,struct crop* crops,struct effect* ef
         default: { gui_food_prices(market,crops);return; }
     }
     /* to the right of the buttons, since there can be a lot of buttons */
-    gui_headlines(market,crops,effects,TABLEX,news_y,61,UIHINTY-8);
+    gui_headlines(market,crops,effects,TABLEX,news_y,57,UIHINTY-8);
 }
 
 /* in a Just Watch game, under the report buttons */
@@ -991,19 +1003,19 @@ void gui_watch_buttons() {
 }
 
 void gui_market_report(struct market* market,struct crop* crops,struct effect* effects,int view,int money) {
-    int n,y;
+    int n,y,row=0;
 
-    if (!gfx_present()) { return; }
+    if (!gfx_ready()) { return; }
     ui_screen("Year Report",YELLOW);
     for (n=0;n<REPORTVIEWS;n++) {
         if(watching&&(n==6||(watch_final&&n==0))) { continue; }
-        ui_button(UITOP,n,n==0?(watching?"Next Year":"Back"):watching&&n==1?"World news":report_labels[n],NULL,view==n+1);
+        add_button(UILEFT,UITOP+row++*UIROW,UIBUTTONW,UIBUTTONH,(char*)(n==0?(watching?"Next Year":"Back"):watching&&n==1?"World news":report_labels[n]),n+1,0,view==n+1);
     }
 
     if (view==VIEWTHISYEAR) {
         /* everything that happened this year, then what folks in town are talking about */
         y=watching?UITOP:gui_year_summary(&this_year,UINOTEX+15,UITOP,UIHINTY-8,57);
-        gui_headlines(market,crops,effects,UINOTEX+15,y,57,UIHINTY-8);
+        gui_headlines(market,crops,effects,UINOTEX+15,y,56,UIHINTY-8);
         if (watching) {
             ui_hint(watch_final?"Explore the final year. Click Finish below to leave.":"Click Next Year or hold Enter to advance. Your current chart or map stays open.");
         } else {

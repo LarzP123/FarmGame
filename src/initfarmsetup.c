@@ -11,6 +11,7 @@ extern void  mem_free(void* ptr);
 
 #define MINERALCOUNT 5
 #define MINERALMAX 10    /* 100% */
+#define FIRSTCROPS 5      /* a new game makes these together, in one block of memory */
 #define FARMRESTING -2   /* current_crop when a farm is taking a year off */
 const char mineral_names[MINERALCOUNT][3]={ "N","K","Mo","P","C" };
 const unsigned int mineral_colors[MINERALCOUNT]={ RED,GREEN,BLUE,MAGENTA,YELLOW };
@@ -146,11 +147,11 @@ void set_crop(struct crop* crop_iter,char* name,int mineral_add,int mineral_del,
 }
 
 struct crop* create_initial_crops() {
-    int crop_length=5;
+    int crop_length=FIRSTCROPS;
     struct crop *crops=(struct crop*)mem_alloc(crop_length*sizeof(struct crop));
     struct crop *crop_iter=crops;
 
-    /* The four of them go in a circle: Beans make N, Corn turns N into C, Squash turns C into K, Potatoes turn K into P, and Beans need P.
+    /* The first four go in a circle: Beans make N, Corn turns N into C, Squash turns C into K, Potatoes turn K into P, and Beans need P.
     Corn pays the best but eats Nitrogen, so you need Beans to keep it going */
     set_crop(crop_iter,"Corn",4,0,50,YELLOW);
     crop_iter->taste=12;

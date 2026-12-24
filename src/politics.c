@@ -11,7 +11,7 @@ South might leave peacefully, or fewer states might leave. Once in a long while 
 
 - The map: 49 squares, one for every state there is by 1912 roughly where they are, and South California, which stays
   part of California unless Congress cuts it off. Each one has an owner (the US,
-  France, Spain, Mexico, Britain, the Texas Republic, the Confederacy...) and, if it's American, a status: Native land
+  France, Spain, Mexico, Britain, the Texas Republic, the Confederacy...) and, if it's American, a status: Indian land
   (American Indian nations live there and the US claims it), a Territory, or a State.
 - Tension: how angry the North and the South are at each other, from 0 to 100. Slave states and free states coming in
   unevenly, new land in the West, a high tariff and elections push it up. Compromises bring it down. When it gets too
@@ -390,9 +390,9 @@ const struct conflict_info conflict_table[CONFLICTKINDS]={
       "South Carolina gave up and came back.",
       "South Carolina is staying gone." },
     { "War for the Union",CONFLICTINSIDE,0,0,0,0,1,1,REGMA,REGNY,1,3,16,10,250,115,2,
-      "The states that left the Union up north are fighting to stay gone.",
-      "The states up north that left came back.",
-      "The states up north are their own country now." },
+      "The free states that left the Union are fighting to stay gone.",
+      "The free states that left came back.",
+      "The free states are their own country now." },
     { "Philippine War",CONFLICTFOREIGN,1899,1903,50,1899,3,1,NOREGION,NOREGION,1,4,85,1,40,0,0,
       "People in the Philippines wanted to be free, not handed from Spain to the US. Now the Army is fighting them.",
       "The fighting in the Philippines is over. The US keeps the islands for now.",
@@ -467,7 +467,9 @@ const struct conflict_info conflict_table[CONFLICTKINDS]={
 #define THINGGULFPACT 48
 #define THINGTAMAULIPAS 49
 #define THINGMONTERREY 50
-#define THINGS 51
+#define THINGNORTHMEXICO 51  /* not a year: a bit for every state of Mexico the US has. The map knows which is which */
+#define THINGNORTHNAME 52    /* not a year: which of split_names the free states picked */
+#define THINGS 53
 #define GLUTYEARS 3         /* years crops sell cheap back east after the war in Europe, while Europe farms again */
 
 /* how the South leaving went */
@@ -630,7 +632,7 @@ int count_states(int slave) {
     return count;
 }
 
-/* territories and Native land the US looks after */
+/* territories and Indian land the US looks after */
 int count_frontier() {
     int n,count=0;
     for (n=0;n<REGIONS;n++) { if (nation.owner[n]==OWNERUS&&nation.status[n]!=STATUSSTATE) { count++; } }
@@ -742,7 +744,7 @@ int when(int real_year,int region) {
     return real_year+nation.slip[region];
 }
 
-/* a region changes hands. Coming to the US it starts out as Native land unless it was already a state */
+/* a region changes hands. Coming to the US it starts out as Indian land unless it was already a state */
 /* a region's name. Dakota is just Dakota if it came in as one state */
 const char* region_name(int region) {
     if ((region==REGND&&nation.part_of[REGSD]==REGND)||(region==REGSD&&nation.part_of[REGND]==REGSD)) { return "Dakota"; }
@@ -871,16 +873,45 @@ void take_baja(int odds) {
 /* what the US takes after winning the Mexican War. Texas goes to the Rio Grande. The South wants as much as it can get for
 slavery to grow into, and the North mostly wants California. The border goes along the Gila River, unless the South
 gets its way. Returns 1 if Mexico kept Arizona and New Mexico, 2 if the US got the land south of the Gila too */
+/* the Mexican states along the border, by their numbers on the map */
+#define MEXSONORA (1<<10)
+#define MEXCHIHUAHUA (1<<11)
+#define MEXCOAHUILA (1<<14)
+#define MEXNUEVOLEON (1<<15)
+#define MEXTAMAULIPAS (1<<16)
+#define MEXICODEALS 5
+struct mexico_deal { int odds,south,states;const char* text; }; /* south is how much likelier it is when the South runs Congress */
+const struct mexico_deal mexico_deals[MEXICODEALS]={
+    { 9,9,MEXSONORA,"The US took Sonora too, all the way down to the Gulf of California." },
+    { 7,8,MEXCOAHUILA|MEXNUEVOLEON|MEXTAMAULIPAS,"The Army was sitting in Monterrey and didn't get up. Coahuila, Nuevo Leon and Tamaulipas are American now." },
+    { 7,7,MEXSONORA|MEXCHIHUAHUA,"The US took Sonora and Chihuahua too, for the silver." },
+    { 6,4,MEXTAMAULIPAS,"The US took Tamaulipas too, so the whole Rio Grande is American." },
+    { 3,5,MEXSONORA|MEXCHIHUAHUA|MEXCOAHUILA|MEXNUEVOLEON|MEXTAMAULIPAS,"Congress couldn't agree on where to stop, so it took the whole north of Mexico." }
+};
+/* sometimes the line goes a lot further south than it really did */
+void take_north_mexico(int more) {
+    int n,roll=rand_range(1,100);
+    if (nation_history) { return; }
+    for (n=0;n<MEXICODEALS;n++) {
+        roll-=mexico_deals[n].odds+more+(nation.lean==LEANSOUTH?mexico_deals[n].south:0);
+        if (roll>0) { continue; }
+        nation.happened[THINGNORTHMEXICO]|=mexico_deals[n].states;
+        if (mexico_deals[n].states&(MEXSONORA|MEXCHIHUAHUA)) { nation.gila_mexico=0; }
+        nation_say("Mexico",GOLD,1,mexico_deals[n].text,NULL,NULL,NULL);
+        return;
+    }
+}
 int mexican_cession() {
     nation.nueces=0;
-    if (!nation_history&&rand_range(1,100)<=((nation.lean==LEANNORTH||nation.lean==LEANFREESOIL)?35:((nation.lean==LEANMIDDLE)?15:0))) {
+    if (!nation_history&&rand_range(1,100)<=((nation.lean==LEANNORTH||nation.lean==LEANFREESOIL)?40:((nation.lean==LEANMIDDLE)?22:6))) {
         change_owner(REGCA,OWNERUS);change_owner(REGNV,OWNERUS);change_owner(REGUT,OWNERUS);
         nation.status[REGCA]=STATUSTERRITORY;
         nation.happened[THINGCESSION]=1;
         return 1;
     }
     take_southwest();
-    take_baja((nation.lean==LEANSOUTH)?26:((nation.lean==LEANMIDDLE)?14:6));
+    take_north_mexico(0);
+    take_baja((nation.lean==LEANSOUTH)?36:((nation.lean==LEANMIDDLE)?22:12));
     if (!nation_history&&nation.lean==LEANSOUTH&&rand_range(1,100)<=25) { nation.gila_mexico=0;return 2; }
     return 0;
 }
@@ -946,7 +977,7 @@ void conflict_finish(int slot,int year,int outcome) {
             nation.mexico=50;
             if (outcome==OUTWON) {
                 roll=mexican_cession();
-                if (!nation.baja&&nation_roll(21,0)) {
+                if (!nation.baja&&!nation.happened[THINGNORTHMEXICO]&&nation_roll(30,0)) {
                     nation.nueces=1;
                     nation_say("Texas border",GOLD,1,"In return for California, the US accepted the Nueces River as the Texas border. Mexico keeps the strip down to the Rio Grande.",NULL,NULL,NULL);
                 }
@@ -959,7 +990,7 @@ void conflict_finish(int slot,int year,int outcome) {
             }
             break;
         }
-        case CMEXICO2: { if (outcome==OUTWON) { take_southwest();nation.nueces=0;nation.gila_mexico=0;take_baja(25); } break; }
+        case CMEXICO2: { if (outcome==OUTWON) { take_southwest();nation.nueces=0;nation.gila_mexico=0;take_north_mexico(6);take_baja(25); } break; }
         case CTRENT: {
             nation.britain=40;
             if (nation.happened[THINGGULFPACT]) {
@@ -1157,6 +1188,38 @@ int pick_seceders(int war) {
             }
         }
     }
+    /* a state that's all alone on the other side of the line thinks again */
+    for (n=0;n<REGIONS;n++) {
+        int left=0,stayed=0,k;
+        if (!is_state(n)||!nation.slave[n]||nation_history) { continue; }
+        for (k=0;k<REGIONS;k++) { if (next_to(n,k)&&is_state(k)&&(nation.owner[k]==OWNERUS||nation.owner[k]==OWNERSOUTH)) { if (nation.owner[k]==OWNERSOUTH) { left++; } else { stayed++; } } }
+        if (nation.owner[n]==OWNERSOUTH&&!left&&n!=REGSC) { nation.owner[n]=OWNERUS;count--; }
+        else if (nation.owner[n]==OWNERUS&&!stayed&&left&&n!=home_region()) { nation.owner[n]=OWNERSOUTH;count++; }
+    }
+    return count;
+}
+
+/* what the free states call themselves when it's them that leaves. The first two are for when it's only New England */
+#define SPLITNAMES 6
+const char* split_names[SPLITNAMES]={ "New England Republic","Yankee Republic","Panfederate States","Free States","Panfederate States","Republic of Columbia" };
+/* who has a piece of the map, by name */
+const char* owner_name(int owner) { return owner==OWNERNORTH?split_names[keep_between(nation.happened[THINGNORTHNAME],0,SPLITNAMES-1)]:owner_names[owner]; }
+
+/* the free states, from the ocean to the plains. They leave in this order and nobody gets skipped, so the new country is
+all in one piece and the line around it is one that's already there */
+#define LEAVERS 17
+const int leave_order[LEAVERS]={ REGMA,REGCT,REGRI,REGNH,REGVT,REGME,REGNY,REGNJ,REGPA,REGOH,REGMI,REGIN,REGIL,REGWI,REGMN,REGIA,NOREGION };
+const int leave_stops[6]={ 6,8,9,11,12,16 }; /* where it can end: New England, New York and New Jersey, Pennsylvania... */
+int free_states_leave(int stop) {
+    int n,at,count=0;
+    for (n=0;n<leave_stops[stop];n++) {
+        at=leave_order[n];
+        if (at==home_region()||(n>=6&&(!is_state(at)||nation.owner[at]!=OWNERUS||nation.slave[at]))) { break; }
+        if (nation.owner[at]==OWNERUS&&is_state(at)&&nation.part_of[at]==NOREGION) { nation.owner[at]=OWNERNORTH;count++; }
+    }
+    /* Michigan goes with Ohio or not at all, and the Upper Peninsula goes with Michigan */
+    if (nation.owner[REGMI]==OWNERNORTH&&nation.owner[REGOH]!=OWNERNORTH) { nation.owner[REGMI]=OWNERUS;count--; }
+    nation.happened[THINGNORTHNAME]=n<=6?rand_range(0,1):rand_range(2,SPLITNAMES-1);
     return count;
 }
 
@@ -1167,9 +1230,7 @@ void secession(int year) {
     /* now and then it's New England that's had enough, and leaves over slavery */
     if (nation.lean==LEANSOUTH&&!nation_history&&rand_range(1,100)<=13) {
         nation.split=SPLITNORTH;
-        nation.owner[REGMA]=OWNERNORTH;nation.owner[REGCT]=OWNERNORTH;nation.owner[REGRI]=OWNERNORTH;
-        nation.owner[REGNH]=OWNERNORTH;nation.owner[REGVT]=OWNERNORTH;
-        if (nation.part_of[REGME]==NOREGION) { nation.owner[REGME]=OWNERNORTH; }
+        free_states_leave(0);
         nation_say("Secession",BLUE,1,"New England left the Union over slavery and started its own country.",NULL,NULL,NULL);
         if (rand_range(1,100)<=22) { conflict_start(CNORTHWAR,year); }
         nation.tension=50;
@@ -1209,24 +1270,16 @@ void secession(int year) {
 
 /* the South ran the country so long that the North left instead. It's rare. Your farm's state always stays */
 void north_secession(int year) {
-    int n,odds,count=0;
-    char num_buf[12];
+    int count;
+    char num_buf[12],text[200];
     nation.happened[THINGSECESSION]=year;
     nation.split=SPLITNORTH;
-    for (n=0;n<REGIONS;n++) {
-        if (!is_state(n)||nation.slave[n]||n==home_region()||nation.owner[n]!=OWNERUS) { continue; }
-        switch (region_table[n].section) {
-            case SECNEWENGLAND: { odds=100;break; }
-            case SECMIDDLE: { odds=70;break; }
-            case SECNORTHWEST: { odds=40;break; }
-            default: { odds=10;break; }
-        }
-        if (rand_range(1,100)<=odds) { nation.owner[n]=OWNERNORTH;count++; }
-    }
+    count=free_states_leave(rand_range(1,5));
     int_to_str(count,num_buf);
-    nation_say("Secession",BLUE,1,num_buf," ","Northern states are sick of the South running everything, so they left the Union and started their own country. Your state stayed in, so your farm is still in the US.",NULL);
+    text[0]='\0';text_add(text,"free states are sick of the South running everything, so they left the Union. They call it the ");text_add(text,owner_name(OWNERNORTH));text_add(text,count>5?" of America":"");
+    nation_say("Secession",BLUE,1,num_buf," ",text,". Your state stayed in, so your farm is still in the US.");
     if (rand_range(1,100)<=22) { conflict_start(CNORTHWAR,year); }
-    else { nation_say("Peaceful Split",YELLOW,1,"The Union let the North go without a fight. There are two countries now.",NULL,NULL,NULL); }
+    else { nation_say("Peaceful Split",YELLOW,1,"The Union let the ",owner_name(OWNERNORTH)," go without a fight. There are two countries now.",NULL); }
     nation.tension=30;
 }
 
@@ -1312,6 +1365,11 @@ void nation_lands(int year) {
         nation.gila_mexico=0;nation.debt+=10;
         nation_say("Gila Purchase",GREEN,0,"The US bought the desert south of the Gila River from Mexico, for a railroad to California.",NULL,NULL,NULL);
     }
+    /* they're close to Texas and far from Mexico City, and they've got their own flag already */
+    if (year>=1840&&year<=1880&&!nation_history&&nation.owner[REGTX]==OWNERUS&&!nation.happened[THINGNORTHMEXICO]&&!nation.happened[THINGTAMAULIPAS]&&!nation.nueces&&war_going(CMEXICO)<0&&war_going(CMEXICO2)<0&&rand_range(1,1000)<=3) {
+        nation.happened[THINGNORTHMEXICO]=MEXCOAHUILA|MEXNUEVOLEON|MEXTAMAULIPAS;
+        nation_say("Rio Grande Republic",GOLD,1,"Three states in the north of Mexico broke away, ran out of money in a week, and asked to join the US. Congress said yes before anybody could ask what they owed.",NULL,NULL,NULL);
+    }
     /* the Mormon settlers out in Utah, if Mexico still has it, might not answer to anybody */
     if (nation.owner[REGUT]==OWNERMEXICO&&year>=1849&&year<=1860&&nation_roll(1,0)&&rand_range(1,2)==1) {
         deseret(year,"The Mormon settlers around the Great Salt Lake said they don't answer to Mexico anymore.");
@@ -1366,7 +1424,7 @@ void nation_lands(int year) {
             nation.cuba=CUBACSA;
             nation_say("Havana Treaty",GOLD,1,"British lenders financed a Confederate purchase of Cuba from Spain. British ships now have guaranteed access to Havana.",NULL,NULL,NULL);
         }
-        if (since==12&&nation.owner[REGTX]==OWNERSOUTH&&nation_roll(65,0)) {
+        if (since==12&&nation.owner[REGTX]==OWNERSOUTH&&!nation.happened[THINGNORTHMEXICO]&&nation_roll(65,0)) {
             nation.happened[THINGTAMAULIPAS]=year;
             nation_say("Gulf frontier",GOLD,1,"With British warships offshore, Mexico ceded Tamaulipas to the Confederacy. Southern customs officers now collect duties at Tampico.",NULL,NULL,NULL);
         }
@@ -1822,8 +1880,7 @@ void nation_wars(int year) {
     n=war_going(CBRITAIN);
     if (n>=0&&year-nation.conflict_start[n]>=2&&!nation.happened[THINGNEWENGLAND]&&nation_roll(6,0)) {
         nation.happened[THINGNEWENGLAND]=year;
-        nation.owner[REGMA]=OWNERNORTH;nation.owner[REGCT]=OWNERNORTH;nation.owner[REGRI]=OWNERNORTH;
-        nation.owner[REGNH]=OWNERNORTH;nation.owner[REGVT]=OWNERNORTH;
+        free_states_leave(0);
         nation_say("New England",BLUE,1,"New England is fed up with the war and left the Union.",NULL,NULL,NULL);
     }
     /* the far West, while the East is busy */

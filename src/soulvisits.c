@@ -200,11 +200,11 @@ int secret_love(struct game* g,int* ans) {
     int n,i=NOBODY,b=NOBODY,pick;
     for (n=0;n<TOWNSPOTS;n++) { if (town.who[n].used&&world.soul[n].love&&resident_age(n,g->year)>=18&&spot_of(world.soul[n].love)!=NOBODY&&(i==NOBODY||rand_range(0,2)==0)) { i=n;b=spot_of(world.soul[n].love); } }
     if (i==NOBODY||town.who[b].spouse!=NOBODY||town.who[i].spouse!=NOBODY||resident_age(b,g->year)<18) { return 0; }
-    text[0]='\0';world_story(text,"@ has something to say and has been saying it to your horse. It's about #.",rec_of(i),rec_of(b),XNOTHING,0);
+    text[0]='\0';world_story(text,freight.horses?"@ has something to say and has been saying it to your horse. It's about #.":"@ has something to say and has been saying it to your dog. It's about #.",rec_of(i),rec_of(b),XNOTHING,0);
     town_event(&e,"Somebody's secret",MAGENTA);
     pick=show_event(&e,text,options,3,ans);line[0]='\0';
     n=20+world.feel[b][i]/2+(pick==1?gene_sum(&life.self,GENEWITS)*10:world.soul[i].skill[SKILLTALK]*3);
-    if (pick==3) { world.soul[i].love=0;bond_add(i,-1);soul_memory(i,MEMLOVE,rec_of(b),-40);remember_home("They nodded for a long time. The horse looked at you.",GRAY); }
+    if (pick==3) { world.soul[i].love=0;bond_add(i,-1);soul_memory(i,MEMLOVE,rec_of(b),-40);remember_home(freight.horses?"They nodded for a long time. The horse looked at you.":"They nodded for a long time. The dog looked at you.",GRAY); }
     else if (rand_range(1,100)<=n) {
         feel_add(i,b,60);feel_add(b,i,80);bond_add(i,2);bond_add(b,1);standing_add(3);
         if (!close_kin(i,b)) { marry_residents(i,b); }

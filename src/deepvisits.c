@@ -14,8 +14,7 @@ void deep_home_year(struct game* g) {
     }
     n=common_word(g->year);
     if (n>=0&&rand_range(1,100)<=14) {
-        const char* where[4]={ "Two kids by the pump said it, ","The preacher said it right in the middle of church, ","You said it yourself this morning, ","It was in the paper, " };
-        t[0]='\0';text_add(t,where[rand_range(0,3)]);text_add(t,"and nobody even looked up: \"to ");add_coined(t,n);text_add(t,".\" It means ");text_add(t,saying_of(world.word[n].kind));text_add(t,".");remember_home(t,CYAN);
+        t[0]='\0';text_add(t,"The whole town says \"to ");add_coined(t,n);text_add(t,"\" now. It means ");text_add(t,saying_of(world.word[n].kind));text_add(t,". It's from somebody who did it once.");remember_home(t,CYAN);
     }
     for (n=0;n<IDEAS;n++) { if (!world.idea[n].works&&world.idea[n].tested) { world.your_ideas&=~(1<<n); } }
     for (n=0,kind=0;n<BOOKS;n++) { if (world.book[n].used&&world.book[n].writer==RECYOU) { kind+=world.book[n].copies; } }

@@ -18,7 +18,7 @@ const char* nature_high[NATURES]={ "Would arm-wrestle a storm.","Counts your mon
 const char* skill_names[SKILLS]={ "Farming","Smithing","Woodwork","Cooking","Shooting","Doctoring","Talking","Cards","Music","Sewing" };
 const char* need_names[NEEDS]={ "Company","Church","A drink","Good work","Quiet","Family" };
 #define WISHES 10
-const char* wish_names[WISHES]={ "get married","have five kids","be the best at something","make something people remember","be rich","sit on the council","run a club","have one real friend","see the last of an animal with a name","live to be 80" };
+const char* wish_names[WISHES]={ "get married","have five kids","be the best at something","make something people remember","be rich","be the mayor","run a club","have one real friend","see the last of an animal with a name","live to be 80" };
 #define WOUNDKINDS 9
 const char* wound_names[WOUNDKINDS]={ "","a lost finger","a broken leg","a bad back","a burned hand","a bite","a missing ear","cracked ribs","a wooden leg" };
 const int wound_stays[WOUNDKINDS]={ 0,1,0,1,0,0,1,0,1 };
@@ -117,7 +117,7 @@ const int crime_years[CRIMEKINDS]={ 1,2,2,1,0,1 };
 #define CRIMELETGO 3
 #define CRIMECOLD 4
 #define CRIMETOLD 5
-const char* crime_states[6]={ "Nobody was caught","Waiting for a jury","Found guilty","Found not guilty","Everybody forgot","Confessed" };
+const char* crime_states[6]={ "Nobody was caught","Waiting for a jury","Found guilty","Found not guilty","Never solved","Confessed" };
 #define RUMORKINDS 8
 const char* rumor_names[RUMORKINDS]={ "waters the milk","buried money in the orchard","can't read","talks to a scarecrow","has another family in Ohio","is related to a king","never paid for that hat","saw a ghost and owes it money" };
 const int rumor_bite[RUMORKINDS]={ -9,-2,-3,2,-14,5,-6,3 };
@@ -368,15 +368,15 @@ const struct deed_info deed_table[DEEDKINDS]={
     { "The town keeps % now, because of @.",XFEAST,90,MAGENTA },
     { "Nobody came to % this year. The drum's for sale.",XFEAST,60,GRAY },
     { "@ beat # in a fight by the pump. People still act it out.",XNOTHING,40,ORANGE },
-    { "@ left the feud with # to the kids.",XNOTHING,60,ORANGE },
+    { "@ died, and the kids took over the feud with #.",XNOTHING,60,ORANGE },
     { "@ took a wagon to % and back.",XNEAR,30,CYAN },
     { "@ did the one thing they always wanted to do.",XNOTHING,60,GOLD },
-    { "@ died, and then didn't go anywhere.",XNOTHING,90,CYAN },
-    { "@ finally left, and the house got warm.",XNOTHING,80,GREEN },
+    { "@ died, and came back as a ghost.",XNOTHING,90,CYAN },
+    { "@'s ghost finally left, and the house got warm.",XNOTHING,80,GREEN },
     { "@ got bored of haunting and left. The chairs are back.",XNOTHING,50,GRAY },
-    { "@ bought #. It cost less than a horse.",XNOTHING,70,ORANGE },
-    { "@ has something that used to be in #'s house.",XNOTHING,70,ORANGE },
-    { "@ said it so often that #'s shop closed.",XNOTHING,70,ORANGE },
+    { "@ paid # for favors. It cost less than a horse.",XNOTHING,70,ORANGE },
+    { "@ stole something out of #'s house.",XNOTHING,70,ORANGE },
+    { "@ told everybody #'s shop had mice until it closed.",XNOTHING,70,ORANGE },
     { "# is in jail for something @ did.",XNOTHING,70,ORANGE },
     { "@ sold # nine acres of lake.",XNOTHING,70,ORANGE },
     { "@ is in #'s will now. # doesn't remember writing it.",XNOTHING,70,ORANGE },
@@ -403,7 +403,7 @@ const struct deed_info deed_table[DEEDKINDS]={
     { "There's a bridge on % now. @ was the first one across, on a dare.",XSTREET,70,CYAN },
     { "The river came into @'s house and stayed for supper. % buildings got wet.",XNUMBER,90,ORANGE },
     { "@ boiled the well water down to nothing, and there was lead in the pan. They shut the bad wells.",XNOTHING,100,GOLD },
-    { "@ got tired, and then cross, and then blue around the gums, and then died.",XNOTHING,60,GRAY },
+    { "@ got tired, and then cross, and then blue around the gums, and died. It was the lead.",XNOTHING,60,GRAY },
     { "@ turned the first faucet in town. Everybody clapped. It's %.",XPIPES,100,CYAN },
     { "@ dug a ditch, and the swamp left. The frogs are in the church.",XNOTHING,100,GREEN },
     { "Everybody helped put up a wall by the river, and @ stood on it and yelled at the water.",XNOTHING,90,GREEN },
@@ -428,7 +428,7 @@ const struct deed_info deed_table[DEEDKINDS]={
     { "They took down what there was of %, and used it for fences.",XSITE,70,GRAY },
     { "% is gone, and @ keeps walking around where it was.",XSITE,85,RED },
     { "@ fell off %, onto somebody's lunch.",XSITE,45,ORANGE },
-    { "# caught @ with the hat still on. It was one of % the whole time.",XGANG,90,GOLD },
+    { "# caught @ robbing people with a mask on. @ was with % the whole time.",XGANG,90,GOLD },
     { "% stopped the wagon at the bend and took everything but the driver's socks.",XGANG,60,ORANGE },
     { "% came in through @'s kitchen and wiped their feet first.",XGANG,55,ORANGE },
     { "% robbed the bank before lunch. They asked for small bills.",XGANG,90,RED },
@@ -502,7 +502,7 @@ void add_what(char* text,int what,int x) {
         case XGANG: { add_gang(text,x);break; }
         case XORE: { add_ore(text,x);break; }
         case XPET: { add_pet(text,x);break; }
-        case XIDEA: { add_idea(text,x);break; }
+        case XIDEA: { int from=(int)my_strlen(text);add_idea(text,x);if (text[from]>='A'&&text[from]<='Z') { text[from]=(char)(text[from]+32); } break; }
         case XBOOK: { if (x<BOOKS) { add_book(text,x); } break; }
         case XWORD: { if (x<WORDS) { add_coined(text,x); } break; }
         case XWILD: { add_wild(text,x);break; }
@@ -511,14 +511,26 @@ void add_what(char* text,int what,int x) {
     }
 }
 /* "@" is the first person, "#" the second and "%" whatever else it's about. After a number it's only a percent */
+/* names like "the Aunt Boys" get a big letter when a sentence starts with them */
+const char* you_word(char* text,const char* story,int big);
+void big_letters(char* text,int from) {
+    int n;
+    for (n=from;text[n];n++) {
+        if (text[n]>='a'&&text[n]<='z'&&(n==0||(n>1&&text[n-1]==' '&&text[n-2]=='.'))) { text[n]=(char)(text[n]-32); }
+    }
+}
 void world_story(char* text,const char* story,int a,int b,int what,int x) {
     char last=' ';
+    const char* start=story;
+    int from=(int)my_strlen(text);
     for (;*story;last=*story++) {
-        if (*story=='@') { add_record(text,a); }
+        if ((*story=='@'&&a==RECYOU)||(*story=='#'&&b==RECYOU)) { story=you_word(text,story,story==start); }
+        else if (*story=='@') { add_record(text,a); }
         else if (*story=='#') { add_record(text,b); }
         else if (*story=='%'&&(last<'0'||last>'9')) { add_what(text,what,x); }
         else { text_add_char(text,*story); }
     }
+    big_letters(text,from);
 }
 #include "talelines.c"
 int in_range(int n,int size);
@@ -795,7 +807,7 @@ int wish_came_true(int i) {
         case 2: { return s->skill[best_skill(i)]>=SKILLMASTER&&best_at(best_skill(i))==i; }
         case 3: { for (n=0;n<RELICS;n++) { if (world.thing[n].used&&world.thing[n].maker==s->rec) { return 1; } } return 0; }
         case 4: { return town.who[i].money>=80; }
-        case 5: { for (n=0;n<COUNCIL;n++) { if (town.council[n]==i) { return 1; } } return town.mayor==i; }
+        case 5: { return town.mayor==i; }
         case 6: { return s->club&&world.club[s->club-1].leader==s->rec; }
         case 7: { return town.who[i].pal!=NOBODY; }
         case 8: { for (n=0;n<BEASTS;n++) { if (world.beast[n].used&&world.beast[n].gone==world.now&&world.beast[n].killer) { return 1; } } return 0; }
@@ -1217,7 +1229,7 @@ void pipes_laid(int kind,int year);
 #include "night.c"
 #include "orders.c"
 
-void add_near(char* text,int name) { if (in_range(name,NEARNAMES)) { text_add(text,near_names[name]); } }
+void add_near(char* text,int name) { if (in_range(name,NEARNAMES)) { text_add(text,near_title(name)); } }
 void add_wild(char* text,int kind) { const char* one[WILDS]={ "grass","a tree","a rabbit","a deer","a buffalo","a beaver","a wild pigeon","a mouse","a fish","a wolf","a fox","a bear","an owl","a bee","a grasshopper","a crow" };if (in_range(kind,WILDS)) { text_add(text,one[kind]); } }
 void add_dig(char* text,int kind) { text_add(text,kind==DIGLEAD?"lead":kind==DIGSALT?"salt":kind==DIGBONES?"the leg of something huge":kind==DIGARROWS?"a hundred arrowheads":"a rock"); }
 

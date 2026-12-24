@@ -15,9 +15,9 @@ void mind_menu(struct game* g,int* ans) {
         print_text("\n=== You, inside ===\n");
         for (n=0;n<SKILLS;n++) { print_text(skill_names[n]);print_text(" ");print_int(m->skill[n]);print_text("\n"); }
         print_text("Stress ");print_int(m->stress);print_text("\nYou always wanted to: ");print_text(wish_you[m->wish]);print_text("\n1-Back\n");
-        if (gfx_present()) {
+        if (gfx_ready()) {
             ui_screen("You, inside",GOLD);
-            portrait(UILEFT,UITOP,6,&life.self,g->year,3);
+            portrait(UILEFT,UITOP,6,&life.self,g->year,3);person_row(150,UITOP+94,2,460,&life.self,farmer_traits[labor.farmer].name,g->year);
             gfx_draw_string(150,UITOP+4,"You always wanted to",GOLD);gfx_draw_string(150,UITOP+18,wish_you[m->wish],WHITE);
             t[0]='\0';
             if (m->wish_year) { text_add(t,"You did, in ");text_add_int(t,m->wish_year);text_add(t,"."); }
@@ -55,17 +55,17 @@ void trip_menu(struct game* g,int* ans) {
         for (n=0;n<BEASTS;n++) { if (world.beast[n].used&&!world.beast[n].gone) { sort[places]=2;which[places++]=n; } }
         for (party=0,n=0;n<count;n++) { party+=taken[n]; }
         gui_basic_utils(g->money,g->year);
-        print_text("\n=== Go somewhere ===\n1-Back\n2-Go (-4% harvest)\n");
-        if (gfx_present()) { ui_screen("Go somewhere",GOLD);gfx_draw_string(UILEFT,UITOP,"Where",GOLD);gfx_draw_string(420,UITOP,"Who's coming",GOLD); }
+        print_text("\n=== Go somewhere ===\n1-Back\n2-Go (a day off the farm, so 4% less grows)\n");
+        if (gfx_ready()) { ui_screen("Go somewhere",GOLD);gfx_draw_string(UILEFT,UITOP,"Where",GOLD);gfx_draw_string(420,UITOP,"Who's coming",GOLD); }
         for (n=0,y=UITOP+18;n<places;n++) {
             name[0]='\0';
             if (sort[n]==2) { world_story(name,"%, at ",0,0,XBEAST,pack_beast(which[n]));text_add(name,lair_names[world.beast[which[n]].lair]); }
             else { text_add(name,near_name(which[n]));text_add(name,sort[n]?", which is empty":world.bell==which[n]?". They have your bell":(world.mind.seen>>which[n])&1?". You've been":""); }
             print_int(n+3);print_text("-");print_text(name);print_text("\n");
-            if (!gfx_present()) { continue; }
+            if (!gfx_ready()) { continue; }
             gfx_rect_fill(UILEFT,y-3,370,18,n==at?COLRGB(40,50,110):COLRGB(16,20,46));gfx_draw_raw(UILEFT+6,y+1,name,sort[n]==2?ORANGE:sort[n]?GRAY:WHITE);add_hitbox(UILEFT,y-3,370,18,n+3);y+=21;
         }
-        if (gfx_present()&&places&&y<360) {
+        if (gfx_ready()&&places&&y<360) {
             y+=8;t[0]='\0';k=which[at<places?at:0];
             if (sort[at]==2) {
                 const struct beast *b=&world.beast[k];
@@ -85,21 +85,22 @@ void trip_menu(struct game* g,int* ans) {
             for (pick=0,k=1;k<SKILLS;k++) { if (s->skill[k]>s->skill[pick]) { pick=k; } }
             name[0]='\0';add_resident(name,friends[n]);
             print_int(n+3+TRIPPLACES);print_text(taken[n]?"-[x] ":"-[ ] ");print_text(name);print_text("\n");
-            if (!gfx_present()) { continue; }
+            if (!gfx_ready()) { continue; }
             x=420;y=UITOP+18+n*31;
             gfx_rect_fill(x,y-3,350,28,taken[n]?COLRGB(30,80,50):COLRGB(16,20,46));portrait(x+4,y,1,&town.who[friends[n]].person,g->year,3);
             gfx_draw_raw(x+30,y+1,name,WHITE);t[0]='\0';
             { char best[60];copy_string(best,skill_names[pick]);text_add(best,": ");text_add(best,skill_word(s->skill[pick]));gfx_draw_raw(x+30,y+13,best,GRAY); }
+            person_row(x+212,y+3,2,72,&town.who[friends[n]].person,"",g->year);
             gfx_draw_raw(x+290,y+7,taken[n]?"Coming":"",GREEN);add_hitbox(x,y-3,350,28,n+3+TRIPPLACES);
         }
-        if (gfx_present()) {
+        if (gfx_ready()) {
             if (!count) { gfx_draw_wrapped(420,UITOP+18,42,"Nobody likes you enough yet. You need 2 bond with somebody in town. You can go by yourself.",GRAY); }
             /* what your wagon can do */
             trip.count=0;for (n=0;n<count;n++) { if (taken[n]) { trip.spot[trip.count++]=friends[n]; } }
             gfx_draw_string(UILEFT,430,"What the wagon's good at",GOLD);
             for (n=0;n<SKILLS;n++) { k=trip_skill(trip_best(n),n);soul_bar(UILEFT+n%3*250,448+n/3*14,skill_names[n],k,SKILLMOST,k>=SKILLMASTER?GOLD:k>=8?GREEN:CYAN); }
             gfx_draw_raw(UILEFT+250,490,house.evening?"You already went out this season.":"Bring food, somebody who shoots and somebody who talks.",house.evening?ORANGE:GRAY);
-            name[0]='\0';text_add(name,"Go $");text_add_int(name,cost);text_add(name," -4% harvest");
+            name[0]='\0';text_add(name,"Go $");text_add_int(name,cost);text_add(name,", 4% less crops");
             add_button(UILEFT,524,140,30,"Back",1,0,0);add_button(UILEFT+156,524,240,30,name,2,0,!house.evening);
             gfx_draw_wrapped(UILEFT+412,526,42,town_note,CYAN);
         }
@@ -135,7 +136,7 @@ void paper_page(struct game* g,int year,int* ans) {
         boss=paper_editor();title=old?s->title:boss==NOBODY?0:world.paper_title;editor=old?s->editor:boss==NOBODY?0:rec_of(boss);kind=paper_kind(title);w=news_words[kind];
         gui_basic_utils(g->money,g->year);
         t[0]='\0';add_paper(t,title);print_text("\n=== ");print_text(t);print_text(" ");print_int(year);print_text(" ===\n1-Back\n2-Older\n3-Newer\n");
-        if (gfx_present()) {
+        if (gfx_ready()) {
             ui_screen("The paper",GOLD);gfx_rect_fill(UILEFT,UITOP-6,740,450,year<1860?NEWSPRINT:COLRGB(236,230,214));
             gfx_draw_big_string(UILEFT+370-(int)my_strlen(t)*12,UITOP+2,t,3,INK);
             line[0]='\0';if (paper_means(title)[0]) { text_add(line,"(");text_add(line,paper_means(title));text_add(line,")  -  "); }
@@ -152,7 +153,7 @@ void paper_page(struct game* g,int year,int* ans) {
             if (slant>0&&(deed_table[d.kind].color==ORANGE||deed_table[d.kind].color==RED)) { slant=0; }
             line[0]='\0';if (slant) { text_add(line,w[slant<0?NEWSSHAME:NEWSGOOD]); }
             copied_deed(line,d.kind,d.a,d.b,d.thing);print_text(line);print_text("\n");
-            if (!gfx_present()) { continue; }
+            if (!gfx_ready()) { continue; }
             if (!count) {
                 gfx_draw_big_string(UILEFT+12,y,w[slant<0?NEWSBAD:deed_table[d.kind].loud>=90?NEWSHUGE:deed_table[d.kind].loud>=50?NEWSHAPPENED:NEWSQUIET],2,INK);y+=22;
                 if (d.a) { const struct person *p=d.a==RECYOU?&life.self:&world.rec[d.a].person;int i=spot_of(d.a);if (i!=NOBODY) { p=&town.who[i].person; } gfx_rect(UILEFT+12,y,76,82,INK);portrait(UILEFT+16,y+3,4,p,year,3); }
@@ -160,14 +161,14 @@ void paper_page(struct game* g,int year,int* ans) {
             } else { y=gfx_draw_wrapped(UILEFT+12,y,58,line,INK)+4; }
             gfx_hline(UILEFT+12,UILEFT+478,y,COLRGB(170,160,136));y+=7;
         }
-        if (!count&&gfx_present()) { gfx_draw_big_string(UILEFT+12,y,w[NEWSNOTHING],2,INK); }
-        if (gfx_present()) {
+        if (!count&&gfx_ready()) { gfx_draw_big_string(UILEFT+12,y,w[NEWSNOTHING],2,INK); }
+        if (gfx_ready()) {
             x=UILEFT+500;y=UITOP+56;
             gfx_draw_raw(x,y,w[NEWSCOUNTY],INK);y+=14;
             for (n=bigger(world.near_told-NEARNEWS,0),k=0;n<world.near_told&&k<3;n++) {
                 const struct near_news *d=&world.near_log[n%NEARNEWS];
                 if (d->year!=year) { continue; }
-                line[0]='\0';near_story(line,news_table[d->kind].text,d->a,d->b);y=gfx_draw_wrapped(x,y,28,line,INK)+5;k++;
+                line[0]='\0';near_story(line,near_words(d),d->a,d->b);y=gfx_draw_wrapped(x,y,28,line,INK)+5;k++;
             }
             if (!k) { y=gfx_draw_wrapped(x,y,28,"The road was out.",INK)+5; }
             if (editor&&(editor+year)%3==0) { gfx_hline(x,UILEFT+730,y,INK);y=gfx_draw_wrapped(x,y+7,28,paper_fakes[(year*7+editor)%PAPERFAKES],INK)+5; }
@@ -195,7 +196,7 @@ void paper_menu(struct game* g,int* ans) {
     paper_page(g,g->year,ans);
     for (;;) {
         gui_basic_utils(g->money,g->year);print_text("\n=== Old papers ===\n1-Back\n2-Older\n3-Newer\n");
-        if (gfx_present()) { ui_screen("Old papers",GOLD);gfx_draw_raw(UILEFT,UITOP,"Year",GRAY);gfx_draw_raw(UILEFT+50,UITOP,"The paper",GRAY);gfx_draw_raw(UILEFT+300,UITOP,"What was in it",GRAY); }
+        if (gfx_ready()) { ui_screen("Old papers",GOLD);gfx_draw_raw(UILEFT,UITOP,"Year",GRAY);gfx_draw_raw(UILEFT+50,UITOP,"The paper",GRAY);gfx_draw_raw(UILEFT+300,UITOP,"What was in it",GRAY); }
         for (n=0;n<SHELFROWS;n++) {
             const struct front *s;
             year=top-n;if (year<first) { break; }
@@ -205,13 +206,13 @@ void paper_menu(struct game* g,int* ans) {
             else { add_paper(t,s->title);if (s->kind[0]) { copied_deed(line,s->kind[0]-1,s->a[0],s->b[0],s->x[0]); } else { text_add(line,"Nothing. The whole page was a drawing of a horse."); } }
             for (k=0;line[k];k++) { if (k==51) { line[k]=line[k+1]=line[k+2]='.';line[k+3]='\0';break; } }
             print_int(n+4);print_text("-");print_int(year);print_text(" ");print_text(t);print_text(" ");print_text(line);print_text("\n");
-            if (!gfx_present()) { continue; }
+            if (!gfx_ready()) { continue; }
             if (s->editor&&year<g->year) { gfx_rect_fill(UILEFT-8,y-4,4,16,news_stripes[paper_kind(s->title)][1]); }
             gfx_rect_fill(UILEFT,y-4,740,18,n%2?NAVY:BLACK);
             gfx_draw_raw(UILEFT+50,y,t,WHITE);gfx_draw_raw(UILEFT+300,y,line,s->title||year==g->year?WHITE:GRAY);t[0]='\0';text_add_int(t,year);gfx_draw_raw(UILEFT+4,y,t,GOLD);
             add_hitbox(UILEFT,y-4,740,18,n+4);
         }
-        if (gfx_present()) {
+        if (gfx_ready()) {
             add_button(UILEFT,524,140,30,"Back",1,0,0);add_button(UILEFT+156,524,110,30,"Older",2,0,0);add_button(UILEFT+274,524,110,30,"Newer",3,0,0);
             gfx_draw_raw(UILEFT+400,534,"Click one to read it.",GRAY);
         }

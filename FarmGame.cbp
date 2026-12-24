@@ -98,6 +98,11 @@
 			<Option compile="0" />
 			<Option link="0" />
 		</Unit>
+		<Unit filename="src/gfxview.c">
+			<Option compilerVar="CC" />
+			<Option compile="0" />
+			<Option link="0" />
+		</Unit>
 		<Unit filename="src/gfxlinux.c">
 			<Option compilerVar="CC" />
 			<Option compile="0" />
@@ -314,6 +319,11 @@
 			<Option compile="0" />
 			<Option link="0" />
 		</Unit>
+		<Unit filename="src/parents.c">
+			<Option compilerVar="CC" />
+			<Option compile="0" />
+			<Option link="0" />
+		</Unit>
 		<Unit filename="src/kinscreen.c">
 			<Option compilerVar="CC" />
 			<Option compile="0" />
@@ -335,6 +345,11 @@
 			<Option link="0" />
 		</Unit>
 		<Unit filename="src/familytree.c">
+			<Option compilerVar="CC" />
+			<Option compile="0" />
+			<Option link="0" />
+		</Unit>
+		<Unit filename="src/kintree.c">
 			<Option compilerVar="CC" />
 			<Option compile="0" />
 			<Option link="0" />
@@ -394,7 +409,7 @@
 			<Option compile="0" />
 			<Option link="0" />
 		</Unit>
-		<Unit filename="src/townvote.c">
+		<Unit filename="src/mayor.c">
 			<Option compilerVar="CC" />
 			<Option compile="0" />
 			<Option link="0" />

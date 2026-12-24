@@ -54,7 +54,7 @@ const struct idea_info idea_table[IDEAS]={
 };
 #define BOOKTITLES 10
 const char* story_titles[BOOKTITLES]={ "The Year It Happened","I Was There","What Really Happened","A True Account","Nobody Asked Me","My Side of It","It Was Worse Than They Say","Remembering","A Warning","Everybody Lied" };
-const char* idea_titles[BOOKTITLES]={ "How To","Common Sense About","The Plain Truth of","A Friend to","Twelve Lessons in","The Secret of","A Mother's Book of","Against the Enemies of","A Short Word on","An Extremely Long Word on" };
+const char* idea_titles[BOOKTITLES]={ "How It's Done","Common Sense","The Plain Truth","A Word to Friends","Twelve Lessons","The Big Secret","A Mother's Book","Against the Doubters","A Short Word","An Extremely Long Word" };
 /* End comma spacing override */
 
 int knows(int i,int kind) { return i==TOWNYOU?(world.your_ideas>>kind)&1:(world.soul[i].ideas>>kind)&1; }
@@ -70,7 +70,7 @@ int in_a_book(int kind) { int n;for (n=0;n<BOOKS;n++) { if (world.book[n].used&&
 void add_idea(char* text,int kind) { if (in_range(kind,IDEAS)) { text_add(text,idea_table[kind].name); } }
 void add_book(char* text,int n) {
     const struct book *b=&world.book[n];
-    if (b->idea) { text_add(text,idea_titles[b->title]);text_add(text," ");add_idea(text,b->idea-1); } else { text_add(text,story_titles[b->title]); }
+    if (b->idea) { text_add(text,idea_titles[b->title]);text_add(text,": ");add_idea(text,b->idea-1); } else { text_add(text,story_titles[b->title]); }
 }
 
 void ideas_start(int year) {

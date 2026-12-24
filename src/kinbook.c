@@ -38,27 +38,34 @@ struct kin_job { const char* name;int first,last;int women;int pay; };
 #define KINJOBS 30
 /* Begin comma spacing override so lots of rows fit on a line */
 const struct kin_job kin_jobs[KINJOBS]={
-    { "At home",0,2000,1,0 }, { "Farmer",0,2000,1,2 }, { "Ferry owner",0,1890,0,3 }, { "Tanner",0,1900,0,3 }, { "Sailor",0,2000,0,1 },
-    { "Preacher",0,2000,0,1 }, { "Peddler",0,1910,1,2 }, { "Hat maker",0,1915,1,3 }, { "Fiddler",0,2000,1,0 }, { "Beekeeper",0,2000,1,1 },
-    { "Midwife",0,1915,2,2 }, { "Whaler",0,1870,0,4 }, { "Clock mender",0,2000,0,3 }, { "Lawyer",0,2000,0,8 }, { "Smuggler",0,1865,0,6 },
-    { "Mill girl",1822,1922,2,1 }, { "Riverboat pilot",1816,1890,0,7 }, { "Canal digger",1817,1850,0,1 }, { "Schoolteacher",0,2000,1,2 }, { "Railroad man",1838,2000,0,3 },
-    { "Gold digger",1849,1899,0,-1 }, { "Telegraph clerk",1850,2000,1,3 }, { "Photographer",1858,2000,1,3 }, { "Cowboy",1866,1900,0,1 }, { "Steelworker",1870,2000,0,2 },
-    { "Oil driller",1862,2000,0,5 }, { "Circus acrobat",1840,2000,1,1 }, { "Typist",1885,2000,2,3 }, { "Car salesman",1908,2000,0,6 }, { "Moving picture pianist",1905,2000,1,2 }
+    { "At home",0,2000,1,0 }, { "Farmer",0,2000,0,2 }, { "Ferry owner",0,1890,0,3 }, { "Tanner",0,1900,0,3 }, { "Sailor",0,2000,0,1 },
+    { "Preacher",0,2000,0,1 }, { "Peddler",0,1910,0,2 }, { "Hat maker",0,1915,0,3 }, { "Fiddler",0,2000,0,0 }, { "Beekeeper",0,2000,0,1 },
+    { "Barmaid",0,2000,2,2 }, { "Whaler",0,1870,0,4 }, { "Clock mender",0,2000,0,3 }, { "Lawyer",0,2000,0,8 }, { "Smuggler",0,1865,0,6 },
+    { "Mill worker",1822,1922,0,1 }, { "Riverboat pilot",1816,1890,0,7 }, { "Canal digger",1817,1850,0,1 }, { "Schoolteacher",0,2000,1,2 }, { "Railroad man",1838,2000,0,3 },
+    { "Gold digger",1849,1899,0,-1 }, { "Telegraph clerk",1850,2000,0,3 }, { "Photographer",1858,2000,0,3 }, { "Cowboy",1866,1900,0,1 }, { "Steelworker",1870,2000,0,2 },
+    { "Oil driller",1862,2000,0,5 }, { "Circus acrobat",1840,2000,0,1 }, { "Office clerk",1885,2000,0,3 }, { "Car salesman",1908,2000,0,6 }, { "Moving picture pianist",1905,2000,0,2 }
 };
 #define KINPLACES 20
 const char* kin_places[KINPLACES]={
     "Philadelphia","Boston","New York","Baltimore","Vermont","Virginia","Kentucky","Cincinnati","Pittsburgh","New Orleans",
-    "Tennessee","Quebec","a boat","the next county","a valley with no name","Buffalo","St. Louis","Chicago","Texas","California"
+    "Tennessee","Quebec","Ohio","the next county","a valley with no name","Buffalo","St. Louis","Chicago","Texas","California"
 };
 const int kin_place_from[KINPLACES]={ 0,0,0,0,0,0,1780,1795,1770,1804,1790,0,0,1790,1790,1810,1808,1835,1836,1849 };
 
 /* what's on their mind. Nobody has all of these, everybody has three */
 #define KINLIKES 24
+/* what somebody likes. at is 0 to 2, and it's never the same thing twice */
 const char* kin_likes[KINLIKES]={
     "pie","mules","the color brown","other people's business","sharp knives","quiet","thunderstorms","being right","ducks","old hats",
-    "coffee you can stand a spoon in","long sermons","short sermons","a good fence","card tricks","the smell of rain","turnips","a clean floor","gossip","fishing",
-    "fires","counting things","arguing with the almanac","songs about trains"
+    "coffee you can stand a spoon in","long sermons","strong cheese","a good fence","card tricks","the smell of rain","turnips","a clean floor","gossip","fishing",
+    "fires","counting things","arguing with the almanac","sad songs"
 };
+const char* kin_like(int style,int at) {
+    int a=style%KINLIKES,b=(style/3+7)%KINLIKES,c=(style/5+14)%KINLIKES;
+    if (b==a) { b=(b+1)%KINLIKES; }
+    while (c==a||c==b) { c=(c+1)%KINLIKES; }
+    return kin_likes[at==0?a:at==1?b:c];
+}
 #define KINHATES 16
 const char* kin_hates[KINHATES]={
     "geese","lawyers","wet socks","being called short","the neighbors","banjos","Tuesdays","cold soup","people who whistle","the river",
@@ -152,11 +159,11 @@ const struct kin_news kin_news[KINNEWS]={
     { "@ was kicked by a mule and bought the mule.",12,-3,0,1 },
     { "@ lost everything on a silver mine. It was a hole with a sign.",20,-25,-10,0 },
     { "@ won a house in a raffle. It was in a tree.",18,15,8,0 },
-    { "@ fell in the canal and came up with a watch.",10,3,2,0 },
+    { "@ fell in the canal and came up with a watch.",10,3,0,0 },
     { "@ opened an inn. The first guest never left.",22,9,0,0 },
     { "@ wrote a hymn. They sing it when they want people to go home.",16,2,4,0 },
     { "@ got into a fight about cheese.",16,0,-3,1 },
-    { "@ was struck by lightning and says it helped with the knee.",14,0,2,0 },
+    { "@ was struck by lightning and says it helped with the knee.",14,0,0,0 },
     { "@ ran for sheriff and lost to a man who had died.",25,-6,-6,0 },
     { "@ invented a better mousetrap. The mice like it too.",18,8,4,0 },
     { "@ went over a waterfall by accident and got paid for it.",16,12,6,0 },
@@ -164,7 +171,7 @@ const struct kin_news kin_news[KINNEWS]={
     { "@ found a tooth as big as a loaf of bread and sold it to a professor.",10,10,4,0 },
     { "@ ate a bad oyster and saw the future. It was mostly oysters.",16,0,-2,0 },
     { "@ sold a painting of a cow to a rich man who thought it was his wife.",18,14,6,0 },
-    { "@ got lost on the way to church and came back in June.",12,0,2,0 },
+    { "@ got lost on the way to church and came back in June.",12,0,0,0 },
     { "@ stood up in church and said sorry for something. Nobody knows what.",16,0,3,0 },
     { "@ was robbed on the road and got the robber to carry the bags.",18,-4,2,0 },
     { "@ planted an orchard upside down.",18,-5,-3,0 },
@@ -395,13 +402,36 @@ int kin_close(int i) {
     return kin.who[i].bond;
 }
 
+/* "you" where a name would go, with the word after it changed to fit: "you say", "you are", "your". story is on the @ and
+it comes back on the last letter that got used up */
+const char* you_word(char* text,const char* story,int big) {
+    char verb[24];
+    int n;
+    text_add(text,big?"You":"you");
+    if (story[1]=='\''&&story[2]=='s') { text_add(text,"r");return story+2; }
+    if (story[1]!=' ') { return story; }
+    for (n=0;n<20&&story[n+2]>='a'&&story[n+2]<='z';n++) { verb[n]=story[n+2]; }
+    verb[n]='\0';
+    if (same_text(verb,"is")) { text_add(text," are"); }
+    else if (same_text(verb,"was")) { text_add(text," were"); }
+    else if (same_text(verb,"wasn")) { text_add(text," weren"); }
+    else if (same_text(verb,"isn")) { text_add(text," aren"); }
+    else if (same_text(verb,"has")) { text_add(text," have"); }
+    else if (same_text(verb,"hasn")) { text_add(text," haven"); }
+    else if (same_text(verb,"does")) { text_add(text," do"); }
+    else if (same_text(verb,"doesn")) { text_add(text," don"); }
+    else if (same_text(verb,"goes")) { text_add(text," go"); }
+    else if (n>2&&verb[n-1]=='s'&&verb[n-2]!='s') { verb[n-1]='\0';text_add(text," ");text_add(text,verb); }
+    else { return story; }
+    return story+n+1;
+}
 /* "@ says # snores." @ is the first person and # the second. % and ^ are what they are to you, and $ is money */
 int book_names=0;    /* 1 writes your name where it would say "you" */
 void kin_story(char* text,const char* story,int a,int b,int money) {
     for (;*story;story++) {
         if (*story=='@'||*story=='#') {
             int i=*story=='@'?a:b;
-            if (i==kin.self&&!book_names) { text_add(text,"you"); } else { text_add(text,kin_at(i)->name); }
+            if (i==kin.self&&!book_names) { story=you_word(text,story,0); } else { text_add(text,kin_at(i)->name); }
         } else if (*story=='~'||*story=='^') { kin_word(text,kin.self,*story=='~'?a:b); }
         else if (*story=='$') { text_add(text,"$");text_add_int(text,money); }
         else { text_add_char(text,*story); }
@@ -458,6 +488,12 @@ int kin_add(const struct person* p,const char* name,int hand,int last,int father
         for (k=1;k<=kin.count&&!same_text(kin.who[k].name,old_name(p,p->style+n));k++) { }
         if (k>kin.count||n==OLDNAMES-1) { name=old_name(p,p->style+n); }
     }
+    /* brothers and sisters don't share one either */
+    for (n=0;name==NULL&&father&&n<40;n++) {
+        for (k=1;k<=kin.count&&kin.who[k].hand!=hand&&(kin.who[k].father!=father||!same_text(kin.who[k].name,hand_first_name(hand,p->origin)));k++) { }
+        if (k>kin.count) { break; }
+        hand=hand_for(p->female);
+    }
     r=&kin.who[++kin.count];
     mem_set(r,0,sizeof(*r));
     r->person=*p;r->hand=hand;r->last=last;r->father=father;r->mother=mother;r->bond=1;r->mood=60;
@@ -472,6 +508,7 @@ void kin_marry(int a,int b,int year) {
     if (!a||!b) { return; }
     kin.who[a].spouse=b;kin.who[b].spouse=a;kin.who[a].wed=kin.who[b].wed=year;
     kin.who[woman].last=kin.who[man].last;
+    if (rand_range(1,10)<=9) { kin.who[woman].job=0; }
     if (kin.who[a].live==LIVEFAR) { kin.who[b].place=kin.who[a].place; } else { kin.who[a].place=kin.who[b].place; }
 }
 /* somebody from outside the family. name can be NULL */
@@ -488,8 +525,10 @@ int kin_child(int year,int father,int mother,int female) {
     i=kin_add(&p,NULL,hand_for(female),kin.who[father].last,father,mother);
     return i;
 }
+/* women teach, or they work at a bar, or they're at home. Nobody hires them for anything else, and a wife mostly stays home */
 int kin_job_for(int i,int year) {
     int tries,job;
+    if (kin.who[i].person.female&&rand_range(1,100)<=(kin.who[i].spouse&&kin_alive(kin.who[i].spouse)?90:60)) { return 0; }
     for (tries=0;tries<40;tries++) {
         job=rand_range(0,3)?rand_range(1,KINJOBS-1):1;
         if (year<kin_jobs[job].first||year>kin_jobs[job].last) { continue; }
@@ -497,6 +536,13 @@ int kin_job_for(int i,int year) {
         return job;
     }
     return 1;
+}
+/* what the book says somebody does all day */
+const char* kin_job_name(int i) {
+    const struct relative *r=kin_at(i);
+    if (r->job||!r->person.female) { return kin_jobs[r->job].name; }
+    if (r->spouse&&!kin_alive(r->spouse)) { return "Widow"; }
+    return r->kids&&r->spouse?"Mom at home":"At home";
 }
 int kin_place_for(int year) {
     int place;
@@ -736,7 +782,7 @@ void kin_start(int year) {
         inherit_person(&c->person,&kin.who[side?aunt_man:uncle].person,&kin.who[side?aunt:uncle_wife].person,c->person.born,worker_female(c->id));
         c->person.mood=60;
         c->book=kin_add(&c->person,NULL,c->id,kin.who[side?aunt_man:uncle].last,side?aunt_man:uncle,side?aunt:uncle_wife);
-        kin.who[c->book].bond=c->bond;
+        c->id=kin.who[c->book].hand;kin.who[c->book].bond=c->bond;
     }
     /* a sister or brother who stayed back east */
     for (n=0;n<2&&circle!=5;n++) {
@@ -834,7 +880,7 @@ void kin_far_year(int i,int year,int crowd,int going) {
     if (rand_range(1,1000)<=(age<5?16:age<18?4:3)+bigger(born_sick(&r->person),0)/3) { kin_dies(i,year,age<18?CAUSEFEVER:rand_range(0,2)?CAUSEFEVER:CAUSEACCIDENT);return; }
     if (age>=16&&rand_range(1,10000)<=30*catches(&r->person,HIDLUNGS)/100) { kin_dies(i,year,CAUSELUNGS);return; }
     if (draft_war_going()&&!r->person.female&&age>=18&&age<=36&&rand_range(1,1000)<=14) { kin_dies(i,year,CAUSEWAR);return; }
-    if (age==14||(age>18&&(!r->job||rand_range(1,45)==1||year>kin_jobs[r->job].last))) { r->job=age==14?0:kin_job_for(i,year);if (age>18&&rand_range(0,2)==0) { r->place=kin_place_for(year); } }
+    if (age==14||(age>18&&((!r->job&&!r->person.female)||rand_range(1,r->person.female?12:45)==1||year>kin_jobs[r->job].last))) { r->job=age==14?0:kin_job_for(i,year);if (age>18&&rand_range(0,2)==0) { r->place=kin_place_for(year); } }
     if (age>=74) { r->job=0; }
     r->money=keep_between(r->money+kin_jobs[r->job].pay+rand_range(-3,2)-(age<18?0:1),0,900);
     r->mood=keep_between(r->mood+(60-r->mood)/4+rand_range(-6,6),0,100);

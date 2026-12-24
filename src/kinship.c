@@ -36,7 +36,7 @@ void lose_wife(struct game* g,int cause,int* ans) {
     else { text_add(text," died ");text_add(text,cause_words[cause]);text_add(text,". The house feels very quiet."); }
     remember_home(text,ORANGE);kid_news(g,"A death in the family",ORANGE,text,ans);
     kin_dies(life.town[i].book,g->year,cause?cause:CAUSEAGE);
-    life.widowed=1;life.trust=0;house.married=0;house.bond=0;labor.more_kids=0;
+    life.widowed=1;life.trust=0;house.married=0;house.bond=0;
     labor.baby_due=0;
     new_contact(i,g->year,(life.town[i].name+3)%12);
 }
@@ -225,7 +225,7 @@ int list_sons(struct heir_option* sons) {
 void inherit_farm(struct game* g,int* ans) {
     struct heir_option sons[CREWCAP+LOCALS];
     struct person old=life.self,mother;
-    int count=list_sons(sons),i,pick,was=kin.self;
+    int count=list_sons(sons),i,pick,was=kin.self,widow=house.married;
     char text[160];
     text[0]='\0';text_add(text,life.heir<0?"The first farmer":farmer_name());
     text_add(text," died at age ");text_add_int(text,farmer_age(g->year));text_add(text,".");
@@ -248,21 +248,24 @@ void inherit_farm(struct game* g,int* ans) {
     }
     for (i=0;i<LOCALS;i++) { new_contact(i,g->year,(life.town[i].name+3)%12); }
     life.last_outing=0;life.trust=3;life.widowed=0;life.pending=NOPERSON;
-    life.dad=0;
+    life.dad=0;life.dad_hand=0;life.asked_in=0;
+    /* his widow stays right where she is */
+    life.roomers=widow&&kin_alive(kin.who[kin.self].mother)&&kin.who[was].spouse==kin.who[kin.self].mother?2:0;
     house.partner=house.married=house.bond=0;
     /* their cousins are other people. The ones who work here stay as workers */
     kin_sync(g->year);
     for (i=0;i<COUSINS;i++) { if (hand_index(life.cousins[i].id)<0) { kin_at(life.cousins[i].book)->live=LIVEFAR; } }
     for (i=0;i<COUSINS;i++) { life.cousins[i].id=-1; }
     for (i=0;i<COUSINS;i++) { new_cousin(i,g->year); }
-    labor.baby_due=labor.more_kids=0;labor.farmer=rand_range(0,FARMERTRAITS-1);
+    labor.baby_due=labor.farmer=rand_range(0,FARMERTRAITS-1);
     text[0]='\0';text_add(text,farmer_name());text_add(text," inherited the farm.");
     if (farmer_age(g->year)<18) { text_add(text," A caretaker helps until age 18."); }
     remember_home(text,GOLD);gui_basic_utils(g->money,g->year);
 }
 
 /* cousins come through town now and then, and more when you write to them */
-void cousins_year(struct game* g) {
+void cousin_night(struct game* g,int at,int* ans);
+void cousins_year(struct game* g,int* ans) {
     int i;
     char text[170];
     for (i=0;i<COUSINS;i++) {
@@ -273,8 +276,9 @@ void cousins_year(struct game* g) {
         if (rand_range(1,100)>(c->wrote==g->year-1&&c->wrote?75:14+c->bond*3)) { continue; }
         c->here=g->year;
         text[0]='\0';text_add(text,"Your cousin ");add_hand_name(text,c->id);
-        text_add(text," is staying at the boarding house in town. Meet them under You & family.");
+        text_add(text,c->person.female?" is staying at the boarding house in town. Meet her under You & family.":" is staying at the boarding house in town. Meet him under You & family.");
         remember_home(text,GOLD);
+        cousin_night(g,i,ans);
     }
 }
 
@@ -328,7 +332,7 @@ void people_year(struct game* g,int* ans) {
             new_contact(i,g->year,(life.town[i].name+3)%12);
         }
     }
-    cousins_year(g);
+    cousins_year(g,ans);
     age=farmer_age(g->year);
     if (age==18&&life.generation) { remember_home("You turned 18. The farm is yours to run.",GOLD); }
     if (final_year_of_life(&life.self,g->year)) { inherit_farm(g,ans); }

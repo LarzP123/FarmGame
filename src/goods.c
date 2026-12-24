@@ -3,6 +3,8 @@
 
 #include "makers.c"
 
+void draw_middle(int x,int y,int wide,const char* text,unsigned int color);
+
 /*
 Supply & Demand: the two curves for every good in the game and every machine the makers in town make, and a big grid with
 a picture of each one to click. Goods nobody in town has yet still get a page that says why. Machines are made of goods,
@@ -15,7 +17,6 @@ so a machine's page links to what it's made of, and those pages link back to the
 #define GRIDLEFT 300
 #define GRIDWIDE 59
 #define GRIDHIGH 46
-#define GRIDNAME 7   /* letters of the name that fit under a picture */
 #define CURVEHIGH 156 /* the graph is shorter here, so the grid fits under it */
 #define SPOTTOP (GRAPHTOP+CURVEHIGH+40) /* the row of buttons for other parts of the country */
 #define SPOTHIGH 18
@@ -71,6 +72,7 @@ const char* maker_cols[MAKERCOLS]={ "Maker","Price","Materials","Work","Profit" 
 #define CURVESPOTS 7
 #define SPOTCODE 200                   /* clicking one on the Year Report gives SPOTCODE plus which one */
 #define CURVESPOTCODE (VIEWCODE-93)    /* and in the Prices tab, CURVESPOTCODE minus which one */
+const char* spot_town() { return watching?"The town":"Your town"; }
 const char* curve_spot_names[CURVESPOTS]={ "Your town","Back East","Lakes","Gulf","Plains","West","Europe" };
 int curve_spot=0;
 #define TARIFFCODE (VIEWCODE-20)       /* the button for who pays the tariff */
@@ -178,7 +180,7 @@ void gui_icon_grid(struct county* county,int picked,int code,int step) {
         gfx_rect_fill(x,y,GRIDWIDE-3,GRIDHIGH-2,(thing==picked)?COLRGB(70,64,20):COLRGB(16,20,44));
         gfx_rect(x,y,GRIDWIDE-3,GRIDHIGH-2,(thing==picked)?YELLOW:NAVY);
         draw_icon(thing,x+(GRIDWIDE-3-ICONSIZE*ICONSCALE)/2,y+2,ICONSCALE,!here);
-        draw_cut(x+(GRIDWIDE-3-8*smaller((int)my_strlen(tr(thing_name(thing))),GRIDNAME))/2,y+34,thing_name(thing),GRIDNAME,(thing==picked)?YELLOW:here?WHITE:GRAY);
+        draw_middle(x+1,y+34,GRIDWIDE-5,tr(thing_name(thing)),(thing==picked)?YELLOW:here?WHITE:GRAY);
         thing_text(text,county,thing);
         add_tip(x,y,GRIDWIDE-3,GRIDHIGH-2,thing_name(thing),text);
     }
@@ -271,7 +273,7 @@ void border_text(char* text,int now,int no_tariff,int free_ship) {
     if (tariff<=0&&freight<=0) { return; }
     if (tariff>0) { text_add(text,"The tariff adds about $");text_add_int(text,tariff); }
     if (freight>0) { text_add(text,tariff>0?" and shipping adds about $":"Shipping adds about $");text_add_int(text,freight); }
-    text_add(text," to the price. Dotted lines: supply without them.");
+    text_add(text," to the price. Dotted lines: supply without that. ");
 }
 
 /* what something from back east costs by the time merchants bother to bring it here: the price there, shipping and tariff */
@@ -480,7 +482,7 @@ void gui_curve_spots() {
         add_hitbox(x,SPOTTOP,wide[n],SPOTHIGH,(ui_tab==TABHOME)?SPOTCODE+n:CURVESPOTCODE-n);
         gfx_rect_fill(x,SPOTTOP,wide[n],SPOTHIGH,(n==curve_spot&&!curve_tariff)?COLRGB(70,64,20):BLUE);
         gfx_rect(x,SPOTTOP,wide[n],SPOTHIGH,(n==curve_spot&&!curve_tariff)?YELLOW:WHITE);
-        gfx_draw_string(x+(wide[n]-8*(int)my_strlen(tr(curve_spot_names[n])))/2,SPOTTOP+5,curve_spot_names[n],(n==curve_spot&&!curve_tariff)?YELLOW:WHITE);
+        gfx_draw_string(x+(wide[n]-8*(int)my_strlen(tr(n?curve_spot_names[n]:spot_town())))/2,SPOTTOP+5,n?curve_spot_names[n]:spot_town(),(n==curve_spot&&!curve_tariff)?YELLOW:WHITE);
         x+=wide[n]+4;
     }
     add_hitbox(x,SPOTTOP,52,SPOTHIGH,(ui_tab==TABHOME)?SPOTCODE+CURVESPOTS:TARIFFCODE);
@@ -772,7 +774,7 @@ int gui_curve_graph(struct county* county) {
         /* what a farm gets for a crop is the town's price for a whole field of it */
         struct crop *crop=shown_crops;
         for (;crop!=NULL&&!same_text(crop->name,good_table[curve_good].name);crop=crop->next_crop) { }
-        if (crop!=NULL) { text[0]='\0';text_add(text,"Your farm gets $");text_add_int(text,crop->price);gfx_draw_raw(GRAPHLEFT+GRAPHW-8*(int)my_strlen(text),GRAPHTOP-15,text,GREEN); }
+        if (crop!=NULL&&!watching) { text[0]='\0';text_add(text,"Your farm gets $");text_add_int(text,crop->price);gfx_draw_raw(GRAPHLEFT+GRAPHW-8*(int)my_strlen(text),GRAPHTOP-15,text,GREEN); }
         y=gui_good_curves(county,curve_good);
     }
     graph_high=GRAPHH;
@@ -879,7 +881,7 @@ void print_curve_table(struct county* county) {
     }
     say("\n");
     say("Or a place to see it from:");
-    for (thing=0;thing<CURVESPOTS;thing++) { print_text((thing==0)?" ":", ");print_int(SPOTCODE+thing);print_text(" ");say(curve_spot_names[thing]); }
+    for (thing=0;thing<CURVESPOTS;thing++) { print_text((thing==0)?" ":", ");print_int(SPOTCODE+thing);print_text(" ");say(thing?curve_spot_names[thing]:spot_town()); }
     say("\n");
 }
 

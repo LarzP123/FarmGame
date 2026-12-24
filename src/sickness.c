@@ -196,6 +196,7 @@ void sick_home_deaths(struct game* g,int kind,int* ans) {
             int c;
             add_hand_name(text,roster.people[i].id);text_add(text," died of ");text_add(text,info->died);text_add(text,". You buried them on the hill.");
             c=cousin_with_id(roster.people[i].id);
+            if (life.dad_hand&&roster.people[i].id+1==life.dad_hand) { kin_dies(kin.who[kin.self].father,g->year,info->cause); }
             release_hand(i);if (c>=0) { kin_dies(life.cousins[c].book,g->year,info->cause);new_cousin(c,g->year); }
         }
         remember_home(text,ORANGE);

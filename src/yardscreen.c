@@ -31,7 +31,7 @@ void owes_menu(struct game* g,int* ans) {
         }
         at=keep_between(at,0,bigger(shown-1,0));skip=keep_between(skip,bigger(at-14,0),at);
         gui_basic_utils(g->money,g->year);print_text("\n=== Who owes who ===\n1-Back\n");
-        if (gfx_present()) {
+        if (gfx_ready()) {
             ui_screen("Who owes who",GOLD);gfx_rect_fill(UILEFT,UITOP-4,330,360,COLRGB(30,34,72));
             for (n=0;n<shown;n++) {
                 const struct debt *d=&world.debt[list[n]];
@@ -55,7 +55,7 @@ void owes_menu(struct game* g,int* ans) {
         for (n=skip;n<shown&&n<skip+14;n++) {
             const struct debt *d=&world.debt[list[n]];
             t[0]='\0';world_story(t,d->who==RECYOU?"You owe # $%":"@ owes # $%",d->who,d->to,XNUMBER,d->amount);print_int(n+4);print_text("-");print_text(t);print_text("\n");
-            y=UITOP+(n-skip)*25;if (!gfx_present()) { continue; }
+            y=UITOP+(n-skip)*25;if (!gfx_ready()) { continue; }
             if (n==at) { gfx_rect_fill(376,y-3,394,24,COLRGB(40,50,110)); } add_hitbox(376,y-3,394,24,n+4);
             for (k=0;t[k]&&k<48;k++) { } t[k]='\0';gfx_draw_raw(380,y,t,d->to==RECYOU?GOLD:d->who==RECYOU?ORANGE:WHITE);
             t[0]='\0';text_add(t,"For ");text_add(t,owe_whys[d->why]);text_add(t,", by ");text_add_int(t,d->due);if (d->missed) { text_add(t,". Missed ");text_add_int(t,d->missed); }
@@ -63,7 +63,7 @@ void owes_menu(struct game* g,int* ans) {
         }
         label[0]='\0';cost=0;
         if (shown) { struct debt *d=&world.debt[list[at]];if (d->to==RECYOU) { copy_string(label,"Let them off"); } else if (d->who!=RECYOU&&spot_of(d->to)!=NOBODY) { cost=debt_price(d);copy_string(label,"Buy this one $");text_add_int(label,cost); } }
-        if (gfx_present()) { add_button(UILEFT,524,140,30,"Back",1,0,0);if (label[0]) { add_button(UILEFT+156,524,190,30,label,2,0,0); } if (town_note[0]) { gfx_draw_raw(UILEFT,506,town_note,CYAN); } }
+        if (gfx_ready()) { add_button(UILEFT,524,140,30,"Back",1,0,0);if (label[0]) { add_button(UILEFT+156,524,190,30,label,2,0,0); } if (town_note[0]) { gfx_draw_raw(UILEFT,506,town_note,CYAN); } }
         town_note[0]='\0';pick=wait_for_pick("Which one? ",3+DEBTS,ans);
         if (pick==1) { return; }
         if (pick>=4) { if (pick-4<shown) { at=pick-4; } continue; }
@@ -84,13 +84,13 @@ void yard_menu(struct game* g,int* ans) {
         load=keep_between(yd->have[at],1,10);buy=bigger(1,town_dollars(stuff_table[at].cost*yd->price[at]*36*load/10000));sell=town_dollars(stuff_table[at].cost*yd->price[at]*24*smaller(yd->yours[at],10)/10000);
         copy_string(label[0],load==10?"Buy a wagon $":"Buy what's left $");text_add_int(label[0],buy);copy_string(label[1],"Sell yours $");text_add_int(label[1],sell);
         gui_basic_utils(g->money,g->year);print_text("\n=== The yard ===\n1-Back\n2-");print_text(label[0]);print_text("\n3-");print_text(label[1]);print_text("\n4-Who owes who\n");
-        if (gfx_present()) {
+        if (gfx_ready()) {
             ui_screen("The yard",GOLD);gfx_draw_raw(UILEFT+100,UITOP-4,"What people needed",GRAY);gfx_draw_raw(UILEFT+300,UITOP-4,"Price",GRAY);
         }
         for (n=0;n<STUFFS;n++) {
             y=UITOP+12+n*24;need=town_needs(n);first=yd->have[n]+yd->used[n];
             print_int(n+5);print_text("-");print_text(stuff_table[n].name);print_text(" ");print_int(yd->price[n]);print_text("%\n");
-            if (!gfx_present()) { continue; }
+            if (!gfx_ready()) { continue; }
             if (n==at) { gfx_rect_fill(UILEFT-4,y-4,376,23,COLRGB(40,50,110)); } add_hitbox(UILEFT-4,y-4,376,23,n+5);
             gfx_rect_fill(UILEFT,y+1,10,10,stuff_table[n].color);gfx_draw_raw(UILEFT+16,y+3,stuff_table[n].name,WHITE);
             gfx_rect_fill(UILEFT+100,y+1,180,11,NAVY);k=smaller(yd->used[n]*90/need,180);gfx_rect_fill(UILEFT+100,y+1,k,11,stuff_table[n].color);
@@ -99,7 +99,7 @@ void yard_menu(struct game* g,int* ans) {
             if (yd->yours[n]) { gfx_rect_fill(UILEFT+350,y+1,10,10,GOLD); }
             t[0]='\0';text_add(t,"Had ");text_add_tenths(t,first);text_add(t," wagons, needed ");text_add_tenths(t,need);text_add(t,".");add_tip(UILEFT+96,y-4,190,23,stuff_table[n].name,t);
         }
-        if (gfx_present()) {
+        if (gfx_ready()) {
             gfx_draw_string(424,UITOP-4,stuff_table[at].name,stuff_table[at].color);y=gfx_draw_wrapped(424,UITOP+14,42,stuff_table[at].from,GRAY)+6;
             t[0]='\0';text_add(t,"Made here ");text_add_tenths(t,yd->made[at]);text_add(t,", came by wagon ");text_add_tenths(t,yd->came[at]);gfx_draw_raw(424,y,t,WHITE);y+=14;
             t[0]='\0';text_add(t,"Used ");text_add_tenths(t,yd->used[at]);text_add(t,", went away ");text_add_tenths(t,yd->went[at]);text_add(t,", left ");text_add_tenths(t,yd->have[at]);gfx_draw_raw(424,y,t,WHITE);y+=14;
@@ -107,7 +107,7 @@ void yard_menu(struct game* g,int* ans) {
             gfx_draw_raw(424,y,"Price since 1750. The dashes are the usual",GRAY);gui_price_line(424,y+14,340,120,yd->past[at],keep_between(world.now-WILDFIRST+1,1,YARDYEARS),stuff_table[at].color);y+=160;
             gfx_draw_string(424,y,"Last winter",GOLD);gfx_rect_fill(540,y+1,200,12,NAVY);gfx_rect_fill(540,y+1,yd->winter*2,12,yd->winter>=70?CYAN:COLRGB(110,140,190));y+=18;
             t[0]='\0';text_add_int(t,yd->hungry);text_add(t,yd->hungry==1?" house ran out of food. ":" houses ran out of food. ");text_add_int(t,yd->cold);text_add(t," people were cold.");gfx_draw_raw(424,y,t,yd->hungry>=4||yd->cold>=9?ORANGE:WHITE);y+=14;
-            t[0]='\0';text_add_int(t,yd->wagons);text_add(t," wagons came from the other towns.");if (yd->robbed) { text_add(t," ");text_add_int(t,yd->robbed);text_add(t," got robbed."); } gfx_draw_raw(424,y,t,WHITE);y+=20;
+            t[0]='\0';text_add_int(t,yd->wagons);text_add(t," wagons came from other towns");if (yd->robbed) { text_add(t,", ");text_add_int(t,yd->robbed);text_add(t," robbed"); } text_add(t,"."); gfx_draw_raw(424,y,t,WHITE);y+=20;
             t[0]='\0';text_add(t,"Yours: ");text_add_tenths(t,yd->yours[at]);text_add(t," wagons");if (yd->yours[at]) { text_add(t,", you paid $");text_add_int(t,yd->paid[at]); } gfx_draw_raw(424,y,t,yd->yours[at]?GOLD:GRAY);
             gfx_draw_raw(UILEFT,UITOP+400,"Thick is what got used, thin is what's left, and the white line is enough. Gold is yours.",GRAY);
             gfx_draw_raw(UILEFT,UITOP+414,"Hides turn into shoes and grain turns into whiskey, if somebody knows how.",GRAY);
@@ -133,7 +133,7 @@ void lingo_menu(struct game* g,int* ans) {
     int n,k,y,list[WORDS],count,best;
     char t[300],name[60];
     gui_basic_utils(g->money,g->year);print_text("\n=== What people say ===\n");
-    if (gfx_present()) { ui_screen("What people say",GOLD);gfx_draw_wrapped(UILEFT,UITOP-4,90,"When somebody does something nobody ever did before, the town names it after them. They don't get a say.",GRAY); }
+    if (gfx_ready()) { ui_screen("What people say",GOLD);gfx_draw_wrapped(UILEFT,UITOP-4,90,"When somebody does something nobody ever did before, the town names it after them. They don't get a say.",GRAY); }
     for (count=0,n=0;n<WORDS;n++) { if (world.word[n].used) { list[count++]=n; } }
     for (n=0;n<count;n++) { for (best=n,k=n;k<count;k++) { if (world.word[list[k]].known>world.word[list[best]].known) { best=k; } } k=list[n];list[n]=list[best];list[best]=k; }
     for (n=0;n<count;n++) {
@@ -141,12 +141,12 @@ void lingo_menu(struct game* g,int* ans) {
         if (n>=12) { break; }
         y=UITOP+28+n*37;name[0]='\0';text_add(name,"to ");add_coined(name,list[n]);copy_string(t,saying_of(w->kind)+3);
         print_text(name);print_text(": to ");print_text(t);print_text("\n");
-        if (!gfx_present()) { continue; }
+        if (!gfx_ready()) { continue; }
         gfx_draw_string(UILEFT,y,name,w->known>=60?GOLD:w->known>=25?WHITE:GRAY);gfx_draw_raw(UILEFT+230,y+3,"To ",WHITE);gfx_draw_raw(UILEFT+254,y+3,t,WHITE);
         t[0]='\0';text_add(t,"After ");add_record(t,w->rec);text_add(t,", ");text_add_int(t,w->year);gfx_draw_raw(UILEFT+230,y+16,t,GRAY);
         gfx_rect_fill(UILEFT+600,y+14,100,8,NAVY);gfx_rect_fill(UILEFT+600,y+14,w->known,8,w->known>=60?GOLD:CYAN);t[0]='\0';text_add_int(t,w->known);text_add(t,"%");gfx_draw_raw(UILEFT+708,y+14,t,GRAY);
     }
-    if (gfx_present()) { if (!count) { gfx_draw_raw(UILEFT,UITOP+40,"Nobody's done anything yet that needed a new word.",WHITE); } add_button(UILEFT,524,140,30,"Back",1,0,0); }
+    if (gfx_ready()) { if (!count) { gfx_draw_raw(UILEFT,UITOP+40,"Nobody's done anything yet that needed a new word.",WHITE); } add_button(UILEFT,524,140,30,"Back",1,0,0); }
     wait_for_pick("1-Back: ",1,ans);
 }
 
@@ -156,16 +156,16 @@ void ideas_menu(struct game* g,int* ans) {
     for (;;) {
         test=bigger(1,town_dollars(3));copy_string(label,"Try it out $");text_add_int(label,test);
         gui_basic_utils(g->money,g->year);print_text("\n=== What people know ===\n1-Back\n2-");print_text(label);print_text("\n3-Stand on a barrel and tell everybody\n4-What people say\n");
-        if (gfx_present()) { ui_screen("What people know",GOLD);gfx_draw_raw(UILEFT+190,UITOP-6,"How many do it",GRAY);gfx_draw_raw(UILEFT+318,UITOP-6,"You",GRAY); }
+        if (gfx_ready()) { ui_screen("What people know",GOLD);gfx_draw_raw(UILEFT+190,UITOP-6,"How many do it",GRAY);gfx_draw_raw(UILEFT+318,UITOP-6,"You",GRAY); }
         for (n=0;n<IDEAS;n++) {
             y=UITOP+8+n*21;share=idea_share(n);print_int(n+5);print_text("-");print_text(world.idea[n].year?idea_table[n].name:"?");print_text(" ");print_int(share);print_text("%\n");
-            if (!gfx_present()) { continue; }
+            if (!gfx_ready()) { continue; }
             if (n==at) { gfx_rect_fill(UILEFT-4,y-5,364,20,COLRGB(40,50,110)); } add_hitbox(UILEFT-4,y-5,364,20,n+5);
             gfx_draw_raw(UILEFT,y,world.idea[n].year||knows(TOWNYOU,n)?idea_table[n].name:world.idea[n].lost?"Something they forgot":"Nobody's thought of it",world.idea[n].year?WHITE:GRAY);
             gfx_rect_fill(UILEFT+190,y,100,8,NAVY);gfx_rect_fill(UILEFT+190,y,share,8,!world.idea[n].tested?CYAN:world.idea[n].works?GREEN:RED);if (in_a_book(n)) { gfx_rect_fill(UILEFT+296,y-1,8,10,COLRGB(170,70,50));gfx_vline(UILEFT+298,y-1,y+8,WHITE); }
             if (knows(TOWNYOU,n)) { gfx_draw_raw(UILEFT+322,y,"X",GOLD); }
         }
-        if (gfx_present()) {
+        if (gfx_ready()) {
             const struct idea *d=&world.idea[at];
             y=UITOP;
             if (!d->year&&!knows(TOWNYOU,at)) { gfx_draw_wrapped(420,y,42,d->lost?"The last one who knew died, and nobody wrote it down. Somebody will have to be curious all over again.":"It's out there. Somebody curious has to trip over it.",WHITE); }
@@ -180,7 +180,7 @@ void ideas_menu(struct game* g,int* ans) {
             for (n=0,k=0;n<BOOKS&&y<UITOP+410;n++) {
                 const struct book *b=&world.book[n];
                 if (!b->used) { continue; }
-                gfx_rect_fill(420,y,6,20,COLRGB(120+n*31%120,60+n*53%120,60+n*17%120));t[0]='\0';text_add(t,"\"");add_book(t,n);text_add(t,"\"");for (k=0;t[k]&&k<42;k++) { } t[k]='\0';gfx_draw_raw(432,y,t,WHITE);k=1;
+                gfx_rect_fill(420,y,6,20,COLRGB(120+n*31%120,60+n*53%120,60+n*17%120));t[0]='\0';text_add(t,"\"");add_book(t,n);text_add(t,"\"");for (k=0;t[k]&&k<42;k++) { } if (t[k]) { t[k-2]=t[k-1]='.'; } t[k]='\0';gfx_draw_raw(432,y,t,WHITE);k=1;
                 t[0]='\0';add_record(t,b->writer);text_add(t,", ");text_add_int(t,b->year);text_add(t,", ");text_add_int(t,b->copies);text_add(t,b->copies==1?" copy":" copies");gfx_draw_raw(432,y+11,t,GRAY);
                 if (!b->idea) { t[0]='\0';copied_deed(t,b->deed_kind,b->a,b->b,b->x);add_tip(420,y,340,22,"It's about this",t); } y+=26;
             }

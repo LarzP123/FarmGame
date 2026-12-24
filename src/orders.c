@@ -2,7 +2,7 @@
 #define ORDERSFILE
 
 /*
-The mayor can't make a law without the council, but nobody's ever stopped one from putting up a sign. What it says goes by what
+A law needs a reason. A sign on a wall doesn't, and nobody's ever stopped a mayor from putting one up. What it says goes by what
 the mayor's like. People follow it, mostly, and somebody makes a lot of money selling hats.
 */
 

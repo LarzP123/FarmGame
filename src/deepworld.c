@@ -32,6 +32,7 @@ struct wild {
     int now[WILDS];              /* 0 to 1000 */
     int rule[WILDS];             /* what you do about them */
     int gone[WILDS];             /* the year of the last one, or 0 */
+    int bag[WILDS];              /* how many you shot or caught last year */
     int past[WILDS][WILDYEARS];
 };
 
@@ -135,7 +136,7 @@ struct front { int title,editor,kind[PAPERLEADS],a[PAPERLEADS],b[PAPERLEADS],x[P
 /* a story from tales.c that isn't over yet */
 #define TALES 20
 #define TALEMOST 900
-struct tale { int used,due,began,a,b,plot,built,was,seed,kind,from_a,from_b,thing,year; }; /* used is the step plus 1. The last five are what it's about, if it started with something that happened */
+struct tale { int used,due,began,a,b,plot,built,was,seed,kind,from_a,from_b,thing,year,last,how; }; /* used is the step plus 1. from kind to year is what it's about, if it started with something that happened. last and how are the step before this one and what came of it */
 #define TALEINTS ((int)(sizeof(struct tale)/sizeof(int)))
 #define GHOSTS 6
 struct ghost { int used,rec,why,about,since; }; /* used is 1 */

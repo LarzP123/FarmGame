@@ -99,7 +99,7 @@ void propane_year(struct game* g,int* ans) {
         amount=town_dollars(rand_range(8,26));
         g->money+=amount;town_pay(JOBRICHFOLKS,-amount);book_add("Propane cars",amount);
     }
-    if (!propane.step||g->year<propane.when||farmer_age(g->year)<18) { return; }
+    if (!propane.step||turn_events||g->year<propane.when||farmer_age(g->year)<18) { return; }
     propane.when=g->year+1;
     switch (propane.step) {
         case 1: { propane_jug(ans);break; }

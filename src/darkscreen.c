@@ -29,7 +29,7 @@ void grave_menu(struct game* g,int* ans) {
     for (;;) {
         count=find_stones(list,skip);
         gui_basic_utils(g->money,g->year);print_text("\n=== The graveyard ===\n1-Back\n2-Older\n3-Newer\n");
-        if (gfx_present()) {
+        if (gfx_ready()) {
             ui_screen("The graveyard",GOLD);gfx_rect_fill(UILEFT,UITOP-4,740,404,COLRGB(28,30,64));gfx_rect_fill(UILEFT,UITOP+26,740,374,COLRGB(58,92,56));
             gfx_rect_fill(UILEFT+676,UITOP+2,18,18,COLRGB(240,236,210));for (n=0;n<14;n++) { gfx_rect_fill(UILEFT+20+n*47,UITOP+2+(n*13)%20,2,2,WHITE); }
             for (n=0;n<37;n++) { gfx_vline(UILEFT+4+n*20,UITOP+16,UITOP+28,BLACK); } gfx_hline(UILEFT,UILEFT+739,UITOP+20,BLACK);
@@ -37,22 +37,22 @@ void grave_menu(struct game* g,int* ans) {
         for (n=0;n<count;n++) {
             const struct record *r=&world.rec[list[n]];
             name[0]='\0';add_record(name,list[n]);text_add(name,"  ");text_add_int(name,r->person.born);text_add(name,"-");text_add_int(name,r->gone);t[0]='\0';epitaph(t,list[n]);
-            k=ghost_here(list[n]);if (k>=0) { text_add(t," They're still here."); }
+            k=ghost_here(list[n]);if (k>=0) { text_add(t," Their ghost is still here."); }
             print_int(n+4);print_text("-");print_text(name);print_text(". ");print_text(t);print_text("\n");
-            if (!gfx_present()) { continue; }
+            if (!gfx_ready()) { continue; }
             x=UILEFT+14+n%STONECOLS*60;y=UITOP+48+n/STONECOLS*88+(n%STONECOLS%2)*8;h=22+(list[n]*7)%10;
             gfx_rect_fill(x,y+40-h,30,h,world.now-r->gone>60?COLRGB(116,126,110):COLRGB(160,160,164));gfx_rect_fill(x+4,y+36-h,22,4,world.now-r->gone>60?COLRGB(116,126,110):COLRGB(160,160,164));
             if (list[n]%3==0) { gfx_vline(x+15,y+43-h,y+53-h,BLACK);gfx_hline(x+11,x+19,y+46-h,BLACK); } else { gfx_hline(x+6,x+24,y+45-h,BLACK);gfx_hline(x+8,x+22,y+49-h,BLACK); }
             gfx_rect_fill(x-3,y+40,36,4,COLRGB(84,62,42));
             if (world.now-r->gone<5) { gfx_rect_fill(x+4,y+36,4,4,RED);gfx_rect_fill(x+22,y+36,4,4,YELLOW); }
             t[0]='\0';text_add(t,person_first(&r->person,r->name));
-            for (h=0;h<7&&t[h];h++) { } t[h]='\0';gfx_draw_raw(x+15-4*h,y+48,t,WHITE);
+            draw_middle(x-15,y+48,60,t,WHITE);
             if (k>=0) { gfx_rect_fill(x+20,y-6,18,24,COLRGB(220,230,240));gfx_rect_fill(x+22,y-10,14,4,COLRGB(220,230,240));gfx_rect_fill(x+24,y-2,3,4,BLACK);gfx_rect_fill(x+31,y-2,3,4,BLACK);gfx_rect_fill(x+20,y+18,4,4,COLRGB(220,230,240));gfx_rect_fill(x+27,y+18,4,4,COLRGB(220,230,240));gfx_rect_fill(x+34,y+18,4,4,COLRGB(220,230,240)); }
-            t[0]='\0';epitaph(t,list[n]);if (k>=0) { text_add(t," They're still here."); }
+            t[0]='\0';epitaph(t,list[n]);if (k>=0) { text_add(t," Their ghost is still here."); }
             add_tip(x-4,y-8,42,66,name,t);add_hitbox(x-4,y-8,42,66,n+4);
         }
-        if (gfx_present()) {
-            t[0]='\0';text_add_int(t,ghosts_now());text_add(t,ghosts_now()==1?" of them is still walking around.":" of them are still walking around.");text_add(t," Point at a stone to read it.");gfx_draw_raw(UILEFT,472,count?t:"Nobody's in here yet.",WHITE);
+        if (gfx_ready()) {
+            t[0]='\0';text_add_int(t,ghosts_now());text_add(t,ghosts_now()==1?" of them came back as a ghost.":" of them came back as ghosts.");text_add(t," Point at a stone to read it.");gfx_draw_raw(UILEFT,472,count?t:"Nobody's in here yet.",WHITE);
             for (n=0,y=486;n<GHOSTS&&y<512;n++) {
                 if (!world.ghost[n].used) { continue; }
                 name[0]='\0';text_add(name,"@ ");text_add(name,ghost_whys[world.ghost[n].why]);text_add(name,".");t[0]='\0';world_story(t,name,world.ghost[n].rec,world.ghost[n].about,XNOTHING,0);gfx_draw_raw(UILEFT,y,t,CYAN);y+=12;
@@ -81,21 +81,21 @@ void secrets_menu(struct game* g,int* ans) {
     char t[300];
     for (;;) {
         gui_basic_utils(g->money,g->year);print_text("\n=== Secrets ===\n1-Back\n");
-        if (gfx_present()) { ui_screen("Secrets",GOLD);gfx_rect_fill(UILEFT,UITOP-4,740,404,COLRGB(170,124,78));gfx_rect(UILEFT,UITOP-4,740,404,COLRGB(104,70,40)); }
+        if (gfx_ready()) { ui_screen("Secrets",GOLD);gfx_rect_fill(UILEFT,UITOP-4,740,404,COLRGB(170,124,78));gfx_rect(UILEFT,UITOP-4,740,404,COLRGB(104,70,40)); }
         for (n=0,shown=0,y=UITOP+8;n<SCHEMES;n++) {
             const struct scheme *s=&world.scheme[n];
             if (!s->used||s->known<15||shown>=4) { continue; }
             shown++;t[0]='\0';
             if (s->known>=50) { world_story(t,scheme_table[s->kind].plan,s->boss,s->target,XNOTHING,0); } else { world_story(t,"Somebody's up to something, and it's about @.",s->target,0,XNOTHING,0); }
             print_text(t);print_text("\n");
-            if (!gfx_present()) { continue; }
+            if (!gfx_ready()) { continue; }
             for (k=0;k<2;k++) { gfx_line(UILEFT+64,y+k,UILEFT+214,y+k,RED);gfx_line(UILEFT+214,y+k,UILEFT+364,y+k,RED); }
             gui_card(UILEFT+12,y,s->boss,s->known>=50,"Plan");gui_card(UILEFT+162,y,s->helper,s->known>=70||!s->helper,"Help");gui_card(UILEFT+312,y,s->target,1,"Target");
             gfx_rect_fill(UILEFT+440,y,288,58,COLRGB(236,230,210));k=gfx_draw_wrapped(UILEFT+446,y+6,34,t,BLACK);
             t[0]='\0';text_add(t,"Since ");text_add_int(t,s->year);text_add(t,". The town knows ");text_add_int(t,s->known);text_add(t,"%");gfx_draw_raw(UILEFT+446,y+46,t,RED);
             y+=78;
         }
-        if (gfx_present()) {
+        if (gfx_ready()) {
             if (!shown) { gfx_rect_fill(UILEFT+230,UITOP+60,280,40,COLRGB(236,230,210));gfx_draw_wrapped(UILEFT+240,UITOP+68,32,"You haven't heard anything. That's when you should worry.",BLACK); }
             /* the last few that came out or came true */
             y=UITOP+326;gfx_draw_raw(UILEFT+12,y,"It all comes out",WHITE);y+=14;

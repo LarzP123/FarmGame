@@ -7,10 +7,36 @@ lead, fight over the county seat, steal each other's bells and sometimes disappe
 them, and people who come are from one of them, so it matters who's mad at who.
 */
 
-#define NEARNAMES 30
+/* what people call a new town: the one they left, New and the one they left, or whatever they saw first when they got there */
+#define OLDTOWNS 90
+#define TOWNCOLORS 12
+#define TOWNTHINGS 16
+#define NEARNAMES (1+OLDTOWNS*2+TOWNCOLORS*TOWNTHINGS)
 /* Begin comma spacing override so lots of rows fit on a line */
-const char* near_names[NEARNAMES]={ "Your town","Goosewater","Second Try","Upper Lower Bend","Mudge's Mistake","Almost","Fort Biscuit","New Nowhere","Pickle Falls","Hog Heaven","Big Potato","Little Potato","Saint Gravy","Turnip Center","Lost Shoe",
-    "Damp Creek","Three Chimneys","Broken Axle","Hatville","Good Enough","Coldfoot","Buttermilk","Old Newtown","Squint","Rattlepan","Wet Matches","Lower Expectations","Beanpole","Sugar Mule","Plenty" };
+const char* old_towns[OLDTOWNS]={ "Hamburg","Bremen","Hanover","Berlin","Dresden","Potsdam","Leipzig","Lubeck","Kiel","Oldenburg","Heidelberg","Weimar","Cassel","Frankfort","Baden","Ulm","Minden","Rostock",
+    "Paris","Versailles","Marseilles","Lyons","Calais","Nantes","Rouen","Verdun","Cherbourg","Toulon","Vichy","Montpellier","Sedan","Dijon","Limerick","Dublin","Belfast","Cork","Galway","Waterford","Tipperary","Kildare",
+    "Warsaw","Krakow","Lublin","Posen","Radom","Danzig","Oxford","Cambridge","Bristol","Bath","Plymouth","Dover","Chester","Lancaster","Manchester","Bedford","Exeter","Windsor","Richmond","Norwich","Durham","Glasgow","Edinburgh","Aberdeen","Dundee",
+    "Bergen","Stockholm","Upsala","Malmo","Viborg","Christiania","Stavanger","Vienna","Prague","Pilsen","Geneva","Zurich","Lucerne","Lausanne","Rome","Milan","Naples","Florence","Venice","Verona","Lisbon","Madrid","Cadiz","Moscow","Odessa" };
+const char* town_colors[TOWNCOLORS]={ "Red","White","Black","Blue","Green","Yellow","Gray","Silver","Golden","Clear","Big","Little" };
+const char* town_things[TOWNTHINGS]={ "Creek","River","Lake","Oak","Rock","Springs","Prairie","Bluff","Pine","Fork","Hill","Grove","Falls","Elm","Valley","Bend" };
+/* End comma spacing override */
+/* the name for a number. It's good until four more of them have been asked for */
+const char* near_title(int n) {
+    static char made[4][30];
+    static int next=0;
+    char* t;
+    if (n<=0||n>=NEARNAMES) { return "Your town"; }
+    if (n<=OLDTOWNS) { return old_towns[n-1]; }
+    next=(next+1)%4;t=made[next];t[0]='\0';
+    if (n<=OLDTOWNS*2) { text_add(t,"New ");text_add(t,old_towns[n-OLDTOWNS-1]);return t; }
+    n-=OLDTOWNS*2+1;text_add(t,town_colors[n/TOWNTHINGS]);text_add(t," ");text_add(t,town_things[n%TOWNTHINGS]);
+    return t;
+}
+int new_near_name() {
+    int roll=rand_range(1,100);
+    return roll<=40?rand_range(1,OLDTOWNS):roll<=70?rand_range(OLDTOWNS+1,OLDTOWNS*2):rand_range(OLDTOWNS*2+1,NEARNAMES-1);
+}
+/* Begin comma spacing override so lots of rows fit on a line */
 #define NEARKINDS 7
 const char* near_kinds[NEARKINDS]={ "Farm town","Mill town","Lead mine","River landing","Sawmill town","College town","Hot springs" };
 #define NEWSFOUNDED 0
@@ -63,7 +89,21 @@ const struct news_info news_table[NEWSKINDS]={
 };
 /* End comma spacing override */
 
-const char* near_name(int n) { return n<0||n>=NEARS||!world.near[n].used?"another town":near_names[world.near[n].name]; }
+/* a new mayor and a pie contest happen all the time, so they don't always read the same */
+#define NEARWAYS 6
+const char* near_bosses[NEARWAYS]={ "@ has somebody new in charge. The first law was about ducks.","@ has a new mayor. The old one won't give back the chair.",
+    "@ picked a new mayor by who could stand on a barrel longest.","The new mayor of @ painted the town hall. Only the front.",
+    "@ has a new mayor, and everybody there says it was somebody else's idea.","The mayor of @ quit to raise geese. The new one's scared of geese." };
+const char* near_pies[NEARWAYS]={ "@ won the county pie contest. # says there was a thumb in it.","@ won the county pie contest, and # wants to see the pie.",
+    "@ beat # in the pie contest by one slice.","@ won the tug of war against #. It ended in the river.","@ grew the biggest pumpkin in the county. # says it's two pumpkins.",
+    "@ won the plowing contest. The man from # plowed the judge's hat." };
+const char* near_words(const struct near_news* d) {
+    if (d->kind==NEWSBOSS) { return near_bosses[in_range(d->b,NEARWAYS)?d->b:0]; }
+    if (d->kind==NEWSPIE) { return near_pies[d->year%NEARWAYS]; }
+    return news_table[d->kind].text;
+}
+
+const char* near_name(int n) { return n<0||n>=NEARS||!world.near[n].used?"another town":near_title(world.near[n].name); }
 int near_here(int n) { return in_range(n,NEARS)&&world.near[n].used&&!world.near[n].gone; }
 /* one that's still there and isn't yours, or -1 */
 int pick_near(int never) {
@@ -73,17 +113,19 @@ int pick_near(int never) {
 }
 void near_story(char* text,const char* story,int a,int b) {
     const char* start=story;
+    int from=(int)my_strlen(text);
     for (;*story;story++) {
         if (*story=='@'||*story=='#') { int who=*story=='@'?a:b;text_add(text,who==NEARHOME&&story!=start?"your town":near_name(who)); }
         else { text_add_char(text,*story); }
     }
+    big_letters(text,from);
 }
 void near_tell(int kind,int a,int b) {
     struct near_news *d=&world.near_log[world.near_told%NEARNEWS];
     char text[300];
     d->year=world.now;d->kind=kind;d->a=a;d->b=b;world.near_told++;
     if (rand_range(1,100)>news_table[kind].loud||(world.loud>=LOUDEST&&news_table[kind].loud<100)) { return; }
-    world.loud++;text[0]='\0';near_story(text,news_table[kind].text,a,b);town_log(world.now,news_table[kind].color,text);
+    world.loud++;text[0]='\0';near_story(text,near_words(d),a,b);town_log(world.now,news_table[kind].color,text);
 }
 void near_feel(int a,int b,int change) {
     if (a<0||b<0||a==b) { return; }
@@ -99,7 +141,7 @@ void near_new(int year) {
     if (at<0) { return; }
     t=&world.near[at];mem_set(t,0,sizeof(*t));
     for (tries=0;tries<40;tries++) {
-        t->name=rand_range(1,NEARNAMES-1);
+        t->name=new_near_name();
         for (k=0,n=0;n<NEARS;n++) { k+=n!=at&&world.near[n].used&&world.near[n].name==t->name; }
         if (!k) { break; }
     }
@@ -170,7 +212,7 @@ void near_year(int year) {
         if (roll<=12+(rain>125?40:0)&&t->kind==3) { t->people=t->people*92/100;near_tell(NEWSFLOOD,n,-1); }
         else if (roll<=26) { t->people=t->people*85/100;t->money-=20;near_tell(NEWSFIRE,n,-1); }
         else if (roll<=32&&t->kind==0&&year<1880) { t->kind=2;t->money=rand_range(80,260);near_tell(NEWSLEAD,n,-1); }
-        else if (roll<=60) { near_boss(t);near_tell(NEWSBOSS,n,-1); }
+        else if (roll<=60) { near_boss(t);near_tell(NEWSBOSS,n,world.near_told%NEARWAYS); }
         else if (roll<=90) { near_feel(n,k,-rand_range(20,45));near_tell(NEWSMAD,n,k); }
         else if (roll<=125) { near_feel(n,k,rand_range(15,35));near_tell(NEWSFRIENDS,n,k); }
         else if (roll<=150&&k!=NEARHOME&&t->feel[k]<=-30) { near_feel(n,k,-25);near_tell(NEWSBELL,n,k); }

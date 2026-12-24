@@ -30,6 +30,7 @@ shipping.c runs the year and the events, and shipscreen.c has the Shipping scree
 #define SHIPTOWN 1          /* sell it all in town */
 #define SHIPROUTE 2         /* 2 and up: always this route, when it beats the town price */
 #define TEAMS 5
+#define HORSEMOST 12
 #define TEAMHORSES 0
 #define TEAMOXEN 1
 #define TEAMMULES 2
@@ -106,6 +107,7 @@ const char* motor_names[MOTORNAMES]={ "Puttering Brothers","Zephyr Horseless Car
 struct freight {
     int how;               /* SHIPBEST, SHIPTOWN, or SHIPROUTE and a route */
     int team;
+    int horses;            /* how many you own. Two of them pull the wagon, when that's your team */
     int grange;            /* 1 once you've joined. Your railroad freight costs 15% less */
     int road_year;         /* the National Road gets here */
     int erie_year;         /* the Erie Canal opens in New York. 0 if it never does */
@@ -338,7 +340,7 @@ void freight_defaults() {
     int n;
     mem_set(&freight,0,sizeof(freight));
     freight.how=SHIPBEST;
-    freight.team=TEAMHORSES;
+    freight.team=TEAMHORSES;freight.horses=2;
     freight.markup=130;
     for (n=0;n<FUELS;n++) { freight.fuel[n]=100; }
     freight.gas=100;

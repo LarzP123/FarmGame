@@ -2,7 +2,7 @@
 #define ATLAS
 
 /*
-Who lives where, the cities, and the small islands.
+The Culture map, the cities, and the small islands.
 - A settlement is an oval on the map that belongs to a group. It starts at one size, grows, and can shrink again later.
   The first one in the list that covers a spot wins, so French Louisiana comes before everything around it.
 - Everywhere else is Indian land until the frontier gets there, and then it's British.
@@ -202,7 +202,6 @@ const struct city cities[CITIES]={
     { "Birmingham",283,193, { 0,0,0,26,179 } }
 };
 /* End comma spacing override */
-int map_cities=1; /* 1 when the maps show the cities */
 
 /* thousands of people in a city in a year, on a line between the years it was counted */
 int city_people(const struct city* city,int year) {

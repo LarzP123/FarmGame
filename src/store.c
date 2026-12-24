@@ -52,7 +52,7 @@ void stock_arrivals(struct game* game,int* ans) {
 void gui_store(const char* title,char labels[][STORELABELLEN],const char** abouts,const unsigned int* colors,int count,const char* note,const char* footer) {
     int n,x,y,width;
 
-    if (!gfx_present()) { return; }
+    if (!gfx_ready()) { return; }
     ui_screen(title,YELLOW);
 
     /* the sign out front, up next to the tabs if there's room */
@@ -146,7 +146,7 @@ void store_footer(char* footer,struct game* game) {
 
 void gui_maker_menu(const char* title,char labels[][STORELABELLEN],char abouts[][MAKERTEXT],char parts[][MAKERTEXT],const char* note,const char* footer) {
     int n,y;
-    if (!gfx_present()) { return; }
+    if (!gfx_ready()) { return; }
     ui_screen(title,YELLOW);
     add_button(UILEFT,UITOP,UIBUTTONW,UIBUTTONH,labels[0],1,0,0);
     for (n=0;n<MAKERCOUNT;n++) {
@@ -259,7 +259,7 @@ void makers_screen(struct game* game,int* ans) {
     print_makers(&game->items);
     say("1-Back\nWhat do: ");
     gui_basic_utils(game->money,game->year);
-    if (gfx_present()) { gui_makers(&game->items); }
+    if (gfx_ready()) { gui_makers(&game->items); }
     *ans=0;
     while (*ans!=1) {
         ui_wait(ans);
