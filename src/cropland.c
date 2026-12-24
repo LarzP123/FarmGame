@@ -86,7 +86,7 @@ void land_amount(char* t,const struct crop_land* crop,int total,int spot) {
     else { text_add_int(t,crop->amount);text_add(t,",000 acres"); }
 }
 
-const char* land_place(int spot) { return spot==0?"Your town":places[curve_places[spot]].name; }
+const char* land_place(int spot) { return spot==0?spot_town():places[curve_places[spot]].name; }
 
 void gui_crop_land(struct crop* crops,int year) {
     struct crop_land list[MAXCROPS];

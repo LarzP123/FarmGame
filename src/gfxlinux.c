@@ -98,11 +98,35 @@ struct _XButtonEvent {
     int same_screen;
 };
 
+struct _XConfigureEvent {
+    int type;
+    unsigned long serial;
+    int send_event;
+    struct _XDisplay *display;
+    unsigned long event;
+    unsigned long window;
+    int x,y;
+    int width,height;
+};
+
+struct _XClientEvent {
+    int type;
+    unsigned long serial;
+    int send_event;
+    struct _XDisplay *display;
+    unsigned long window;
+    unsigned long message_type;
+    int format;
+    long data[5];
+};
+
 /* XEvent union */
 union _XEvent {
     int type;
     struct _XKeyEvent xkey;
     struct _XButtonEvent xbutton;
+    struct _XConfigureEvent xconfigure;
+    struct _XClientEvent xclient;
     long pad[24];
 };
 
@@ -128,6 +152,8 @@ extern struct _XGC * XCreateGC(struct _XDisplay *,unsigned long,unsigned long,vo
 extern int XFreeGC(struct _XDisplay *,struct _XGC *);
 extern int XDestroyWindow(struct _XDisplay *,unsigned long);
 extern int XFlush(struct _XDisplay *);
+extern unsigned long XInternAtom(struct _XDisplay *,const char *,int);
+extern int XSendEvent(struct _XDisplay *,unsigned long,int,long,union _XEvent *);
 
 extern int XPending(struct _XDisplay *);
 extern int XNextEvent(struct _XDisplay *,union _XEvent *);
@@ -220,6 +246,38 @@ static int mouse_y=-1;
 static int escape_pressed=0;
 static int enter_pressed=0;
 
+#include "gfxview.c"
+
+static struct Visual *g_visual=0;
+static unsigned int *g_bits=0; /* what goes in the window */
+
+static void win_draw(void) {
+    if (!g_ximage||g_ximage->width!=win_w||g_ximage->height!=win_h) {
+        if (g_ximage) { g_ximage->data=0;XDestroyImage(g_ximage);g_ximage=0; }
+        if (g_bits) { mem_free(g_bits); }
+        g_bits=(unsigned int *)mem_alloc(4UL*(unsigned long)win_w*(unsigned long)win_h);
+        if (!g_bits) { return; }
+        g_ximage=XCreateImage(g_display,g_visual,(unsigned int)XDefaultDepth(g_display,g_screen),2,0,(char *)g_bits,
+            (unsigned int)win_w,(unsigned int)win_h,32,win_w*4);
+        if (!g_ximage) { return; }
+    }
+    view_draw(frame_buffer,g_bits);
+    XPutImage(g_display,g_window,g_gc,g_ximage,0,0,0,0,(unsigned int)win_w,(unsigned int)win_h);
+    XFlush(g_display);
+}
+
+/* the whole screen, or back to a window. The window manager does the work */
+void gfx_fullscreen(void) {
+    union _XEvent ev;
+    if (!g_display) { return; }
+    mem_set(&ev,0,sizeof(ev));
+    ev.xclient.type=33;ev.xclient.send_event=1;ev.xclient.display=g_display;ev.xclient.window=g_window;
+    ev.xclient.message_type=XInternAtom(g_display,"_NET_WM_STATE",0);ev.xclient.format=32;
+    ev.xclient.data[0]=2;ev.xclient.data[1]=(long)XInternAtom(g_display,"_NET_WM_STATE_FULLSCREEN",0);ev.xclient.data[3]=1;
+    XSendEvent(g_display,XRootWindow(g_display,g_screen),0,(1L<<20)|(1L<<19),&ev);
+    XFlush(g_display);
+}
+
 void gfx_clear(int height_start) {
     mem_set(frame_buffer+SCREENW*height_start,0,4*SCREENW*(SCREENH-height_start));
 }
@@ -238,6 +296,7 @@ int gfx_init(const char *title) {
     g_screen=XDefaultScreen(g_display);
     visual=XDefaultVisual(g_display,g_screen);
 
+    g_visual=visual;
     attr_mask=(1L<<1)|(1L<<11);
     attrs.background_pixmap=0;
     attrs.background_pixel=XBlackPixel(g_display,g_screen);
@@ -249,7 +308,7 @@ int gfx_init(const char *title) {
     attrs.backing_planes=0;
     attrs.backing_pixel=0;
     attrs.save_under=0;
-    attrs.event_mask=(1L<<0)|(1L<<2)|(1L<<6)|(1L<<17);
+    attrs.event_mask=(1L<<0)|(1L<<2)|(1L<<6)|(1L<<15)|(1L<<17);
     attrs.do_not_propagate_mask=0;
     attrs.override_redirect=0;
     attrs.colormap=0;
@@ -269,13 +328,13 @@ int gfx_init(const char *title) {
         return 0;
     }
 
-    hints.flags=(1L<<4)|(1L<<5);
+    hints.flags=1L<<4;
     hints.x=0;
     hints.y=0;
     hints.width=SCREENW;
     hints.height=SCREENH;
-    hints.min_width=SCREENW;
-    hints.min_height=SCREENH;
+    hints.min_width=SCREENW/2;
+    hints.min_height=SCREENH/2;
     hints.max_width=SCREENW;
     hints.max_height=SCREENH;
     hints.width_inc=0;
@@ -295,17 +354,6 @@ int gfx_init(const char *title) {
 
     frame_buffer=(unsigned int *)mem_alloc(4 * SCREENW * SCREENH);
     if (!frame_buffer) {
-        return 0;
-    }
-
-    g_ximage=XCreateImage(
-        g_display,visual,
-        (unsigned int)XDefaultDepth(g_display,g_screen),
-        2,0,(char *)frame_buffer,
-        SCREENW,SCREENH,
-        32,SCREENW*4
-    );
-    if (!g_ximage) {
         return 0;
     }
 
@@ -331,6 +379,7 @@ void gfx_shutdown(void) {
         XCloseDisplay(g_display);
         g_display=0;
     }
+    if (g_bits) { mem_free(g_bits);g_bits=0; }
     if (frame_buffer) {
         mem_free(frame_buffer);
         frame_buffer=0;
@@ -348,30 +397,38 @@ int gfx_present(void) {
                 g_running=0;
                 break;
 
+            case 12: /* Expose */
+                view_new=1;
+                break;
+
+            case 22: /* ConfigureNotify, when the window has a new size */
+                if (ev.xconfigure.width!=win_w||ev.xconfigure.height!=win_h) { view_fit(ev.xconfigure.width,ev.xconfigure.height); }
+                break;
+
             case 2: {
                 unsigned long ks=XLookupKeysym(&ev.xkey,0);
                 if (ks==0xff1b) { escape_pressed=1; }
                 if (ks==0xff0d||ks==0xff8d) { enter_pressed=1; }
+                if (ks==0xffc8) { gfx_fullscreen(); } /* F11 */
                 break;
             }
 
             case 6: /* MotionNotify has x and y in the same spot a click does */
-                mouse_x=ev.xbutton.x;
-                mouse_y=ev.xbutton.y;
+                mouse_x=view_to_x(ev.xbutton.x);
+                mouse_y=view_to_y(ev.xbutton.y);
                 break;
 
             case 4:
                 if (ev.xbutton.button==1) {
-                    click_x=ev.xbutton.x;
-                    click_y=ev.xbutton.y;
+                    click_x=view_to_x(ev.xbutton.x);
+                    click_y=view_to_y(ev.xbutton.y);
+                    if (click_x<0||click_y<0) { click_x=click_y=0; }
                 }
                 break;
         }
     }
 
-    XPutImage(g_display,g_window,g_gc,g_ximage,
-              0,0,0,0,SCREENW,SCREENH);
-    XFlush(g_display);
+    if (view_changed(frame_buffer)) { win_draw(); }
     return g_running;
 }
 

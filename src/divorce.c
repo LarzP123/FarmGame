@@ -11,7 +11,7 @@ void marriage_ends(struct game* g) {
     int i=house.partner,book=life.town[i].book;
     kin.who[kin.self].spouse=0;
     if (book) { kin.who[book].spouse=0;kin.who[book].live=LIVEFAR;kin.who[book].bond=1;kin_log(g->year,ORANGE,"@ and # got divorced.",kin.self,book,0); }
-    life.widowed=0;life.trust=0;house.married=house.bond=0;labor.more_kids=0;
+    life.widowed=0;life.trust=0;house.married=house.bond=0;
     life.self.mood=bigger(life.self.mood-15,0);mind_calm(-15);
     new_contact(i,g->year,(life.town[i].name+3)%12);
 }

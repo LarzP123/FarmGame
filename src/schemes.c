@@ -17,7 +17,7 @@ then it really worked: the money's gone, the shop's closed, or somebody else has
 struct scheme_info { const char* plan;const char* done;const char* caught;int steps; };
 /* Begin comma spacing override so lots of rows fit on a line */
 const struct scheme_info scheme_table[SCHEMEKINDS]={
-    { "@ is paying # to vote the right way.","@ bought #. It cost less than a horse.","Everybody knows @ was paying #. They found it in a boot.",3 },
+    { "@ is paying Mayor # for favors.","Mayor # does what @ says now. It cost less than a horse.","Everybody found out @ was paying Mayor #. The money was in a boot.",3 },
     { "@ wants something that belongs to #, and drew a map of the house.","@ has something that used to be in #'s house.","@ got caught halfway out of #'s window.",2 },
     { "@ is telling everybody that #'s shop has mice.","@ said it so often that #'s shop closed.","The mice in #'s shop were from @. They had little ribbons on.",3 },
     { "@ hid some silver in #'s barn, and is waiting.","# is in jail for something @ did.","The silver in #'s barn had @'s name on it.",2 },

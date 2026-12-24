@@ -113,7 +113,7 @@ void dashboard_harvest() {
     if (this_year.bonds) { text_add(t,"   Bonds +");text_add_int(t,this_year.bonds); }
     gfx_draw_raw(178,118,t,home_drought()||home_flood()?ORANGE:WHITE);
     t[0]='\0';
-    if (this_year.evening) { text_add(t,this_year.evening==1?"Tavern -8%   ":this_year.evening>=4?"Trip -4%   ":this_year.evening==2?"Supper +2%   ":"Talked at home   "); }
+    if (this_year.evening) { text_add(t,this_year.evening==1?"Tavern: 8% of the work didn't get done   ":this_year.evening>=4?"A day off the farm: 4% of the work didn't get done   ":this_year.evening==2?"Supper +2%   ":"Talked at home   "); }
     if (this_year.helper) { text_add(t,"Help +6%   "); }
     if (this_year.visit) { text_add(t,"Crop plan +3%   "); }
     if (this_year.raise) {
@@ -172,7 +172,7 @@ void portrait(int x,int y,int s,const struct person* p,int year,int bond);
 const char* social_name(int year);
 void dashboard_people(struct game* g) {
     int i,offer=-1,raise=house.request>labor.pay;
-    char t[200];
+    char t[300];
     gfx_draw_big_string(UILEFT,184,"Family",2,GOLD);
     portrait(148,180,1,&life.self,g->year,-1);
     gfx_draw_raw(174,187,farmer_name(),WHITE);
@@ -188,8 +188,8 @@ void dashboard_people(struct game* g) {
     if (house.married) {
         text_add(t,"Kids ");text_add_int(t,kids_at_home());
         if (labor.baby_due) { text_add(t,"   Baby due ");text_add_int(t,labor.baby_due); }
-        else if (!house.evening) { text_add(t,!crew_space()?"   Crew full":labor.more_kids?"   Trust ":"   Plans paused"); }
-        if (!labor.baby_due&&!house.evening&&crew_space()&&labor.more_kids) { text_add_int(t,life.trust);text_add(t,"/5"); }
+        else if (!house.evening) { text_add(t,!crew_space()?"   Crew full":"   Trust "); }
+        if (!labor.baby_due&&!house.evening&&crew_space()) { text_add_int(t,life.trust);text_add(t,"/5"); }
     } else if (!house.evening) {
         if (farmer_age(g->year)<18) { text_add(t,"A caretaker helps until you turn 18."); }
         else if (!house.bond) { text_add(t,"Go to Town to meet somebody."); }
@@ -198,7 +198,7 @@ void dashboard_people(struct game* g) {
     }
     if (house.evening) {
         if (t[0]) { text_add(t,"  "); }
-        text_add(t,house.evening==1?"Tavern -8%":house.evening>=4?"Trip -4%":house.evening==2?"Supper +2%":"Talked at home");
+        text_add(t,house.evening==1?"Tavern, 8% less crops":house.evening>=4?"Day off, 4% less crops":house.evening==2?"Supper, 2% more crops":"Talked at home");
     }
     gfx_draw_raw(UILEFT,232,t,house.evening==1?ORANGE:GOLD);
     add_button(UILEFT,250,124,32,"You & family",1,0,!house.evening&&house.bond>=3&&!house.married);
@@ -206,7 +206,7 @@ void dashboard_people(struct game* g) {
         add_button(262,250,118,32,"Tavern -8%",11,0,0);
     } else { gfx_draw_raw(262,263,farmer_age(g->year)<18?"Tavern at 18":house.evening?"Went out":"Last harvest",GRAY); }
     add_button(160,250,96,32,"Town",15,0,!house.evening&&!house.bond&&farmer_age(g->year)>=18);
-    copy_string(t,"This season: ");text_add(t,social_name(g->year));text_add(t,". The mayor and the laws, everybody in town, your barn and seeds, land and loans.");
+    copy_string(t,"Going to something costs a day of farm work, so 4% less grows. Just looking around is free. This season: ");text_add(t,social_name(g->year));text_add(t,". The mayor and the laws, everybody in town, your barn and seeds, land and loans.");
     add_tip(160,250,96,32,"Town",t);
 
     gfx_draw_big_string(UILEFT,303,"Workers",2,GOLD);
@@ -230,7 +230,7 @@ void dashboard_people(struct game* g) {
         if (i==ITEMREAPER||i==ITEMTRACTOR) { offer=i;break; }
         if (offer<0||item_price(&g->items,i)<item_price(&g->items,offer)) { offer=i; }
     }
-    if (offer<0) { gfx_draw_raw(UILEFT,429,"The smith at the Market sells tools.",GRAY); }
+    if (offer<0) { gfx_draw_raw(UILEFT,429,"A day away is a day you don't farm.",GRAY); }
     else {
         t[0]='\0';text_add(t,offer==ITEMREAPER?"Reaper":items_table[offer].name);
         text_add(t,recipe_of(offer)>=0?" from $":" $");text_add_int(t,item_price(&g->items,offer));
@@ -258,10 +258,10 @@ void town_tips(struct game* g) {
     if (g->year==g->last_year) { return; }
     if (!house.evening) {
         if (farmer_age(g->year)>=18) {
-            trip_tip(g,262,250,118,1,"An evening at the tavern","Poker, arm wrestling and drinks with the men in town, or cheer up the crew. It costs a few dollars. You're tired the next day, so 8% of a full harvest doesn't get done.");
+            trip_tip(g,262,250,118,1,"An evening at the tavern","Poker, arm wrestling and drinks with the men in town, or cheer up the crew. It costs a few dollars. You're in bed till noon the next day, so 8% of the farm work doesn't get done and that much less grows.");
         }
-        trip_tip(g,UILEFT,448,124,4,"A day at the market","Buy tools and fertilizer or look for workers. Nobody does your work that day: 4% of a full harvest.");
-        trip_tip(g,271,448,109,4,"A day fishing","Sell what you catch for a few dollars. Nobody does your work that day: 4% of a full harvest.");
+        trip_tip(g,UILEFT,448,124,4,"A day at the market","Buy tools and fertilizer or look for workers. While you're gone nobody weeds or plants for you, so 4% less grows.");
+        trip_tip(g,271,448,109,4,"A day fishing","Sell what you catch for a few dollars. While you're gone nobody weeds or plants for you, so 4% less grows.");
     }
     harvest_parts(g,t);text_add(t," of a full harvest. Open Workers to see who does what.");
     add_tip(UILEFT,328,350,34,"How much gets harvested",t);
@@ -274,7 +274,7 @@ void gui_town(int price,int sell_price) {
     dashboard_family(t);say(t);say("\n");
     dashboard_crew(t);say(t);say(house.request>labor.pay?"  Raise requested\n":"\n");
     season_line(t);say(t);say("\n");print_crop_prices(g->crops);
-    if (!gfx_present()) { return; }
+    if (!gfx_ready()) { return; }
     { const char* seasons[]={ "Fall   1/4","Winter   2/4","Spring   3/4","Summer   4/4" };ui_screen(last?"Final harvest":seasons[life.season],YELLOW); }
     dashboard_harvest();
     gfx_vline(395,183,479,NAVY);
@@ -307,7 +307,7 @@ void gui_town(int price,int sell_price) {
     t[0]='\0';
     if (last) { text_add(t,"Finish game >"); }
     else if (life.season<3) { const char* next[]={ "Winter >","Spring >","Summer >" };text_add(t,next[life.season]); }
-    else { text_add(t,"Plant crops for ");text_add_int(t,g->year+1);text_add(t," >"); }
+    else { text_add(t,"Plant for ");text_add_int(t,g->year+1);text_add(t," >"); }
     add_button(410,517,166,32,"Income & costs",14,0,0);
     add_button(584,517,186,32,t,5,0,1);
     if (town_note[0]) { gfx_draw_raw(UILEFT,568,town_note,GOLD); }
@@ -317,13 +317,21 @@ void gui_town(int price,int sell_price) {
     else if (!roster.count&&!kids_at_home()&&crew_shortage(farms,hands_a_farm(&g->items),g->year+1)>0) {
         gfx_draw_raw(UILEFT,568,"Post a flier in Workers. More workers bring in more of the harvest.",GOLD);
     }
-    else if (!house.evening) { gfx_draw_raw(UILEFT,568,"One outing per season. A day away takes time from the farm. Hover over a button to see what it costs.",GOLD); }
+    else if (!house.evening) { gfx_draw_raw(UILEFT,568,"One outing a season. A day away is a day you don't farm. Point at a button to see its cost.",GOLD); }
     else { gfx_draw_raw(UILEFT,568,"Outing spent. Check your crew and fields, then advance the season.",GRAY); }
     town_note[0]='\0';
 }
 
+#define NOTEFITS 92
 void town_result(const char* note) {
-    town_note[0]='\0';text_add(town_note,note);history_add(CYAN,note);say(note);say("\n");
+    int ans=1;
+    say(note);say("\n");
+    /* too long for one line at the bottom, so it gets a page of its own */
+    if (my_strlen(note)>NOTEFITS&&!outcome.open&&!watching&&tab_game!=NULL) {
+        town_note[0]='\0';outcome_start("The farm is yours","That's that",'*',GOLD,"");outcome.note=1;history_add(CYAN,note);outcome_show(&ans);
+        return;
+    }
+    town_note[0]='\0';text_add(town_note,note);history_add(CYAN,note);
 }
 
 int town_spend(struct game* g,int amount,int job) {
@@ -350,7 +358,7 @@ int hiring_gap(struct game* g) {
 void crew_summary(struct game* g,char* t) {
     int year=g->year+(ui_step!=0);
     t[0]='\0';text_add(t,"Jobs ");text_add_int(t,hands_a_farm(&g->items)*count_farms(g->farms));
-    text_add(t,"    You ");text_add_tenths(t,owner_work(year));text_add(t,"   Kids ");text_add_tenths(t,family_tenths(year));
+    text_add(t,"    You ");text_add_tenths(t,owner_work(year));text_add(t,"   Family ");text_add_tenths(t,family_tenths(year));
     text_add(t,"   Hired ");text_add_int(t,hired_hands());
     text_add(t,"    Bonds +");text_add_int(t,crew_bonds(year));text_add(t," work    Payroll $");
     text_add_int(t,wage_bill(labor.hired));text_add(t,"/yr");
@@ -404,7 +412,7 @@ int crew_at(int row,int year,struct crew_member* m) {
         struct hand* h=&roster.people[row];
         m->hand=h;m->f=&h->friend;m->away=h->away;m->person=&h->person;
         add_hand_name(m->name,h->id);
-        text_add(m->role,cousin_with_id(h->id)>=0?"Cousin, hired ":"Hired ");text_add_int(m->role,h->since);
+        text_add(m->role,h->id+1==life.dad_hand?"Your father, hired ":cousin_with_id(h->id)>=0?"Cousin, hired ":"Hired ");text_add_int(m->role,h->since);
         m->trait=hand_traits[h->id%3];
         m->status=row==hand_in_event?"! In event":h->away?"Drafted":row==active_hand(0)?"Crew lead":"Working";
         return 1;
@@ -443,7 +451,7 @@ int event_portrait(int x,int y) {
     while (crew_at(row,history_year,&m)) {
         if (row==hand_in_event||(kid_in_event&&m.kid==kid_in_event)) {
             portrait_stand(x+50,y+68,3,66,m.person,history_year,m.f->bond);
-            gfx_draw_raw(x+50-4*(int)my_strlen(m.trait),y+71,m.trait,GOLD);
+            person_strip(x+50,y+70,1,96,m.person,m.trait,history_year);
             bond_meter(x+21,y+85,m.f->bond);
             return 1;
         }
@@ -622,7 +630,7 @@ int visit_member(struct game* g,int row,int* ans,char* result) {
             text_add(t,m.f->bond>=3?"\"Tu peux compter sur moi pour la prochaine moisson.\"\n":
                 "\"Bonjour ! Qu'est-ce qu'on fait ensemble aujourd'hui ?\"\n");
         }
-        text_add(t,"Lead trait   ");text_add(t,lead_effects[m.hand->id%3]);
+        text_add(t,"If they lead your crew   ");text_add(t,lead_effects[m.hand->id%3]);
         text_add(t,"\nAt 3 bond, this worker turns down rival offers.");
     }
     text_add(t,"\nWorking here, they add 1% to the harvest at 3 bond and 2% at 5. Mood: ");text_add(t,feeling(m.person->mood));text_add(t,". A visit cheers them up.");
@@ -658,7 +666,7 @@ int visit_member(struct game* g,int row,int* ans,char* result) {
         text_add(plan," jobs. No visit needed.");notes[n++]=plan;
     }
     person_text(m.person,m.name,g->year);say(subtitle);say("\n");say(t);say("\n");say(memory);say("\n");
-    if (gfx_present()) {
+    if (gfx_ready()) {
         ui_screen(m.name,GOLD);
         person_panel(m.person,m.name,m.role,m.trait,g->year,m.f->bond);
         gfx_draw_wrapped(UILEFT,183,91,t,WHITE);
@@ -717,7 +725,6 @@ void gui_roster(struct game* g,int managing,const char* note) {
     capacity_bar(UILEFT,82,740,12,tenths,count,needed);
     add_tip(UILEFT,60,740,36,"How much of the work gets done","Every box is one job, and every job is an equal share of the harvest. Colored boxes have somebody doing them. Black boxes don't get done, so you lose that part of the harvest.");
     harvest_parts(g,t);text_add(t," of a full harvest");
-    if ((int)my_strlen(t)>92) { t[my_strlen(t)-18]='\0'; }
     gfx_draw_raw(UILEFT,101,t,WHITE);
     t[0]='\0';
     if (lead>=0) {
@@ -745,7 +752,7 @@ void gui_roster(struct game* g,int managing,const char* note) {
     offer_summary(g,t);
     if (life.ad!=2&&hiring_gap(g)) { gfx_draw_raw(30,488,life.ad?"Waiting for replies.":"Find workers in town or post a flier.",GOLD); }
     else if (hiring_gap(g)&&g->year<g->last_year) {
-        portrait(UILEFT,481,1,&life.applicant,g->year,-1);gfx_draw_raw(56,488,t,GOLD);
+        portrait(UILEFT,481,1,&life.applicant,g->year,-1);gfx_draw_raw(56,480,t,GOLD);person_row(56,491,1,200,&life.applicant,hand_traits[roster.next%3],g->year);
     } else { gfx_draw_raw(UILEFT,488,t,GOLD); }
     add_button(UILEFT,510,102,32,"Back",1,0,0);
     if (hiring_gap(g)&&g->year<g->last_year) {
@@ -815,7 +822,7 @@ void hiring_menu(struct game* g,int* ans) {
     note[0]='\0';
     while (1) {
         gui_basic_utils(g->money,g->year);
-        if (gfx_present()) {
+        if (gfx_ready()) {
             ui_screen("Manage workers",YELLOW);
             gui_roster(g,1,note);
         }

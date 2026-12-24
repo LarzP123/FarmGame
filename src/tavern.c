@@ -20,7 +20,7 @@ const char* reply_fr[]={ "\"Encore une danse ! La nuit est encore jeune.\"",
 void household_detail(struct game* g,int* ans) {
     const char *choices[5]={ "Back" },*notes[5]={ "Back to the Farmhouse." };
     struct contact* c=&life.town[house.partner];
-    int n=1,pick,supper=0,plans=0,propose=0,repair=0,leave=0;
+    int n=1,pick,supper=0,propose=0,repair=0,leave=0;
     char t[420];
     t[0]='\0';
     if (c->person.origin==FRENCH) {
@@ -33,20 +33,16 @@ void household_detail(struct game* g,int* ans) {
         if (labor.baby_due) { text_add(t,"Baby due ");text_add_int(t,labor.baby_due); }
         else if (mother_age(g->year)>=45) { text_add(t,"Past the baby years."); }
         else if (!crew_space()) { text_add(t,"No room for a baby. All 12 places are taken."); }
-        else { text_add(t,labor.more_kids?"Open to children.":"Waiting to have children."); }
+        else { text_add(t,house.bond+life.trust>=9?"You can't keep your hands off each other. ":house.bond+life.trust>=6?"You're close. ":house.bond+life.trust>=3?"You're polite to each other. ":"You sleep on two sides of the bed. ");text_add_int(t,family_chance(g->year));text_add(t,"% chance of a baby this year."); }
         n=g->year-life.last_supper;
         if (n>=3) { text_add(t,"\nIt's been ");text_add_int(t,n);text_add(t," years since you two had an evening. She's counted."); }
-        else { text_add(t,"\nAn evening together every couple of years keeps the trust up, and helps with starting a family."); }
+        else { text_add(t,"\nBabies come when they come. The more bond and trust you two have, the more often."); }
         n=1;
         if (!house.evening) {
-            supper=n+1;choices[n]="Family supper";notes[n++]="Spend the evening together. +1 bond, +1 trust, +2% harvest.";
+            supper=n+1;choices[n]="Family supper";notes[n++]="+1 bond, +1 trust, +2% harvest. A baby is more likely.";
             if (life.trust<4) {
                 repair=n+1;choices[n]="Talk things through";notes[n++]="Give her your evening. +2 trust and +1 bond.";
             }
-        }
-        if (mother_age(g->year)<45) {
-            plans=n+1;choices[n]=labor.more_kids?"Wait to have children":"Open to children";
-            notes[n++]=labor.baby_due?"This won't change the current pregnancy.":"Agree on family plans. Keeps your evening free.";
         }
         if (life.trust<=1&&n<5) { leave=n+1;choices[n]="Talk about ending it";notes[n++]=creed_table[your_creed()].divorce?"Your church lets you. The judge wants a fee.":"Your church doesn't allow it. There are ways."; }
     } else {
@@ -61,10 +57,7 @@ void household_detail(struct game* g,int* ans) {
                      local_traits[house.partner],house.bond,t,choices,notes,n,ans);
     if (pick==1) { return; }
     if (pick==leave) { divorce_talk(g,0,ans);outcome_show(ans);return; }
-    if (pick==plans) {
-        labor.more_kids=!labor.more_kids;
-        town_result(labor.more_kids?"You both feel ready for children.":"You agreed to wait. An expected baby is still coming.");
-    } else if (pick==propose) {
+    if (pick==propose) {
         if (c->person.style%5&&!town_spend(g,bigger(1,town_dollars(6)),JOBFARMHANDS)) { return; }
         marry_contact(house.partner);house.evening=2;
         town_result(c->person.origin==FRENCH?"\"Oui, de tout mon coeur !\" You marry. Next harvest +2%.":
@@ -104,14 +97,31 @@ void farmer_profile(struct game* g,int* ans) {
 }
 
 /* dancing, music or a game with one of the women in town. place is where you are */
+/* staying the night. Either it went well or you got the floor */
+#define NIGHTLINES 5
+const char* nights_together[NIGHTLINES]={
+    "She blew out the lamp and you didn't sleep on the floor. You didn't sleep much at all. You walked home at sunrise with your shirt on inside out.",
+    "One bed, one blanket, and nobody complained. In the morning you couldn't find your boots, and she wasn't helping.",
+    "You kissed on the stairs, and again at the top of them, and she shut the door behind you both. The neighbors have been very polite to you since.",
+    "It rained all night, and neither of you noticed until breakfast. You ate it at noon.",
+    "You spent the night together. The bed lost a leg around midnight, and it's propped up on her hymn book now."
+};
+const char* nights_alone[NIGHTLINES]={
+    "She gave you a blanket and the floor by the stove. You slept alone, unless you count the cat.",
+    "Her aunt was home. You slept alone in the kitchen, sitting up, with her aunt watching.",
+    "She fell asleep in the middle of your story about the fence. You slept alone in a chair.",
+    "You slept alone in the hayloft. A goat lives there, and he made that clear.",
+    "She said goodnight at her door and shut it with her on the other side. You slept alone on the porch bench."
+};
+
 void meet_woman(struct game* g,int i,const char* place,int* ans) {
     const char* choices[4]={ "Back","Dance","Play a tune","Play a game" };
     const char* notes[4]={ "Look around the room." };
     const char* next[4]={ "Say goodnight","Walk her home","Stay the night" };
-    const char* costs[4]={ "Part as friends.","Walk back together.","It's late and the road is dark." };
+    const char* costs[4]={ "Part as friends.","Walk back together.","It's late. The more she likes you, the better that goes." };
     const char* moments[]={ "You dance until the floorboards creak.","You play a tune while she hums along.","You lose by one point and she makes you say it out loud." };
     char t[400];
-    int j,pick,answer,n=2;
+    int j,pick,answer,n=2,together=0;
     struct contact* c=&life.town[i];
     t[0]='\0';text_add(t,invitations[c->person.origin][i]);
     text_add(t,"\nChoose one activity.");
@@ -129,23 +139,35 @@ void meet_woman(struct game* g,int i,const char* place,int* ans) {
     if (house.married) { costs[1]="Flirt. Risk a loss of trust at home."; }
     else if (house.bond&&house.partner!=i) { costs[1]="Switch whom you're courting. +1 bond."; }
     answer=person_menu(g,&c->person,local_name(i),"Time to go home",local_traits[i],c->bond,t,next,costs,n,ans);
+    /* the night gets a page of its own, with what came of it */
+    if (answer==3) { outcome_start("Stay the night",local_name(i),'*',MAGENTA,"Stay the night"); }
     if (answer>1) {
-        c->bond=smaller(5,c->bond+1);
-        if (answer==3&&rand_range(1,100)<=40) { life.pending=i; }
+        together=answer==3&&rand_range(1,100)<=c->bond*20-10;
+        if (answer==2||together) { c->bond=smaller(5,c->bond+1); }
+        if (together&&rand_range(1,100)<=25) { life.pending=i; }
         if (!house.married) { house.partner=i;house.bond=c->bond; }
         else if (answer==3||rand_range(1,100)<=50) {
+            if (answer==3) { history_add(GRAY,together?"You didn't sleep at home, or alone.":"You didn't sleep at home."); }
             life.trust=bigger(0,life.trust-(answer==3?3:2));
             house.bond=bigger(1,house.bond-1);
             life.town[house.partner].bond=house.bond;
-            town_result("Word got home first. Your wife's trust and bond fell. Talk to her next year.");return;
+            if (answer==3) { outcome_say((together?nights_together:nights_alone)[rand_range(0,NIGHTLINES-1)]);outcome_say("Word got home first. Your wife's trust and bond fell.");outcome_show(ans); }
+            else { town_result("Word got home first. Your wife's trust and bond fell. Talk to her next year."); }
+            return;
         }
     }
-    t[0]='\0';text_add(t,local_name(i));
-    if (c->person.origin==FRENCH) { text_add(t,answer==1?"   \"Bonne nuit !\"":"   \"Reste un peu avec moi.\""); }
-    else { text_add(t,answer==1?" waved goodnight.":" stayed and talked until the lamps went out."); }
+    t[0]='\0';
+    if (answer==3) {
+        text_add(t,"You stayed the night at ");text_add(t,local_name(i));text_add(t,"'s.");history_add(MAGENTA,t);
+        copy_string(t,(together?nights_together:nights_alone)[rand_range(0,NIGHTLINES-1)]);
+    } else {
+        text_add(t,local_name(i));
+        if (c->person.origin==FRENCH) { text_add(t,answer==1?"   \"Bonne nuit !\"":"   \"Reste un peu avec moi.\""); }
+        else { text_add(t,answer==1?" waved goodnight.":" talked to you at her gate until the lamps went out."); }
+    }
     text_add(t," Bond ");text_add_int(t,c->bond);text_add(t,"/5.");
     if (!house.married&&house.bond>=3) { text_add(t," You can propose next season."); }
-    town_result(t);
+    if (answer==3) { outcome_say(t);outcome_show(ans); } else { town_result(t); }
 }
 
 void back_room(struct game* g,int* ans) {
@@ -220,7 +242,7 @@ void arm_wrestle(struct game* g,int i,int* ans) {
 int tavern_man(struct game* g,int i,int* ans) {
     const char *choices[6],*notes[6];
     struct resident *r=&town.who[i];
-    int n=1,pick,peace=-1,vote=-1,pay=bigger(1,town_dollars(1)),k;
+    int n=1,pick,peace=-1,pay=bigger(1,town_dollars(1)),k;
     char t[400],name[50],drink[40],role[60];
     name[0]='\0';add_resident(name,i);
     copy_string(t,bar_talk[(r->person.style+g->year+i)%10]);
@@ -229,12 +251,11 @@ int tavern_man(struct game* g,int i,int* ans) {
     if (r->owes) { text_add(t,"\nHe owes you $");text_add_int(t,r->owes*6/5+1);text_add(t," in ");text_add_int(t,r->due);text_add(t,"."); }
     choices[0]="Back";notes[0]="Look around the room.";
     copy_string(drink,"Buy him a drink $");text_add_int(drink,pay);
-    choices[n]=drink;notes[n++]="+1 bond. Friends vote for you, lend a hand and pay you back.";
+    choices[n]=drink;notes[n++]="+1 bond. Friends lend a hand and pay you back.";
     choices[n]="Arm wrestle";notes[n++]="Strength runs in families. So does losing.";
     choices[n]="Ask what's new";notes[n++]="He tells you something about somebody.";
     if (r->foe!=NOBODY) { peace=n+1;choices[n]="Talk him into making up";notes[n++]="Works better when he likes you."; }
-    if (town.running) { vote=n+1;choices[n]="Ask for his vote";notes[n++]="He tells his friends, one way or the other."; }
-    copy_string(role,resident_work(i));text_add(role,", ");text_add(role,party_names[r->party]);
+    copy_string(role,resident_work(i));
     pick=person_menu(g,&r->person,name,role,"",r->bond,t,choices,notes,n,ans);*ans=0;
     if (pick==1) { return 0; }
     t[0]='\0';
@@ -253,9 +274,6 @@ int tavern_man(struct game* g,int i,int* ans) {
             k=r->foe;r->foe=NOBODY;town.who[k].foe=NOBODY;bond_add(k,1);standing_add(4);
             town_story(t,"@ bought # a drink. It's over.",i,k);town_log(g->year,GREEN,t);
         } else { bond_add(i,-1);text_add(t,name);text_add(t," got up and sat somewhere else. -1 bond."); }
-    } else if (pick==vote) {
-        k=rand_range(1,100)<=30+r->bond*14;town.spent+=k?3:-1;
-        text_add(t,name);text_add(t,k?" says you have his vote, and his brother's.":" says he'll think about it. He won't.");
     }
     town_result(t);
     return 1;
@@ -270,7 +288,7 @@ void tavern_room(struct game* g,int* men,int count,int crew,int left) {
     copy_string(t,"The Copper Hen");
     for (i=0;i<PLOTS;i++) { if (world.plot[i].used&&plot_kind(i)==PLOTTAVERN&&!world.plot[i].closed) { t[0]='\0';plot_name(t,i);break; } }
     if (my_strlen(t)>19) { gfx_draw_raw(30,77,t,GOLD); } else { gfx_draw_big_string(30,70,t,2,GOLD); }
-    gfx_draw_raw(350,77,"Evening spent     -8% next harvest",ORANGE);
+    gfx_draw_raw(350,77,"You won't farm much tomorrow, so 8% less grows",ORANGE);
     t[0]='\0';text_add(t,"Time for ");text_add_int(t,left);text_add(t,left==1?" more thing tonight.":" more things tonight.");
     gfx_draw_raw(30,102,town_note[0]?town_note:t,town_note[0]?CYAN:WHITE);
     if (town_note[0]) { gfx_draw_raw(30,118,t,WHITE); }
@@ -281,13 +299,13 @@ void tavern_room(struct game* g,int* men,int count,int crew,int left) {
     for (i=0;i<count;i++) {
         struct resident *r=&town.who[men[i]];
         x=400+(2*i-count+1)*85;
-        portrait_stand(x,287,5,125,&r->person,g->year,r->bond);
-        gfx_rect_fill(x-80,287,160,46,NAVY);
+        portrait_stand(x,274,5,125,&r->person,g->year,r->bond);
+        gfx_rect_fill(x-80,274,160,60,NAVY);
         t[0]='\0';add_resident(t,men[i]);if (my_strlen(t)>19) { t[19]='\0'; }
-        gfx_draw_raw(x-4*(int)my_strlen(t),295,t,GOLD);
+        gfx_draw_raw(x-4*(int)my_strlen(t),279,t,GOLD);
         copy_string(t,resident_work(men[i]));
-        gfx_draw_raw(x-4*(int)my_strlen(t),308,t,WHITE);
-        for (y=0;y<5;y++) { gfx_rect_fill(x-29+12*y,321,9,7,y<r->bond?GOLD:BLACK); }
+        gfx_draw_raw(x-4*(int)my_strlen(t),291,t,WHITE);person_strip(x,303,2,154,&r->person,"",g->year);
+        for (y=0;y<5;y++) { gfx_rect_fill(x-29+12*y,324,9,7,y<r->bond?GOLD:BLACK); }
         add_hitbox(x-80,150,160,184,i+2);
     }
     gfx_rect_fill(30,336,740,23,BROWN);gfx_hline(30,769,336,GOLD);
@@ -314,7 +332,7 @@ void tavern_menu(struct game* g,int* ans) {
         life.trust=bigger(0,life.trust-1);history_add(ORANGE,"Two nights out in a row. Trust fell at home.");
     }
     life.last_outing=g->year;
-    history_add(CYAN,"You spent the evening at the Copper Hen. -8% next harvest.");
+    history_add(CYAN,"You spent the evening at the tavern and the next day in bed. 8% less grows this year.");
     town_note[0]='\0';
     for (tries=0;tries<60&&count<MENOUT;tries++) {
         i=pick_resident(g->year,1,NOBODY);
@@ -324,7 +342,7 @@ void tavern_menu(struct game* g,int* ans) {
     }
     while (left>0) {
         gui_basic_utils(g->money,g->year);
-        if (gfx_present()) { tavern_room(g,men,count,crew,left); }
+        if (gfx_ready()) { tavern_room(g,men,count,crew,left); }
         print_text("\nThe Copper Hen. Time for ");print_int(left);print_text(" more.\n1-Head home\n");
         for (i=0;i<count;i++) { t[0]='\0';text_add_int(t,i+2);text_add(t,"-");add_resident(t,men[i]);text_add(t,", ");text_add(t,resident_work(men[i]));text_add(t,"\n");print_text(t); }
         print_int(count+2);print_text("-Poker club\n");print_int(count+3);print_text("-Buy everybody a round\n");print_int(count+4);print_text("-Henry at the bar\n");
@@ -352,7 +370,7 @@ int select_heir(struct game* g,struct heir_option* sons,int count,int* ans) {
     char text[160];
     if (watching) { return 0; }
     gui_basic_utils(g->money,g->year);
-    visible=gfx_present();
+    visible=gfx_ready();
     if (visible) {
         ui_screen("Inheritance",GOLD);
         gfx_draw_big_string(30,68,"Who inherits the farm?",2,GOLD);
@@ -373,7 +391,7 @@ int select_heir(struct game* g,struct heir_option* sons,int count,int* ans) {
         gfx_rect_fill(x,y,364,46,NAVY);gfx_rect(x,y,364,46,WHITE);
         portrait(x+6,y+4,2,p,g->year,4);
         gfx_draw_raw(x+52,y+9,text,GOLD);
-        text[0]='\0';draw_traits(x+52,y+24,2,0,p,"",age);add_hitbox(x,y,364,46,i+1);
+        text[0]='\0';person_row(x+52,y+24,2,304,p,"",g->year);add_hitbox(x,y,364,46,i+1);
     }
     return wait_for_pick("Who inherits? ",count,ans)-1;
 }

@@ -45,20 +45,21 @@ const struct stuff_info stuff_table[STUFFS]={
     { "Coal","A mine or a train",0,2,2,0,COLRGB(80,80,90) }
 };
 #define YARDJOBS 12
-struct yard_job { int makes,out,uses,in,uses_2,in_2,skill,job,each; }; /* each is what one good person gets done in a year */
+/* each is what one good person gets done in a year. all is what every ten people get done between them without it being their job */
+struct yard_job { int makes,out,uses,in,uses_2,in_2,skill,job,each,all; };
 const struct yard_job yard_jobs[YARDJOBS]={
-    { STUFFLOGS,1,-1,0,-1,0,SKILLWOOD,WORKFARMER,9 },
-    { STUFFBOARDS,2,STUFFLOGS,1,-1,0,SKILLWOOD,WORKCARPENTER,11 },
-    { STUFFFIREWOOD,2,STUFFLOGS,1,-1,0,SKILLFARM,WORKHOME,14 },
-    { STUFFTOOLS,2,STUFFIRON,1,STUFFFIREWOOD,1,SKILLSMITH,WORKSMITH,16 },
-    { STUFFHIDES,1,-1,0,-1,0,SKILLSHOOT,WORKHUNTER,14 },
-    { STUFFLEATHER,1,STUFFHIDES,1,-1,0,SKILLFARM,WORKHOME,2 },
-    { STUFFSHOES,2,STUFFLEATHER,1,-1,0,SKILLSEW,WORKHOME,2 },
-    { STUFFCLOTH,1,-1,0,-1,0,SKILLSEW,WORKHOME,3 },
-    { STUFFGRAIN,1,-1,0,-1,0,SKILLFARM,WORKFARMER,13 },
-    { STUFFFLOUR,1,STUFFGRAIN,1,-1,0,SKILLTALK,WORKMILLER,80 },
-    { STUFFMEAT,1,-1,0,-1,0,SKILLSHOOT,WORKFARMER,5 },
-    { STUFFBARRELS,3,STUFFBOARDS,1,-1,0,SKILLWOOD,WORKCARPENTER,2 }
+    { STUFFLOGS,1,-1,0,-1,0,SKILLWOOD,WORKFARMER,9,14 },
+    { STUFFBOARDS,2,STUFFLOGS,1,-1,0,SKILLWOOD,WORKCARPENTER,11,1 },
+    { STUFFFIREWOOD,2,STUFFLOGS,1,-1,0,SKILLFARM,WORKHOME,14,6 },
+    { STUFFTOOLS,2,STUFFIRON,1,STUFFFIREWOOD,1,SKILLSMITH,WORKSMITH,16,0 },
+    { STUFFHIDES,1,-1,0,-1,0,SKILLSHOOT,WORKHUNTER,14,8 },
+    { STUFFLEATHER,1,STUFFHIDES,1,-1,0,SKILLFARM,WORKHOME,2,1 },
+    { STUFFSHOES,2,STUFFLEATHER,1,-1,0,SKILLSEW,WORKHOME,2,0 },
+    { STUFFCLOTH,1,-1,0,-1,0,SKILLSEW,WORKHOME,3,0 },
+    { STUFFGRAIN,1,-1,0,-1,0,SKILLFARM,WORKFARMER,13,20 },
+    { STUFFFLOUR,1,STUFFGRAIN,1,-1,0,SKILLTALK,WORKMILLER,80,2 },
+    { STUFFMEAT,1,-1,0,-1,0,SKILLSHOOT,WORKFARMER,5,5 },
+    { STUFFBARRELS,3,STUFFBOARDS,1,-1,0,SKILLWOOD,WORKCARPENTER,2,1 }
 };
 /* End comma spacing override */
 
@@ -87,7 +88,7 @@ int crew_for(const struct yard_job* r) {
 int stuff_dollars(int kind,int tenths) { return stuff_table[kind].cost*tenths*world.yard.price[kind]/1000; }
 int people_make(const struct yard_job* r) {
     struct yard *y=&world.yard;
-    int most=crew_for(r),kind=r->makes,rain=weather.rain[home_area()];
+    int most=crew_for(r)+r->all*town_count()/10,kind=r->makes,rain=weather.rain[home_area()];
     if (kind==STUFFLOGS) { most=most*smaller(world.wild.now[WILDTREES]+80,600)/500; }
     if (kind==STUFFHIDES) { most=most*smaller(world.wild.now[WILDDEER]+world.wild.now[WILDBUFFALO]+120,700)/500+town_count()/9; }
     if (kind==STUFFGRAIN) {

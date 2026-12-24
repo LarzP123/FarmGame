@@ -62,7 +62,7 @@ int feast_day(struct game* g,int* ans) {
     if (at<0) { return 0; }
     f=&world.feast[at];name[0]='\0';add_feast_name(name,f->name);
     text[0]='\0';text_add(text,"It's ");text_add(text,name);text_add(text,". The town does it every ");text_add(text,month_names[f->month]);text_add(text,", because of ");text_add_int(text,f->about);text_add(text,": ");copied_deed(text,f->kind,f->a,f->b,f->x);
-    text_add(text,f->size>=60?" Everybody goes, in costumes. ":f->size>=30?" Most people go. ":" There are nine people and a drum. ");text_add(text,"You eat ");text_add(text,thing_name(f->food));text_add(text," until you can't.");
+    text_add(text,f->size>=60?" Everybody goes, in costumes. ":f->size>=30?" Most people go. ":" There are nine people and a drum. ");text_add(text,"Everybody eats ");text_add_char(text,(char)(thing_name(f->food)[0]+32));text_add(text,thing_name(f->food)+1);text_add(text," until you can't.");
     copy_string(money,"Bring enough for everybody $");text_add_int(money,cost);options[1]=money;
     town_event(&e,"A town holiday",MAGENTA);
     pick=show_event(&e,text,options,3,ans);

@@ -5,14 +5,14 @@
 /* Begin comma spacing override so lots of rows fit on a line */
 const struct tale_step tale_book3[]={
     { "FENCE1","The fence moved","Fence Dispute",WHENFOES,0,0,
-        "@ says #'s fence was {three feet that way/a hedge/not there} last night. # says fences don't walk. There's a trail of post holes behind it.", {
-        "Measure it|60t|It's four feet over, and it's been moving for years. It's nearly in ~o.|a+3 b-3 >FENCE2:1|You measured it in hats and nobody has the same hat.|>FENCE2:1",
-        "Sit up and watch it|50g|It was {both of them, on different nights/the ~n, rubbing on it/#, in a nightshirt}.|calm+5 did:FENCEWALK >FENCE2:2|You fell asleep. You woke up on #'s side.|calm+3 >FENCE2:1",
+        "@ and # live next door and don't get along. @ says #'s fence moved four feet in the night. # says fences don't walk. There's a row of fresh post holes.", {
+        "Measure it|60t|It really did move. It's four feet over, and # goes red.|a+3 b-3 >FENCE2:1|You measured it in hats, and nobody has the same size hat.|>FENCE2:1",
+        "Sit up all night and watch it|50g|The ~n does it. It rubs its back on the posts, and pushes them over a bit every night.|calm+5 did:FENCEWALK >FENCE2:2|You fell asleep. You woke up on #'s side.|calm+3 >FENCE2:1",
         "Say it's a nice fence|It is. That's the trouble.|" } },
     { "FENCE2","Somebody dug a moat","Tipped Over",WHENNEVER,0,0,
-        "@ has dug a moat. # has filled it with {geese/soup, but it was old soup/more moat}. It's harder and harder to deliver the mail.", {
-        "Build a bridge, $4|They stand in the middle of it and yell. It's closer than they've been in years.|pay ab+30 a+2 b+2 did:MOAT >FENCE3:3",
-        "Get ~s|~s fell in.|town+1 ab-10 did:MOAT >FENCE3:2",
+        "@ and # are still fighting over the fence. So @ dug a moat along it, and # filled it with geese. The mailman won't go near either house.", {
+        "Build a bridge, $4|They stand in the middle of it and yell at each other. It's the closest they've been in years.|pay ab+30 a+2 b+2 did:MOAT >FENCE3:3",
+        "Get ~s to stop it|~s fell in.|town+1 ab-10 did:MOAT >FENCE3:2",
         "Stock it with fish|60f|Everybody comes on Sundays now. @ and # had to buy more chairs.|ab+35 town+4 did:MOAT|The geese ate them.|did:MOAT >FENCE3:2" } },
     { "FENCE3","The last fence post","The money comes back",WHENNEVER,0,0,
         "There's one post left of the whole fence. It's been ~y years. @ won't pull it because it's #'s. # won't pull it because {it's @'s/it might be holding something up/it's the only thing they've got left in common}.", {
@@ -34,15 +34,15 @@ const struct tale_step tale_book3[]={
         "Leave out a shoe|It took it. It left you a button.|calm+5 >THIEF2:1",
         "Lock the pie up|You sleep with it now.|calm-2 >THIEF3:1" } },
     { "THIEF2","The hoard","Buried Treasure",WHENNEVER,0,0,
-        "It's under ~l: {two hundred left shoes/a room, with a table set/everything anybody lost since 1790}. Everybody's there picking through it. @ just found @'s own mother's ring.", {
+        "They found where the thief hid everything. It's in a hole at ~l: {two hundred left shoes/everything anybody lost for years}. The whole town's there, picking through it. @ just found a ring that was @'s mother's.", {
         "Help people find theirs|It took a week. People cried over spoons.|town+6 a+4 did:RING",
         "Take one nice thing|Nobody saw. The ~n saw.|money+6 calm-4 >THIEF4:2",
-        "Put your button back|It felt like the right trade.|calm+6 a+2 did:RING" } },
+        "Put in something nice of yours|It was a good trade, for all the people crying over old spoons.|calm+6 a+2 did:RING" } },
     { "THIEF3","They think it's @","Jury duty",WHENNEVER,0,0,
-        "Nobody caught the thief, so they've decided on @, because {@ is new-looking/@ has two left shoes/of @'s face}. There's a crowd at the gate, and # is holding the lantern.", {
-        "Stand in the gate|55t|\"Show me one shoe,\" you said. Nobody could. They went home by different roads.|a+10 town-1 did:GATE >THIEF5:3|You both got wet. It was a bucket crowd, not a rope crowd.|a+8 mood-4 did:GATE >THIEF5:3",
-        "Say it could be the ~n|There was a long silence. It was looking guilty.|a+5 did:GATE",
-        "Stay in|You saw the lanterns go by.|a-6 jail+1 did:BLAMED >THIEF5:3" } },
+        "Nobody caught the thief, so people have decided it's @, because {@ is new here/@ has two left shoes/they don't like @'s face}. There's no proof. A crowd with lanterns is at @'s gate, and # is leading it.", {
+        "Stand in front of @'s gate|55t|\"Show me one shoe,\" you said. Nobody could. They went home by different roads.|a+10 town-1 did:GATE >THIEF5:3|You both got wet. It was a bucket crowd, not a rope crowd.|a+8 mood-4 did:GATE >THIEF5:3",
+        "Say the ~n did it|The ~n looked so guilty that they all went home.|a+5 did:GATE",
+        "Stay in|They took @ to jail for a year. You heard it from your bed.|a-6 jail+1 did:BLAMED >THIEF5:3" } },
     { "THIEF4","Somebody saw you","The poison pen",WHENNEVER,0,0,
         "A note came under the door. \"I saw what you took from the hole,\" it says. \"{Bring a ham/Two hams/Just thought you'd like to know}.\" The writing's a lot like #'s.", {
         "Bring $4 of ham|You never got another one. # has put on weight.|pay b+2 >THIEF6:3",
@@ -56,13 +56,13 @@ const struct tale_step tale_book3[]={
         "\"It's the hams,\" said #. \"I can't keep taking them. I don't even {like ham/have room/know what it was you took}.\" # has brought them back. All of them.", {
         "Have everybody over|It took nine families and most of a barrel of ~k.|town+6 b+5 did:HAMPARTY",
         "Shake on it|# has a strong, greasy handshake.|b+5 calm+5",NULL } },
-    { "POISON1","Letters","The poison pen",WHENANY,0,0,
-        "Somebody's been sending letters. Everybody's had one. @'s says {\"I know about the goat\"/\"You're not fooling anyone with that hat\"/\"Ask # where the money went\"}. Nobody's talking, and everybody's reading.", {
+    { "POISON1","Nasty letters","The poison pen",WHENANY,0,0,
+        "Somebody's sending nasty letters, with no name on them. Everybody in town got one. @'s says {\"I know about the goat\"/\"That hat fools nobody\"/\"Ask # where the money went\"}. Everybody thinks it's somebody else.", {
         "Compare the writing|55t|It's somebody left-handed who's been to school. That's three people, and one's the teacher.|a+2 >POISON2:1|It looks a lot like yours. You put it away.|calm-4 >POISON2:1",
         "Read yours out at the store|50t|People stood up and read theirs too. It got funny, and then it was over.|town+7 calm+6 did:LETTERSOUT|It said something true.|town-2 calm-6 >POISON2:1",
         "Burn yours|You read it first.|calm-3 >POISON2:1" } },
-    { "POISON2","It's #","Somebody's secret",WHENNEVER,0,0,
-        "You saw # at the post box with a whole handful. # saw you see. \"{Nobody ever writes to me/They're mostly true/I started with nice ones, and nobody wrote back},\" said #.", {
+    { "POISON2","It was # who wrote the letters","Somebody's secret",WHENNEVER,0,0,
+        "You caught # at the post box with a handful of nasty letters. \"Nobody ever writes to me,\" said #. \"I started with nice ones, and nobody wrote back.\"", {
         "Write # a letter|It's three lines. # has it in a frame.|b+9 did:WROTEBACK",
         "Tell the town|Nobody's hit #. Nobody's talked to # either.|b-9 town+1 did:POSTBOX >POISON3:4",
         "Say you'll say nothing if it stops|It stopped. There was one more, to you. It was nice.|b+5 calm+5 did:WROTEBACK" } },
@@ -79,7 +79,7 @@ const struct tale_step tale_book3[]={
         "Put together it's a map of {the town, before there was a town/@'s own cellar/a place in ~o}. @ and # each want to hold it. The X is moving, or it's a fly.", {
         "Go tonight, the three of you|50g|There was a chest. It had money, a wig and an apology.|money+15 cash+8 cashb+8 ab+25 did:CHEST >MAP3:3|You dug till dawn. It was a very good hole.|a+2 b+2 ab+15 did:GOODHOLE",
         "Tell them to split it|@ dug on one side and # on the other, and they met in the middle and shook hands down there.|ab+30 did:GOODHOLE",
-        "Swat the fly|It was the X.|calm+4" } },
+        "Swat the fly|It was only a fly. The X is under the church, so that's that.|calm+4" } },
     { "MAP3","Whose money it was","Mysterious Stranger",WHENNEVER,0,0,
         "There's an old man on your step in no wig. \"I buried that {before the war/for a joke/so my brother wouldn't get it},\" he said. \"I've been trying to remember where for ~y years. I drew a map.\"", {
         "Give him your share, $10|He cried, and gave you the wig.|pay calm+10 town+4 did:WIGMAN",
@@ -87,28 +87,28 @@ const struct tale_step tale_book3[]={
         "Say what map|He looked at your new stove for a while.|calm-8 town-2" } },
     { "WELL1","There's something in the well","The door under",WHENANY,0,0,
         "The town well {sings, a little/tastes of ~f/said \"who's there\" to @}. # says it's the wind. # won't go near it either.", {
-        "Lower @ down on a rope|50d|@ came up with a ~t and a funny look.|a+3 did:INWELL >WELL2:1|The rope was shorter than the well.|hurt+30 a-3 >WELL2:2",
+        "Lower @ down on a rope|50d|@ came up with a ~t, and says there's a door down there.|a+3 did:INWELL >WELL2:1|The rope was shorter than the well.|hurt+30 a-3 >WELL2:2",
         "Shout back|It's got a nice voice.|calm+3 >WELL2:1",
         "Drink ~k instead|A lot of people have come to that conclusion.|town+1" } },
     { "WELL2","There's a room down there","The door under",WHENNEVER,0,0,
-        "Under the well there's a door, and behind the door is {a kitchen, dusted/a bed and forty books/a man who thinks it's still 1780}. @ would like to know who's been paying for it.", {
-        "Knock and go in|\"Shut it,\" said a voice, \"you're letting the up in.\" You had coffee. You're not to tell.|calm+8 a+3 did:DOWNTHERE >WELL3:4",
-        "Close it, quietly|You put the lid back on. Now and then you send down a newspaper.|calm+5 did:DOWNTHERE >WELL3:4",
+        "@ climbed down the town well and found a door at the bottom. Behind it is {a kitchen, all dusted/a bed and forty books/a man who thinks it's still 1780}. Somebody lives down there.", {
+        "Knock and go in|It's an old man. He doesn't like it up here, so he moved down. He made you coffee, and asked you not to tell.|calm+8 a+3 did:DOWNTHERE >WELL3:4",
+        "Close the door, quietly|You put the lid back on. Now and then you send down a newspaper.|calm+5 did:DOWNTHERE >WELL3:4",
         "Send for ~s|~s is still down there. ~s likes it.|town+1 did:DOWNTHERE" } },
     { "WELL3","A note came up in the bucket","Letter",WHENNEVER,0,0,
-        "\"~g,\" it says. \"It's been ~y years. {I'd like to see a tree/Who won/There's water in the kitchen}. Can I come up?\"", {
-        "Haul|It took nine people. The sun was going down, and the old man said it had got smaller.|town+5 a+3 calm+8 did:CAMEUP",
-        "Send down a tree|A small one. In a pot. You could hear him laughing for a week.|calm+9 did:CAMEUP",NULL } },
+        "The old man who lives under the well sent a note up in the bucket. It's been ~y years. \"I'd like to see a tree again,\" it says. \"Can I come up?\"", {
+        "Pull him up|It took nine people. The sun was going down. He stood and looked at the big oak, and nobody said a word.|town+5 a+3 calm+8 did:CAMEUP",
+        "Send him down a small tree|In a pot. You could hear him laughing for a week.|calm+9 did:CAMEUP",NULL } },
     { "CARDS1","A very big game","Card Game",WHENTEMPER,0,0,
         "@ and # have been at the same card game since {Thursday/the first frost/somebody's wedding}. There's {a farm/a fiddle and a farm/#'s good name} on the table. @'s neck is going red.", {
         "Sit in, $6|45k|You took the fiddle. You left them the farm.|pay money+16 calm+4 >CARDS2:1|You lost it so fast they said thank you.|pay a+1 b+1 >CARDS2:1",
         "Watch #'s sleeves|55k|There's an ace in there. You coughed, and # put it back.|b+4 >CARDS2:1|There's an ace in there. @ saw you see it.|fight ab-20 did:SLEEVE >CARDS3:1",
         "Open a window|It helped more than you'd think.|a+1 b+1 sa-5" } },
     { "CARDS2","@ bet the farm","The will",WHENNEVER,0,0,
-        "@ really did it. It's {one card/two pair/a coin toss, they've run out of cards}. # has gone pale. # doesn't want a farm. # wanted to go home on Friday.", {
-        "Knock over the lamp|It was dark, and there was a lot of sorry, and nobody knows whose cards were whose.|ab+20 a+3 b+4 did:LAMP",
-        "Let it ride|# turned it over. It was the four of something. @ still has a farm.|sa+10 cashb-4 did:BETFARM",
-        "Go home|You heard about it. Everybody did.|cash-8 cashb+8 did:LOSTFARM >CARDS4:3" } },
+        "@ just bet the whole farm on a card game against #. # doesn't want a farm, and doesn't know how to stop. There's one card left.", {
+        "Knock over the lamp|It went dark, and the cards got mixed up, so nobody won. Everybody was glad, @ most of all.|ab+20 a+3 b+4 did:LAMP",
+        "Let them finish|# turned it over, and it was nothing. @ still has a farm, and had to sit down.|sa+10 cashb-4 did:BETFARM",
+        "Go home|# won. @ lost nearly everything.|cash-8 cashb+8 did:LOSTFARM >CARDS4:3" } },
     { "CARDS3","They broke the tavern","Behind the tavern",WHENNEVER,0,0,
         "There's {a wall missing/a piano in the road/one chair left, and @'s in it}. @ and # both say the other one started it. They're both right.", {
         "Make them fix it|They built it back, not talking, handing each other nails.|ab+25 town+4 did:WALLBACK",
@@ -122,46 +122,46 @@ const struct tale_step tale_book3[]={
         "@ the sheriff's after {a man who steals doors/three brothers, all named Earl/#, and it's awkward, because they're friends}. @ would like somebody to stand on the other side.", {
         "Stand on the other side|50g|He ran right into you. He was more surprised than you.|a+6 town+4 learn+4 did:POSSE >SHER2:3|He ran right over you.|a+4 hurtyou+25 did:POSSE >SHER2:2",
         "Bring rope|You held the rope. It's an important job.|a+3 >SHER2:3",
-        "Say you've a cow due|It was true, and it still felt bad.|" } },
+        "Say you've got a cow to look after|It was true, and it still felt bad.|" } },
     { "SHER2","He's out","High noon",WHENNEVER,0,0,
-        "The one @ caught ~y years ago is out, and he's in town, and he's {buying nails/very polite/asking where @ lives}.", {
-        "Go with @ to meet him|He gave @ a chair. He made it in there. It's a good chair.|a+6 did:JAILCHAIR",
-        "Talk to him first|55t|\"I've got a trade now,\" he said. \"I hang doors.\"|town+4 did:JAILCHAIR|He hit you with a door.|hurtyou+25 a+3",
-        "Lock up|It was a long quiet night. In the morning there was a chair outside the jail.|calm-4 did:JAILCHAIR" } },
+        "A man @ put in jail ~y years ago just got out. He's in town, he's very polite, and he's asking where @ lives.", {
+        "Go with @ to meet him|He'd learned to make furniture in jail. He brought @ a chair, to say thank you.|a+6 did:JAILCHAIR",
+        "Talk to him first|55t|\"I've got a trade now,\" he said. \"I hang doors.\"|town+4 did:JAILCHAIR|He thought you were after him, and hit you with a door.|hurtyou+25 a+3",
+        "Lock your door|It was a long quiet night. In the morning there was a chair outside the jail.|calm-4 did:JAILCHAIR" } },
     { "JUDGE1","Jury duty","Jury duty",WHENJUDGE,0,0,
         "You're on the jury. # is supposed to have {stolen a bridge/married two sisters/shouted at a horse until it died}. @ the judge is asleep, or thinking.", {
         "Guilty|# got a year, and took it well.|b-7 jailb+1 did:GUILTY >JUDGE2:2",
-        "Not guilty|50t|You turned eleven of them, one at a time, starting with the hungry ones.|b+9 did:ELEVEN|It was eleven to you. You went out for air and came back in, and it was twelve.|b+3 jailb+1 did:GUILTY >JUDGE2:2",
-        "Say what everybody else says|You all said it at the same time, so nobody knows who said it first.|jailb+1 did:GUILTY >JUDGE2:2" } },
+        "Not guilty|50t|You turned the other eleven around, one at a time. # went home.|b+9 did:ELEVEN|You were the only one. They sent # to jail anyway.|b+3 jailb+1 did:GUILTY >JUDGE2:2",
+        "Go along with everybody else|They all said guilty. You're still not sure who said it first.|jailb+1 did:GUILTY >JUDGE2:2" } },
     { "JUDGE2","The bridge came back","Bridge Out",WHENNEVER,0,0,
-        "The thing # went to jail for {turned up/never happened, it says in a letter/was done by a man in ~o, and he's bragging}. @ says a court doesn't make mistakes, and @ has gone very red.", {
-        "Go and tell # yourself|# listened, and said \"well, the food was good,\" and shook your hand for a long time.|b+7 calm+6 did:SORRYSO",
+        "You were on the jury that sent # to jail. Now it turns out # didn't do it. {A man in ~o did it, and he's bragging/It never even happened}. @, the judge, won't admit a mistake.", {
+        "Go and tell # you're sorry|# listened, and said \"well, the food was good,\" and shook your hand for a long time.|b+7 calm+6 did:SORRYSO",
         "Make @ say it out loud|45t|@ stood up in front of everybody and said it. It's the only time anybody's heard that word from a judge.|a-3 b+8 town+5 did:SORRYSO|@ said it was \"a different sort of right\".|a-3",NULL } },
     { "HAUNT1","The ~n's back","Haunted Barn",WHENANY,0,1922,
-        "@'s ~n died in {March/the flood/an argument}, and it's back. It {stands at the gate/only eats at night/walks through #}. @ says it's the same one. It answers to the name.", {
+        "@'s ~n died a while ago, and @ buried it. Now it's back, standing at the gate at night. You can see through it a little. It still answers to its name.", {
         "Feed it|It ate, or something did.|a+4 calm-2 >HAUNT2:1",
         "Dig where @ buried it|50g|It's there. So what's that at the gate?|calm-8 >HAUNT2:1|There's a hole there already, and it was dug from underneath.|calm-12 >HAUNT2:1",
         "Say it's a different one|It looked at you. It's the same one.|calm-4 >HAUNT2:2" } },
     { "HAUNT2","What does it want","The seance",WHENNEVER,0,0,
-        "They had a woman in from ~o to ask it. She held its {hoof/foot/general area} and said \"{It left the gate open/It wants to know who won/It's sorry about the hat}.\" @ burst into tears.", {
-        "Shut the gate|It hasn't been back. @ still leaves a bit out.|a+6 did:GATESHUT",
-        "Tell it who won|You had to guess. It seemed pleased.|calm+7 did:GATESHUT",
+        "@'s dead ~n still comes to the gate every night. @ got a woman from ~o who talks to ghosts. She held its head and said \"{It left the gate open/It wants to know who won/It's sorry about the hat}.\" @ burst into tears.", {
+        "Shut the gate|That's all it wanted. It hasn't been back, and @ sleeps again.|a+6 did:GATESHUT",
+        "Tell it everything's all right|It lay down by the gate, and faded out. @ said thank you.|calm+7 did:GATESHUT",
         "Ask what else she knows|\"You'll be fine,\" she said, a bit too fast.|calm-5 did:GATESHUT" } },
     { "SEA1","The table moved","The seance",WHENOLD,1848,0,
         "@ is holding a seance. There's {a cold draft/a draft, somebody left the door/one more person than there are chairs}. # is on your left and is squeezing.", {
-        "Ask for somebody you lost|60t|It said a thing only they'd say.|calm+12 did:TABLE2 >SEA2:2|It said \"WHO\" and then \"BREAD\".|calm+3 did:TABLE2",
-        "Look under the table|It's @'s foot. @ winked. The table moved again, and @ stopped winking.|calm-6 did:TABLE2 >SEA2:1",
-        "Hold #'s hand|You both felt better. Then you counted hands.|b+4 calm-3 >SEA2:1" } },
+        "Ask for somebody you lost|60t|It said something only they would know.|calm+12 did:TABLE2 >SEA2:2|A voice said \"WHO\", and then \"BREAD\".|calm+3 did:TABLE2",
+        "Look under the table|It was @'s foot. @ winked. Then the table moved again, and @ stopped winking.|calm-6 did:TABLE2 >SEA2:1",
+        "Hold #'s hand|You both felt better. Then you noticed #'s hands were both on the table.|b+4 calm-3 >SEA2:1" } },
     { "SEA2","It won't leave","Somebody's still here",WHENNEVER,0,0,
         "Whoever came to @'s table hasn't gone. It {folds the washing/corrects people/slams a door when # sings}. @ is getting used to it, but # isn't.", {
         "Ask it nicely to go|50t|There was a sigh and the fire went blue, and then it was just a house. @ misses it.|a+3 calm+5 did:ASKEDNICE|It said \"in a bit.\"|calm-3 did:STILLHERE",
         "Give it a chore|It does the dishes. It's the best thing that ever happened to @.|a+6 did:STILLHERE",
-        "Move the seances to #'s|# is not speaking to you.|b-5 did:STILLHERE" } },
+        "Hold them at #'s house from now on|# is not speaking to you.|b-5 did:STILLHERE" } },
     { "ROCK1","A rock fell on #","Meteorite",WHENANY,0,0,
-        "Well, near #. It's {still warm/humming/the size of a good ham}. It came down through @'s roof and {the stove/the bed/a very lucky bowl of soup}.", {
+        "A rock fell out of the sky, right through @'s roof, and landed in {the stove/the bed/a bowl of soup}, next to #. It's still warm, and it hums.", {
         "Pay $5 for it|It's in the barn. The hens sit on it, and they lay double.|pay a+3 harvest+3 did:SKYROCK >ROCK2:2",
         "Send a piece to the university|60t|They named it after you. They spelled it wrong, but it's you.|town+4 calm+5 did:SKYROCK|They sent back a letter that said \"this is a potato.\"|town-1",
-        "Put it back|Where?|calm+3 >ROCK2:2" } },
+        "Say leave it where it is|@ cooks around it now.|calm+3 >ROCK2:2" } },
     { "ROCK2","People are coming to see the rock","Circus",WHENNEVER,0,0,
         "A man touched the rock and his {leg got better/hair grew back/wife came home}. Now there's a line to ~o. @ is selling water. # is selling smaller rocks.", {
         "Charge a dime|You've never seen so many dimes.|money+18 a+1 did:ROCKLINE >ROCK3:3",
@@ -171,7 +171,7 @@ const struct tale_step tale_book3[]={
         "~y years on, the rock's split open. There was {nothing in it, but it's a very shiny nothing/a smaller rock/something with a lot of legs, and it's gone now}. @ says that explains the noise.", {
         "Sell the shell|A jeweler in ~o bought it with his mouth open.|money+20 did:HATCHED",
         "Follow the tracks|50g|They go to ~l and stop, like it thought of something.|beast calm-6 did:HATCHED|You lost them in the corn, and you didn't mind.|beast did:HATCHED",
-        "Sweep up|You've swept up worse.|did:HATCHED" } },
+        "Sweep it up|You've swept up worse.|did:HATCHED" } },
     { "CLUBX1","A meeting in the dark","A club",WHENPALS,0,0,
         "@ and # have started a secret club. You're not supposed to know about {the robes/the handshake/the robes, they're curtains}. You're also not supposed to know you've been asked in.", {
         "Join|There's an oath. It's mostly about bringing a chair.|a+5 b+5 learn+6 did:SECRET >CLUBX2:3",

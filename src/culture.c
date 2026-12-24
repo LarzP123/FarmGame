@@ -109,7 +109,7 @@ const unsigned int town_flags[KINDS][2]={
     { COLRGB(180,70,40),COLRGB(60,150,150) }, { COLRGB(140,70,150),COLRGB(230,180,50) }, { COLRGB(50,90,170),COLRGB(240,200,60) }, { COLRGB(230,230,230),COLRGB(210,50,60) }
 };
 const unsigned int tavern_walls[KINDS]={ COLRGB(43,21,20),COLRGB(50,34,14),COLRGB(18,40,26),COLRGB(24,28,56),COLRGB(43,30,20),COLRGB(48,20,44),COLRGB(20,34,50),COLRGB(56,22,24) };
-const char* kind_adjective[KINDS]={ "English","German","Irish","French","Native","Black","Nordic","Polish" };
+const char* kind_adjective[KINDS]={ "English","German","Irish","French","Indian","Black","Nordic","Polish" };
 /* End comma spacing override */
 void town_flag_colors(int year,unsigned int* one,unsigned int* two) {
     int first,second;

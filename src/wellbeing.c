@@ -24,6 +24,7 @@ int mood_goal(const struct crew_member* m,struct game* g,struct mood_part* parts
         for (i=0;i<labor.kid_count;i++) { if (labor.kids[i].status==KIDHOME) { home++; } }
         PART("Marriage",house.married?(life.trust-2)*8:0);
         PART("Kids at home",smaller(home*4,12));
+        PART("Your parents at home",life.roomers?(kin_at(life.roomers&1?kin.who[kin.self].father:kin.who[kin.self].mother)->bond-2)*3:0);
         PART("Things from the family",smaller(heirlooms_of(kin.self)*2,8));
         PART("Money trouble",g->money<0?-20:0);
         PART("Money in the bank",g->money>=town_dollars(300)?8:0);
@@ -78,7 +79,7 @@ void maybe_sick(struct person* p,const char* name,int year) {
     if (rand_range(1,100)>catches(p,helps[n])) { return; }
     p->illness=n;p->sick_until=year+illness_table[n].years;
     text[0]='\0';text_add(text,name);text_add(text,": ");text_add(text,illness_table[n].name);text_add(text,". ");
-    text_add(text,same_text(name,"You")?"You do ":"They do ");text_add_int(text,illness_table[n].left);text_add(text,"% of their usual work next harvest. Open Workers to call the doctor.");
+    text_add(text,same_text(name,"You")?"You do ":"They do ");text_add_int(text,illness_table[n].left);text_add(text,same_text(name,"You")?"% of your":"% of their");text_add(text," usual work next harvest. Open Workers to call the doctor.");
     remember_home(text,ORANGE);
 }
 

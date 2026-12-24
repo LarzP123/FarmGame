@@ -80,7 +80,14 @@ void options_prompt(char* prompt,const char** options,int option_count) {
 /* ─── effects ──────────────────────────────────────────────────── */
 
 struct effect* add_effect(struct effect* effects,int category,int duration,int magnitude,int target,const char* name) {
-    struct effect *new_effect=(struct effect*)mem_alloc(sizeof(struct effect));
+    struct effect *new_effect;
+    /* the same thing twice just lasts longer. The creek can't dry up while it's dry */
+    for (new_effect=effects;new_effect!=NULL;new_effect=new_effect->next_effect) {
+        if (new_effect->category!=category||new_effect->target!=target||new_effect->magnitude!=magnitude||!same_text(new_effect->name,name)) { continue; }
+        if (new_effect->duration!=EFFECTFOREVER&&(duration==EFFECTFOREVER||duration>new_effect->duration)) { new_effect->duration=duration; }
+        return effects;
+    }
+    new_effect=(struct effect*)mem_alloc(sizeof(struct effect));
     new_effect->category=category;
     new_effect->duration=duration;
     new_effect->magnitude=magnitude;
@@ -151,6 +158,10 @@ void effect_description(char* text,struct effect* effect,struct crop* crops) {
     }
     if (effect->category==EFFECTEXPENSES) {
         text_add(text,": ");text_add(text,(effect->magnitude>=0)?"+$":"-$");text_add_int(text,abs_val(effect->magnitude));text_add(text," ");text_add(text,tr("per farm"));
+    }
+    if (effect->category==EFFECTDEMAND||effect->category==EFFECTRIVALS||effect->category==EFFECTWEATHER) {
+        text_add(text,effect->category==EFFECTDEMAND?": people want ":effect->category==EFFECTRIVALS?": other farms bring in ":": harvests are ");
+        text_add_int(text,effect->magnitude);text_add(text,"% of normal");
     }
     if (effect->duration>=EFFECTFOREVER) {
         text_add(text," - ");text_add(text,tr("until you do something about it"));

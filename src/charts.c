@@ -8,6 +8,11 @@ what's making food expensive, what every crop would pay on every farm, and the w
 
 #define CHARTYEARSBACK 30
 int graph_tenths=0; /* 1 when the numbers on small_graph are tenths, like 45 for 4.5 */
+/* every fifth year gets its number under it, or every tenth, twentieth or fiftieth when there's no room */
+int year_fits(int year,int count,int wide) {
+    int gap=wide*5/bigger(count-1,1);
+    return year%(gap>=40?5:gap>=20?10:gap>=10?20:50)==0;
+}
 /* a graph of any size with a line for every series. The left has $0, the middle and the top on it */
 void small_graph(int left,int top,int wide,int high,const int* values,int series,int count,const unsigned int* colors,int first_year,const char* unit,int least) {
     int n,s,x,y,most=least+1,last_x=0,last_y=0,step;
@@ -25,7 +30,7 @@ void small_graph(int left,int top,int wide,int high,const int* values,int series
         if ((first_year+n)%(count>20?10:5)) { continue; }
         x=left+4+n*(wide-8)/bigger(count-1,1);
         for (y=top+2;y<top+high;y+=4) { gfx_put_pixel(x,y,BLUE); }
-        int_to_str(first_year+n,t);if (x>left+12&&x<left+wide-12) { gfx_draw_raw(x-16,top+high+4,t,WHITE); }
+        int_to_str(first_year+n,t);if (x>left+12&&x<left+wide-12&&year_fits(first_year+n,count,wide-8)) { gfx_draw_raw(x-16,top+high+4,t,WHITE); }
     }
     for (s=0;s<series;s++) {
         for (n=0;n<count;n++) {
@@ -124,7 +129,7 @@ void gui_your_money(struct market* market) {
         x=GRAPHLEFT+4+n*(GRAPHW-8)/count;
         all=part_of(money_past.in[first+n],high-4,most);gfx_rect_fill(x,y+high-1-all,wide/2-1,all,GREEN);
         all=part_of(money_past.out[first+n],high-4,most);gfx_rect_fill(x+wide/2,y+high-1-all,wide/2-1,all,RED);
-        if ((1800+first+n)%5==0&&x>GRAPHLEFT+12) { int_to_str(1800+first+n,t);gfx_draw_raw(x-10,y+high+4,t,WHITE); }
+        if (year_fits(1800+first+n,count,GRAPHW-8)&&x>GRAPHLEFT+12) { int_to_str(1800+first+n,t);gfx_draw_raw(x-10,y+high+4,t,WHITE); }
     }
     y+=high+28;
     t[0]='\0';text_add(t,"You're worth $");text_add_int(t,total);gfx_draw_raw(TABLEX,y,t,GOLD);y+=16;

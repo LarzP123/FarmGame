@@ -115,7 +115,7 @@ int new_sect(int founder,int after,int creed) {
     }
     for (k=0;k<TENETS;k++) { s->tenet[k]=after>=0?world.sect[after].tenet[k]:rand_range(k*7,smaller(k*7+6,TENETKINDS-1)); }
     if (after>=0) { k=rand_range(0,TENETS-1);do { s->tenet[k]=rand_range(k*7,smaller(k*7+6,TENETKINDS-1)); } while (s->tenet[k]==world.sect[after].tenet[k]); }
-    s->used=1;s->founder=s->preacher=rec_of(founder);s->year=world.now;s->after=after+1;
+    s->used=1;s->founder=rec_of(founder);s->preacher=town.who[founder].person.female?0:s->founder;s->year=world.now;s->after=after+1;
     for (n=0;n<TOWNSPOTS;n++) { if (world.soul[n].faith==at+1) { world.soul[n].faith=0; } }
     if (world.your_sect==at+1) { world.your_sect=0; }
     world.soul[founder].faith=at+1;s->folk=origin_kind(town.who[founder].person.origin);
@@ -188,20 +188,20 @@ void sects_year(int year) {
         lead=spot_of(s->preacher);
         if (lead==NOBODY||world.soul[lead].faith!=n+1) {
             for (best=NOBODY,i=0;i<TOWNSPOTS;i++) {
-                if (!town.who[i].used||world.soul[i].faith!=n+1||resident_age(i,year)<20) { continue; }
+                if (!town.who[i].used||town.who[i].person.female||world.soul[i].faith!=n+1||resident_age(i,year)<20) { continue; }
                 score=world.soul[i].skill[SKILLTALK]*4+world.soul[i].nature[NATUREFAITH]+(town.who[i].job==WORKPREACHER?60:0);
-                /* the real churches want a man, and Rome wants him home alone */
-                if (s->creed&&town.who[i].person.female) { score-=300; }
+                /* Rome wants him home alone */
                 if (s->creed==CREEDCATHOLIC&&town.who[i].spouse!=NOBODY) { score-=200; }
                 if (best==NOBODY||score>left) { best=i;left=score; }
             }
             lead=best;s->preacher=rec_of(best);
         }
-        if ((sect_members(n)<3&&year-s->year>=4)||lead==NOBODY) {
+        if (sect_members(n)<3&&(year-s->year>=4||lead==NOBODY)) {
             s->gone=year;deed_add(DEEDCHURCHEND,s->founder,0,pack_sect(n));if (world.your_sect==n+1) { world.your_sect=0; }
             for (i=0;i<TOWNSPOTS;i++) { if (world.soul[i].faith==n+1) { world.soul[i].faith=0; } }
             continue;
         }
+        if (lead==NOBODY) { continue; } /* they read out loud to each other until somebody comes */
         if (rand_range(1,100)<=3) {
             deed_add(DEEDREVIVAL,s->preacher,0,pack_sect(n));
             for (i=0;i<TOWNSPOTS;i++) { if (town.who[i].used&&world.soul[i].faith==n+1) { world.soul[i].need[NEEDCHURCH]=100;world.soul[i].stress=bigger(world.soul[i].stress-10,0); } }
@@ -288,7 +288,7 @@ void feasts_year() {
         if (at<0) { return; }
         f=&world.feast[at];mem_set(f,0,sizeof(*f));
         f->used=1;f->kind=d->kind;f->a=d->a;f->b=d->b;f->x=d->thing;f->about=d->year;f->since=world.now;f->size=rand_range(25,60);f->month=rand_range(0,11);f->food=rand_range(0,GOODCOUNT-1);
-        while (good_table[f->food].is_crop==0&&f->food!=GOODPIE&&f->food!=GOODBREAD&&f->food!=GOODFISH) { f->food=rand_range(0,GOODCOUNT-1); }
+        while ((good_table[f->food].is_crop==0||f->food==GOODCOTTON||f->food==GOODTOBACCO)&&f->food!=GOODPIE&&f->food!=GOODBREAD&&f->food!=GOODFISH) { f->food=rand_range(0,GOODCOUNT-1); }
         k=deed_table[f->kind].what;f->name=k==XTHING&&f->x>=0?1000+f->x/100:k==XBEAST&&f->x>=0?2000+f->x/100:3000+(f->a==RECYOU?SURNAMES:world.rec[f->a].family);
         if (f->a==RECYOU&&f->name>=3000) { f->name=0; }
         deed_add(DEEDFEAST,f->a,0,f->name);

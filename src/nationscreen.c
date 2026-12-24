@@ -7,7 +7,7 @@ void print_issues(int year);
 /*
 The Nation screens: the country your farm is in. The Town menu has a Nation button, and so do the tabs.
 - Map: the real shape of the country and every state there is by 1912, with lines only where countries meet and where
-  the states end. Native land is darker, stripes mean slavery is legal there, and a red line means there's fighting.
+  the states end. Indian land is darker, stripes mean slavery is legal there, and a red line means there's fighting.
 - Tension: how angry the North and the South are, and how many free and slave states there are.
 - Wars: every war so far, newest first, and how it came out.
 - Taxes: the tariff, what wars did to prices back east, and the federal tax on every farm.
@@ -24,16 +24,15 @@ The Nation screens: the country your farm is in. The Town menu has a Nation butt
 #define NATIONTAXES 5
 #define NATIONRAIN 6
 #define NATIONSTATELINES (NATIONVIEWS+1) /* not a view: it shows or hides the lines between the states */
-#define NATIONCITIES (NATIONVIEWS+2)     /* and this one the cities */
-#define NATIONGOODS (NATIONVIEWS+3)      /* supply and demand on the map */
-#define NATIONOPTIONS (NATIONVIEWS+4)
+#define NATIONGOODS (NATIONVIEWS+2)      /* supply and demand on the map */
+#define NATIONOPTIONS (NATIONVIEWS+3)
 #define MAPCOLS 11
 #define MAPROWS 8
 #define WARROWS 26
 #define WARNAMELEN 27   /* letters that fit between the years and how it came out */
 #define WAROUTLEN 25    /* and from there to the edge of the screen */
 
-const char* nation_labels[NATIONOPTIONS]={ "Back","Weather","Map","Public issues","Politics & wars","Taxes","Who lives where","State Lines","Cities","Supply & demand" };
+const char* nation_labels[NATIONOPTIONS]={ "Back","Weather","Map","Public issues","Politics & wars","Taxes","Culture","State Lines","Supply & demand" };
 const char* nation_abouts[NATIONOPTIONS]={
     "Back to town",
     "Every state and territory, and who has it",
@@ -42,8 +41,7 @@ const char* nation_abouts[NATIONOPTIONS]={
     "The tariff, war prices and federal taxes",
     "This year's rain all over the country",
     "The rain every year, and El Nino",
-    "Show or hide the lines between the states",
-    "Show or hide the cities"
+    "Show or hide the lines between the states"
 };
 int map_state_lines=0; /* 1 when the maps show where every state ends, not just the countries */
 const unsigned int owner_colors[OWNERS]={ BLUE,MAGENTA,ORANGE,OLIVE,CYAN,RED,GOLD,GRAY,YELLOW,GREEN,BROWN,WHITE,CYAN,GOLD,RED };
@@ -65,7 +63,7 @@ const char* outcome_text(int slot) {
     if (out==OUTPEACE) { return "The South left"; }
     if (kind==CWOUNDED) { return "A massacre"; }
     if (kind==CCIVIL) { return (out==OUTWON)?"The Union won":"The South won"; }
-    if (kind==CNORTHWAR) { return (out==OUTWON)?"New England came back":"New England left"; }
+    if (kind==CNORTHWAR) { return (out==OUTWON)?"They came back":"They stayed gone"; }
     if (conflict_table[kind].kind==CONFLICTNATIVE) { return (out==OUTWON)?"Forced off their land":"Kept their land"; }
     return (out==OUTWON)?"The US won":"The US lost";
 }
@@ -85,7 +83,7 @@ void states_line(char* text) {
     text_add_int(text,states_paying());text_add(text," ");text_add(text,tr("states"));text_add(text,": ");
     text_add_int(text,count_states(0));text_add(text," ");text_add(text,tr("free and"));text_add(text," ");
     text_add_int(text,count_states(1));text_add(text," ");text_add(text,tr("slave"));text_add(text,". ");
-    text_add_int(text,count_frontier());text_add(text," ");text_add(text,tr("territories and Native lands"));text_add(text,". ");
+    text_add_int(text,count_frontier());text_add(text," ");text_add(text,tr("territories and Indian lands"));text_add(text,". ");
     text_add_int(text,wars);text_add(text," ");text_add(text,tr((wars==1)?"war going":"wars going"));text_add(text,".");
 }
 
@@ -95,7 +93,7 @@ void tension_line(char* text) {
     text_add(text,tr("Tension is"));text_add(text," ");text_add_int(text,nation.tension);text_add(text," ");text_add(text,tr("out of 100."));
     text_add(text," ");
     if (nation.split==SPLITWAR||nation.split==SPLITPEACE) { text_add(text,tr("The South left the Union."));return; }
-    if (nation.split==SPLITNORTH) { text_add(text,tr("New England left the Union."));return; }
+    if (nation.split==SPLITNORTH) { text_add(text,"The ");text_add(text,owner_name(OWNERNORTH));text_add(text," left the Union.");return; }
     if (nation.happened[THINGFREEDOM]) { text_add(text,tr("Slavery is over in the US."));return; }
     if (nation.tension>=80) { text_add(text,tr("The South could leave the Union any year now."));return; }
     if (nation.tension>=50) { text_add(text,tr("Congress can hardly agree on anything."));return; }
@@ -129,11 +127,11 @@ int region_at(int col,int row) {
     return NOREGION;
 }
 
-/* a letter grid: OH# is a state, IN+ a territory, WI. Native land, lowercase isn't in the US */
+/* a letter grid: OH# is a state, IN+ a territory, WI. Indian land, lowercase isn't in the US */
 void print_nation_map() {
     char line[120],text[300];
     int row,col,region,look,owner,n,any;
-    say("# state, + territory, . Native land, s slavery legal, ! fighting, * your farm. Lowercase isn't in the US.\n");
+    say("# state, + territory, . Indian land, s slavery legal, ! fighting, * your farm. Lowercase isn't in the US.\n");
     for (row=0;row<MAPROWS;row++) {
         line[0]='\0';
         for (col=0;col<MAPCOLS;col++) {
@@ -153,7 +151,7 @@ void print_nation_map() {
     }
     for (owner=1;owner<OWNERS;owner++) {
         text[0]='\0';any=0;
-        text_add(text,tr(owner_names[owner]));text_add(text,":");
+        text_add(text,tr(owner_name(owner)));text_add(text,":");
         for (n=0;n<REGIONS;n++) {
             if (nation.owner[n]==owner&&nation.part_of[n]==NOREGION) { text_add(text," ");text_add(text,region_table[n].abbr);any=1; }
         }
@@ -310,8 +308,8 @@ int light_color(unsigned int color) {
 The map is one piece of green land on the sea, drawn from the shapes in usmap.c. There are no lines between the regions
 unless something's different on each side:
 - a black line where one country meets another, so new lines show up when a part of the country breaks off,
-- a dashed line where the states end and the territories and Native land start.
-Native land is a darker green, slave land has stripes, and a red line goes around the fighting.
+- a dashed line where the states end and the territories and Indian land start.
+Indian land is a darker green, slave land has stripes, and a red line goes around the fighting.
 */
 
 #define LANDGREEN COLRGB(70,150,60)
@@ -438,6 +436,7 @@ int map_look(int region) {
 #define MAPOWNERS (OWNERS+1)
 #define MAPNORTHOREGON -6
 #define MAPCSAMEXICO -7
+#define MAPUSMEXICO -8
 int piece_province(int piece);
 
 /* the region a piece of land is in. The Upper Peninsula, the Eastern Shore, Utah's corner and west Texas can end up in the
@@ -446,6 +445,7 @@ int piece_square(int piece) {
     if (piece<0) { return MAPSEA; }
     if (nation.happened[THINGTAMAULIPAS]&&piece_province(piece)==MAPTAMAULIPAS) { return MAPCSAMEXICO; }
     if (nation.happened[THINGMONTERREY]&&(piece_province(piece)==14||piece_province(piece)==15)) { return MAPCSAMEXICO; }
+    if (map_pieces[piece].square==MAPMEXICO&&piece_province(piece)>=0&&(nation.happened[THINGNORTHMEXICO]>>piece_province(piece)&1)) { return MAPUSMEXICO; }
     /* The visible Pacific slope of British Columbia lies within the northern claim. */
     if (nation.happened[THINGOREGONNORTH]&&map_pieces[piece].square==MAPCANADA&&map_pieces[piece].province==1) { return MAPNORTHOREGON; }
     if (piece==MAPUPPIECE) { return nation.up_to; }
@@ -485,6 +485,7 @@ unsigned int piece_rain_color(int piece) {
 int map_owner(int square,int year) {
     if (square==MAPCSAMEXICO) { return OWNERSOUTH; }
     if (square==MAPNORTHOREGON) { return OWNERUS; }
+    if (square==MAPUSMEXICO) { return nation.owner[REGTX]==OWNERSOUTH&&(nation.happened[THINGNORTHMEXICO]&MEXTAMAULIPAS)?OWNERSOUTH:OWNERUS; }
     if (square==MAPCANADA||square==MAPMARITIMES) {
         return american_canada()?OWNERUS:(nation.canada==CANADAFREE?OWNERCANADA:OWNERBRITAIN);
     }
@@ -572,11 +573,11 @@ int map_owner_spot(int owner,int year,int* x,int* y) {
     }
     if (sum==0) {
         if (owner!=map_owner(MAPMEXICO,year)) { return 0; }
-        *x=MEXICOSPOTX;*y=MEXICOSPOTY;return 1;
+        *x=nation.happened[THINGNORTHMEXICO]?168:MEXICOSPOTX;*y=nation.happened[THINGNORTHMEXICO]?292:MEXICOSPOTY;return 1;
     }
     mid_x=sum_x/sum;mid_y=sum_y/sum;
     for (n=0;n<REGIONS;n++) {
-        if (map_owner(n,year)!=owner||(!watching&&n==home_region())) { continue; }
+        if (map_owner(n,year)!=owner||n==home_region()) { continue; }
         far=abs_val(map_spots[n*2]-mid_x)+abs_val(map_spots[n*2+1]-mid_y);
         if (best<0||far<best) { best=far;*x=map_spots[n*2];*y=map_spots[n*2+1]; }
     }
@@ -589,7 +590,7 @@ const char* map_owner_name(int owner) {
     if (owner==OWNERBRITAIN) { return "British North America"; }
     if (owner==OWNEROREGON) { return french_land(REGIA)?"Oregon Country":"Claimed by Britain and the US"; }
     if (owner==QUEBECOWNER) { return "Quebec"; }
-    return owner_names[owner];
+    return owner_name(owner);
 }
 
 /* rain is 1 for the weather map, which shows this year's rain instead of what's settled */
@@ -716,6 +717,15 @@ void mountain_ranges(void) {
     }
 }
 
+/* where you are, in a little box so nothing on the map hides it. In a Just Watch game it's the town you're watching */
+void town_pin(int down) {
+    const int north[6]={ 322,98,208,38,157,30 }; /* Ontario, Manitoba and Saskatchewan, down where the farms are */
+    int spot=(home_pick-USHOMES)*2,x=GRAPHLEFT+(home_canada()?north[spot]:map_spots[home_region()*2]);
+    int y=GRAPHTOP+down+(home_canada()?north[spot+1]:map_spots[home_region()*2+1]);
+    gfx_rect_fill(x-6,y-6,12,12,BLACK);gfx_rect(x-6,y-6,12,12,GOLD);
+    gfx_draw_raw(x-4,y-4,"*",GOLD);
+}
+
 void map_draw(int year,int rain) {
     int n,square;
     unsigned int color;
@@ -738,19 +748,8 @@ void map_draw(int year,int rain) {
     draw_cuba(rain);
     draw_ocean(year,rain);
     if (rain==1) { map_climate(); }
-    if (rain==2&&map_cities) { draw_cities(year); }
-    if (watching) { return; }
-    {
-        const int north[6]={ 322,98,208,38,157,30 }; /* Ontario, Manitoba and Saskatchewan, down where the farms are */
-        int x=home_canada()?north[(home_pick-USHOMES)*2]:map_spots[home_region()*2],y=home_canada()?north[(home_pick-USHOMES)*2+1]:map_spots[home_region()*2+1];
-        unsigned int marker=rain?BLACK:GOLD;
-        if (rain==2) {
-            unsigned int ground;
-            overlay=2;ground=map_overlay(x,y);overlay=0;
-            if (ground==groups[GRPAFRICAN]||ground==groups[GRPGERMAN]) { marker=WHITE; }
-        }
-        gfx_draw_raw(GRAPHLEFT+x-4,GRAPHTOP+y-4,"*",marker);
-    }
+    if (rain==2) { draw_cities(year); }
+    if (rain!=3) { town_pin(rain==1?-17:0); }
 }
 
 /* the samples under the map */
@@ -787,11 +786,11 @@ int gui_nation_map(int year) {
     map_key_line(x,y,1,"Territories");
     y+=14;
     x=map_key_box(GRAPHLEFT,y,LANDGREEN,0,"Settled");
-    x=map_key_box(x,y,WILDGREEN,0,"Native land");
+    x=map_key_box(x,y,WILDGREEN,0,"Indian land");
     map_key_box(x,y,LANDGREEN,1,"Slavery is legal");
     y+=14;
     x=map_key_line(GRAPHLEFT,y,2,"Fighting");
-    if (!watching) { gfx_draw_string(x,y+1,"* Your farm",GOLD); }
+    gfx_draw_string(x,y+1,watching?"* The town":"* Your farm",GOLD);
     river_key(GRAPHLEFT+323,y);
     y+=18;
     states_line(text);
@@ -804,6 +803,7 @@ int gui_nation_map(int year) {
     if (nation.owner[REGWA]==OWNERBRITAIN) { text_add(text,"Britain holds Washington and Idaho. "); }
     if (nation.happened[THINGMONTERREY]) { text_add(text,"CSA holds northeast Mexico. "); }
     else if (nation.happened[THINGTAMAULIPAS]) { text_add(text,"CSA holds Tamaulipas. "); }
+    if (nation.happened[THINGNORTHMEXICO]) { text_add(text,"Mexico lost some of its north. "); }
     else if (nation.nueces) { text_add(text,"Texas ends at the Nueces. "); }
     if (nation.baja) { text_add(text,"Baja belongs to California. "); }
     if (nation.split==SPLITPEACE&&count_owned(OWNERSOUTH)) { text_add(text,"The South left peacefully. "); }
@@ -813,14 +813,14 @@ int gui_nation_map(int year) {
 /* this year's rain over the same map, with the country lines on top */
 void demographics(int year) {
     int n,x,y;
-    gfx_draw_raw(GRAPHLEFT,69,map_cities?"Who lives where, and the big cities":"Who lives where",GOLD);map_draw(year,2);
+    gfx_draw_raw(GRAPHLEFT,69,"Culture",GOLD);map_draw(year,2);
     river_key(GRAPHLEFT+338,68);
     for(n=0;n<GROUPS;n++) {
         x=GRAPHLEFT+84*(n%5);y=405+(n/5)*18;
         map_key_box(x,y,groups[n],0,group_names[n]);gfx_rect(x,y,14,10,n==GRPAFRICAN?WHITE:groups[n]);
     }
     n=gfx_draw_wrapped(GRAPHLEFT,446,51,"Colors show who most of the people around there are. Families mix, and nobody counted everyone.",WHITE);
-    if (map_cities) { gfx_draw_wrapped(GRAPHLEFT,n+4,51,"White circles are cities. A bigger circle is more people. Hover over one for its name.",GRAY); }
+    gfx_draw_wrapped(GRAPHLEFT,n+4,51,"White circles are cities. A bigger circle is more people. Hover over one for its name. The star is where you are.",GRAY);
 }
 int gui_nation_weather(int year) {
     int x=GRAPHLEFT,y=401,n;
@@ -830,7 +830,8 @@ int gui_nation_weather(int year) {
     for(n=0;n<6;n++) { legend_wrap(&x,&y,rain_colors[n],rain_words[n]); }
     x=GRAPHLEFT;
     copy_string(t,"West to east  ");
-    if (!watching) { text_add(t,"Rain here ");text_add_int(t,weather.rain[home_area()]);text_add(t,"%  Farm A soil ");text_add_int(t,wetness[0]);text_add(t,"%"); }
+    if (watching) { text_add(t,"* The town. Rain there ");text_add_int(t,weather.rain[home_area()]);text_add(t,"%"); }
+    else { text_add(t,"Rain here ");text_add_int(t,weather.rain[home_area()]);text_add(t,"%  Farm A soil ");text_add_int(t,wetness[0]);text_add(t,"%"); }
     gfx_draw_raw(x,429,t,GOLD);
     country_cut();
     return 556;
@@ -976,24 +977,24 @@ void gui_nation_numbers(int y) {
     char text[100];
     text[0]='\0';text_add_int(text,states_paying());text_add(text," ");text_add(text,tr("states"));
     gfx_draw_raw(UILEFT,y,text,WHITE);y+=14;
-    text[0]='\0';text_add(text,"Sectional conflict ");text_add_int(text,nation.tension);
+    text[0]='\0';text_add(text,"North and South: ");text_add(text,count_owned(OWNERSOUTH)||count_owned(OWNERNORTH)?"two countries now":nation.tension<25?"getting along":nation.tension<50?"arguing":nation.tension<75?"yelling":"about to fight");
     gfx_draw_raw(UILEFT,y,text,(nation.tension>=80)?RED:WHITE);y+=14;
     text[0]='\0';text_add(text,tr("Tariff"));text_add(text," ");text_add_int(text,nation.tariff);text_add(text,"%");
     gfx_draw_raw(UILEFT,y,text,WHITE);y+=14;
-    text[0]='\0';text_add(text,"Annual tax per farm $");text_add_tenths(text,town_dollars(home_tax(history_year)));
+    text[0]='\0';text_add(text,"Tax a year per farm $");text_add_tenths(text,town_dollars(home_tax(history_year)));text_add(text,"0");
     gfx_draw_raw(UILEFT,y,text,WHITE);y+=14;
-    text[0]='\0';text_add_int(text,wars_going());text_add(text," ");text_add(text,tr((wars_going()==1)?"war going":"wars going"));
+    text[0]='\0';if (wars_going()) { text_add_int(text,wars_going()); } else { text_add(text,"No"); } text_add(text," ");text_add(text,tr((wars_going()==1)?"war going":"wars going"));
     gfx_draw_raw(UILEFT,y,text,(wars_going()>0)?RED:WHITE);
 }
 
 void gui_nation(int view,int year) {
     int n;
-    if (!gfx_present()) { return; }
+    if (!gfx_ready()) { return; }
     ui_screen("Nation",CYAN);
-    for (n=0;n<NATIONOPTIONS;n++) { ui_button(UITOP,n,nation_labels[n],NULL,view==n||(n==NATIONSTATELINES&&map_state_lines)||(n==NATIONCITIES&&map_cities)); }
+    for (n=0;n<NATIONOPTIONS;n++) { ui_button(UITOP,n,nation_labels[n],NULL,view==n||(n==NATIONSTATELINES&&map_state_lines)); }
     gui_nation_view(view,year);
     gui_nation_numbers(UITOP+NATIONOPTIONS*UIROW+8);
-    ui_hint(view==NATIONGOODS?"Click a picture to see who makes it. Hover over a bar for the numbers.":view==NATIONWEATHER?"Temperatures illustrate air movement. Rainfall and soil moisture drive the harvest.":"Political events affect prices, trade and taxes.");
+    ui_hint(view==NATIONGOODS?"Click a picture to see who makes it. Hover over a bar for the numbers.":view==NATIONWEATHER?"The temperatures are only there to look at. Rain and wet dirt are what grow your crops.":"Wars, new states and laws change prices, trade and taxes.");
 }
 
 /* the Nation, from the Town menu. You stay until you pick Back */
@@ -1019,8 +1020,6 @@ void nation_menu(struct game* game,int* ans) {
                 map_state_lines=!map_state_lines;
                 say(tr(map_state_lines?"The maps show every state and province now.":"The maps show just the countries now."));say("\n");
                 if (view!=NATIONWEATHER) { view=NATIONMAP; }
-            } else if (*ans-1==NATIONCITIES) {
-                map_cities=!map_cities;view=NATIONRAIN;
             } else {
                 view=*ans-1;
             }

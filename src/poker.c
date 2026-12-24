@@ -80,6 +80,7 @@ void poker_table(struct game* g,struct poker* p,const int* swap,int shown,const 
         t[0]='\0';add_resident(t,p->who[n]);if (my_strlen(t)>21) { t[21]='\0'; }
         gfx_draw_raw(x+58,UITOP+36,t,p->in[n]?WHITE:GRAY);
         gfx_draw_raw(x+58,UITOP+52,p->in[n]?resident_work(p->who[n]):"Folded",p->in[n]?GOLD:GRAY);
+        person_row(x+58,UITOP+80,1,160,&town.who[p->who[n]].person,"",g->year);
         if (shown&&p->in[n]) { gfx_draw_raw(x+58,UITOP+68,hand_ranks[hand_kind(p->cards[n])],CYAN); }
         for (i=0;i<HANDSIZE;i++) { draw_card(x+i*40,UITOP+94,p->cards[n][i],!shown||!p->in[n],0); }
     }
@@ -134,7 +135,7 @@ int poker_hand(struct game* g,struct poker* p,int round,int* ans) {
         gui_basic_utils(g->money,g->year);
         print_text("\nYour cards. X means you're swapping it.\n");print_hand(p->cards[0]);
         for (i=0;i<HANDSIZE;i++) { if (swap[i]) { print_text("X on ");print_int(i+3);print_text(" "); } }
-        if (gfx_present()) {
+        if (gfx_ready()) {
             poker_table(g,p,swap,0,"Click the cards you don't want, then swap them.");
             add_button(UILEFT,UITOP+396,220,32,"Swap the X cards",1,0,1);
             add_button(UILEFT+234,UITOP+396,220,32,"Fold",2,0,0);
@@ -150,7 +151,7 @@ int poker_hand(struct game* g,struct poker* p,int round,int* ans) {
         copy_string(label[0],"Bet $");text_add_int(label[0],bet);
         gui_basic_utils(g->money,g->year);
         print_hand(p->cards[0]);print_text(hand_ranks[hand_kind(p->cards[0])]);print_text("\n");
-        if (gfx_present()) {
+        if (gfx_ready()) {
             poker_table(g,p,NULL,0,"Everybody looks at you.");
             add_button(UILEFT,UITOP+396,220,32,"Wait and see",1,0,0);
             add_button(UILEFT+234,UITOP+396,220,32,label[0],2,0,0);
@@ -177,7 +178,7 @@ int poker_hand(struct game* g,struct poker* p,int round,int* ans) {
         copy_string(label[1],"Call $");text_add_int(label[1],bet);
         gui_basic_utils(g->money,g->year);
         print_text(line);print_text("\n");
-        if (gfx_present()) {
+        if (gfx_ready()) {
             poker_table(g,p,NULL,0,line);
             add_button(UILEFT,UITOP+396,220,32,label[1],1,0,0);
             add_button(UILEFT+234,UITOP+396,220,32,"Fold",2,0,0);
@@ -200,7 +201,7 @@ int poker_hand(struct game* g,struct poker* p,int round,int* ans) {
     history_add(win==0?GREEN:ORANGE,line);
     gui_basic_utils(g->money,g->year);
     print_text(line);print_text("\n");
-    if (gfx_present()) {
+    if (gfx_ready()) {
         poker_table(g,p,NULL,1,line);
         add_button(UILEFT,UITOP+396,220,32,round<POKERROUNDS?"Another hand":"Go home",1,0,1);
         if (round<POKERROUNDS) { add_button(UILEFT+234,UITOP+396,220,32,"That's enough",2,0,0); }

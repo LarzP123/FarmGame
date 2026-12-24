@@ -100,7 +100,7 @@ void futures_line(char* text,struct game* game,int good) {
 void position_line(char* text,struct game* game,int good) {
     int spot=find_future(good),price=futures_price(game,good),gain;
     text[0]='\0';
-    if (!future_open(game,good)&&spot<0) { return; }
+    if (watching||(!future_open(game,good)&&spot<0)) { return; }
     if (spot<0) {
         text_add(text,"You put up $");text_add_int(text,margin_a_load(good,price));text_add(text," a load and get it back at the harvest. ");
         text_add(text,(game->year<FUTURESYEAR)?"":"Buy if you think it'll go for more than that. ");
@@ -297,7 +297,7 @@ void gui_exchange_goods(struct game* game) {
         if (future_open(game,n)) { gfx_hline(GRIDLEFT+(n%GRIDCOLS)*GRIDWIDE+2,GRIDLEFT+(n%GRIDCOLS)*GRIDWIDE+GRIDWIDE-7,y+GRIDHIGH-4,GREEN); }
         if (find_future(n)>=0) { gfx_rect_fill(GRIDLEFT+(n%GRIDCOLS)*GRIDWIDE+3,y+3,6,6,future_loads(n)>0?GREEN:RED); }
     }
-    gfx_draw_raw(LINKLEFT,UIHINTY-14,"Green line: you can trade it. Square: you bought or sold some.",GRAY);
+    gfx_draw_raw(LINKLEFT,UIHINTY-14,watching?"Green line: people trade it.":"Green line: you can trade it. Square: you own some.",GRAY);
 }
 
 /* the page for the companies: a list to click and the price of the one you picked */
@@ -332,7 +332,7 @@ void gui_exchange_view(struct game* game,int view) {
 void gui_exchange(struct game* game,int view) {
     static char texts[4][60];
     int n,dollars,stock=exchange.pick_stock,good=exchange.pick_good,shares[4]={ 1,5,1,5 };
-    if (!gfx_present()) { return; }
+    if (!gfx_ready()) { return; }
     ui_screen("Futures Market",GOLD);
     for (n=0;n<EXCHOPTIONS;n++) {
         if (n<EXCHBUY||n==EXCHCLOSE) { ui_button(UITOP,n,(view==EXCHSHARES)?stock_labels[n]:exch_labels[n],NULL,view==n);continue; }

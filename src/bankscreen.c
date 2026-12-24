@@ -318,8 +318,6 @@ int gui_bank_money(struct bank* bank) {
     dotted_rect(GRAPHLEFT+48,GRAPHTOP+GRAPHH-height,bigger(width,1),bigger(height,1),GRAY);
     width=part_of(old_output,across,widest);height=part_of(old_level,up,tallest);
     dotted_rect(right_x,GRAPHTOP+GRAPHH-height,bigger(width,1),bigger(height,1),GRAY);
-    area[0]='\0';text_add_int(area,bank->past_year[old]);
-    gfx_draw_raw(right_x+width-32,GRAPHTOP+GRAPHH-height-12,area,GRAY);
 
     area[0]='\0';text_add_cents(area,bank->spending);
     across_text[0]='\0';text_add(across_text,"M $");text_add_int(across_text,money);
@@ -339,7 +337,9 @@ int gui_bank_money(struct bank* bank) {
     x=legend_item(GRAPHLEFT,y,GREEN,"M Money");
     x=legend_item(x,y,YELLOW,"V Velocity");
     x=legend_item(x,y,RED,"P Prices");
-    legend_item(x,y,CYAN,"Q Output");
+    x=legend_item(x,y,CYAN,"Q Output");
+    area[0]='\0';text_add_int(area,bank->past_year[old]);
+    dotted_rect(x,y,9,9,GRAY);gfx_draw_raw(x+12,y,area,GRAY);
     y+=16;
     money_line(up_text,bank);gfx_draw_raw(GRAPHLEFT,y,up_text,WHITE);y+=12;
     output_line(up_text,bank);gfx_draw_raw(GRAPHLEFT,y,up_text,WHITE);y+=16;
@@ -440,7 +440,7 @@ int gui_bank_inflation(struct bank* bank) {
         gfx_rect_fill(x-2,y-2,(n==0)?6:5,(n==0)?6:5,color);
         if (n==0||n==bank->past_count-1) {
             text[0]='\0';text_add_int(text,bank->past_year[n]);
-            gfx_draw_raw(x+5,y-10,text,color);
+            gfx_draw_raw(smaller(x+5,GRAPHLEFT+GRAPHW-34),n?smaller(y+6,GRAPHTOP+GRAPHH-10):bigger(y-12,GRAPHTOP+2),text,color);
         }
         last_x=x;last_y=y;
     }
@@ -523,7 +523,7 @@ int gui_bank_prices(struct bank* bank) {
         values[i]=bank->past_level[n]/10;
         values[count+i]=bank->past_world[n]/10;
     }
-    gui_line_graph(values,2,count,colors,"Town and back east prices, 100 is what they were at the start","",(count>0)?bank->past_year[count-1]:0);
+    gui_line_graph(values,2,count,colors,"Prices in town and back east. They started at 100","",(count>0)?bank->past_year[count-1]:0);
     x=legend_item(GRAPHLEFT,y,RED,"Town");
     legend_item(x,y,ORANGE,"Back east");
     y=gui_bank_note(y+16,prices_about,GRAY);
@@ -592,7 +592,7 @@ void gui_bank_name(struct county* county,int y) {
 
 void gui_bank(struct county* county,int view) {
     int n;
-    if (!gfx_present()) { return; }
+    if (!gfx_ready()) { return; }
     ui_screen("Bank",GOLD);
     for (n=0;n<BANKOPTIONS;n++) { ui_button(UITOP,n,bank_labels[n],NULL,view==n); }
     gui_bank_view(county,view);

@@ -58,8 +58,10 @@ unsigned int farm_result_text(char* text,struct harvest_row* row) {
     text[0]='\0';
     if (row==NULL) { text_add(text,tr("New"));return GREEN; }
     if (row->crop==NULL) { text_add(text,tr("Resting"));return GRAY; }
-    text_add(text,row->crop->name);text_add(text," $");text_add_int(text,row->money);
-    if (row->ruined) { text_add(text," ");text_add(text,tr("Ruined"));return RED; }
+    text_add(text,row->crop->name);
+    if (row->ruined&&row->money<=0) { text_add(text," ");text_add(text,tr("Ruined"));return RED; }
+    text_add(text," $");text_add_int(text,row->money);
+    if (row->ruined) { return RED; }
     return row->crop->color;
 }
 
@@ -155,9 +157,11 @@ void tab_farms(struct game* game) {
 
 /* the graphs, with a button for each one down the left */
 void tab_market(struct game* game) {
-    int view;
+    int view,row=0;
+    if (watching&&tab_market_view==7) { tab_market_view=3; }
     for (view=3;view<=REPORTVIEWS;view++) {
-        add_plain_button(UILEFT,UITOP+(view-3)*UIROW,UIBUTTONW,UIBUTTONH,report_labels[view-1],VIEWCODE-view,view==tab_market_view);
+        if (watching&&view==7) { continue; } /* nobody's money to show */
+        add_plain_button(UILEFT,UITOP+row++*UIROW,UIBUTTONW,UIBUTTONH,report_labels[view-1],VIEWCODE-view,view==tab_market_view);
     }
     if(tab_market_view==6||tab_market_view==60) {
         add_plain_button(UILEFT,UITOP+9*UIROW,UIBUTTONW,32,"Age pyramid",VIEWCODE-60,tab_market_view==60);
@@ -183,6 +187,7 @@ void tab_market(struct game* game) {
 int tab_trade_view=EXCHGOODS;
 void tab_trade(struct game* game) {
     int view;
+    if (watching) { gui_exchange_view(game,EXCHGOODS);return; }
     for (view=EXCHGOODS;view<=EXCHSHARES;view++) {
         add_plain_button(UILEFT,UITOP+(view-1)*UIROW,UIBUTTONW,UIBUTTONH,exch_labels[view],VIEWCODE-view,view==tab_trade_view);
     }
@@ -246,12 +251,12 @@ void tab_shipping(struct game* game) {
 /* everything you've done, newest first. The year only shows on the first line of each year */
 void tab_history() {
     struct history_line *line;
-    char num_buf[12];
+    char num_buf[12],shown[HISTORYLEN];
     int row,spot,last_year_shown=0,pages=(history_count+HISTORYPAGE-1)/HISTORYPAGE;
 
     if (detail_spot>=0&&detail_spot<history_count) {
         line=history_at(detail_spot);
-        gfx_draw_raw(30,90,line->text,GOLD);
+        gfx_draw_wrapped(30,90,90,line->text,GOLD);
         gfx_draw_wrapped(30,128,88,line->detail,WHITE);
         add_plain_button(30,450,180,32,"Back to History",VIEWCODE-3,0);return;
     }
@@ -265,7 +270,9 @@ void tab_history() {
         spot=history_count-1-tab_history_page*HISTORYPAGE-row;
         if (spot<0) { break; }
         line=history_at(spot);
-        if (line->detail[0]) {
+        copy_string(shown,line->text);
+        if (my_strlen(shown)>HISTORYWIDE) { copy_string(shown+HISTORYWIDE-3,"..."); }
+        if (line->detail[0]||my_strlen(line->text)>HISTORYWIDE) {
             gfx_draw_raw(753,UITOP+row*12,">",GOLD);
             add_hitbox(30,UITOP+row*12-2,740,12,VIEWCODE-10-row);
         }
@@ -275,7 +282,7 @@ void tab_history() {
             gfx_draw_raw(UILEFT,UITOP+row*12,num_buf,YELLOW);
             last_year_shown=line->year;
         }
-        gfx_draw_raw(UILEFT+48,UITOP+row*12,line->text,line->color);
+        gfx_draw_raw(UILEFT+48,UITOP+row*12,shown,line->color);
     }
     if (tab_history_page<pages-1) { add_plain_button(UILEFT,UITOP+HISTORYPAGE*12+8,150,28,"Older",VIEWCODE-1,0); }
     if (tab_history_page>0) { add_plain_button(UILEFT+160,UITOP+HISTORYPAGE*12+8,150,28,"Newer",VIEWCODE-2,0); }

@@ -12,7 +12,7 @@ Events with a weight of 0 are history. They only happen in their years and they'
 To add an event: write an event_ function, add a row to the table, and bump EVENTCOUNT.
 */
 
-#define EVENTCOUNT 110
+#define EVENTCOUNT 111
 #define EVENTTEXTLEN 700
 
 /* what an event needs to be able to happen */
@@ -186,18 +186,20 @@ void portrait(int x,int y,int s,const struct person* p,int year,int bond);
 void portrait_tall(int x,int y,int s,const struct person* p,int year,int bond);
 void portrait_stand(int mid,int floor,int s,int most,const struct person* p,int year,int bond);
 /* who it's about. They stand under the picture, as tall as they are */
+char event_before[1100]="";       /* what happened the last time, in a story that goes on for years */
 const struct person* event_faces[2]={ NULL,NULL };
 const char* event_names[2]={ "","" };
 const struct person* event_speaker=NULL; /* somebody talking to you in an event, and what they say */
 const char* event_speech=NULL;
 #include "outcome.c"
 int event_portrait(int x,int y);
+void person_strip(int mid,int y,int scale,int wide,const struct person* p,const char* trait,int year);
 #include "scenes.c"
 
 void gui_event(const struct event_info* event,const char* text,const char** options,int option_count) {
     int n,text_bottom,top=UITOP;
 
-    if (!gfx_present()) { return; }
+    if (!gfx_ready()) { return; }
     ui_screen(event->name,event->color);
     if (ui_step==0) { event_brief();top=188; }
 
@@ -226,13 +228,15 @@ void gui_event(const struct event_info* event,const char* text,const char** opti
         int x=SCREENW-UILEFT-100,two=event_faces[1]!=NULL;
         gfx_rect_fill(x,top+106,100,106,NAVY);gfx_rect(x,top+106,100,106,event->color);
         for (n=0;n<=two;n++) {
-            portrait_stand(two?x+26+n*48:x+50,top+182,3,72,event_faces[n],history_year,-1);
-            gfx_draw_raw(two?(n?x+96-8*(int)my_strlen(event_names[1]):x+4):x+50-4*(int)my_strlen(event_names[0]),top+186+n*12,event_names[n],n?CYAN:GOLD);
+            portrait_stand(two?x+26+n*48:x+50,top+176,3,68,event_faces[n],history_year,-1);
+            person_strip(two?x+26+n*48:x+50,top+178,1,two?46:96,event_faces[n],"",history_year);
+            gfx_draw_raw(two?(n?x+96-8*(int)my_strlen(event_names[1]):x+4):x+50-4*(int)my_strlen(event_names[0]),top+189+n*11,event_names[n],n?CYAN:GOLD);
         }
     }
     /* the tab only fits so much of its name */
     text_bottom=top;
-    if (scene_now!=NULL&&my_strlen(tr(event->name))>21) { gfx_draw_string(UILEFT,top,event->name,event->color);text_bottom+=18; }
+    if (scene_now!=NULL) { gfx_draw_string(UILEFT,top,event->name,event->color);text_bottom+=18; }
+    if (event_before[0]) { text_bottom=gfx_draw_wrapped(UILEFT,text_bottom,76,event_before,GRAY)+10; }
     text_bottom=gfx_draw_wrapped(UILEFT,text_bottom,76,text,WHITE);
     if (text_bottom<top+100) { text_bottom=top+100; }
     /* event choices can be long, so these buttons go most of the way across */
@@ -247,6 +251,16 @@ void remember_event_text(const char* text) {
     for(i=0;i<399&&text[i];i++) { d[i]=text[i]=='\n'?' ':text[i]; }
     d[i]='\0';
 }
+/* About one thing a year stops you to ask something. turn_roll picks what kind gets to go first this year, and the other
+kinds only get in now and then. Weddings, funerals, war and sick kids don't wait for anybody */
+#define TURNTOWN 0
+#define TURNTALE 1
+#define TURNFAMILY 2
+#define TURNFARM 3
+int turn_events=0;      /* how many times something asked you this year */
+int turn_kind=0;
+int turn_open(int kind) { return watching||(!turn_events&&(kind==turn_kind||rand_range(1,100)<=20)); }
+
 int show_event(const struct event_info* event,const char* text,const char** options,int option_count,int* ans) {
     char prompt[300];
     int n;
@@ -260,6 +274,7 @@ int show_event(const struct event_info* event,const char* text,const char** opti
     text_add(prompt,". ");text_add(prompt,tr("What do"));text_add(prompt,": ");
 
     say("\n*** ");say(event->name);say(" ***\n");
+    if (event_before[0]) { say(event_before);say("\n"); }
     say(text);say("\n");
     if (option_count==1) {
         char *story=history_story;
@@ -275,6 +290,7 @@ int show_event(const struct event_info* event,const char* text,const char** opti
         say(prompt);say(tr(options[option_count-1]));say("\n");
         return option_count;
     }
+    if (option_count>1) { turn_events++; }
     gui_event(event,text,options,option_count);
     say(prompt);
     *ans=0;
@@ -491,6 +507,82 @@ void event_scarecrow_contest(struct game* game,const struct event_info* event,in
     tell_event(event,text,ans);
 }
 
+void standing_add(int n);
+void horses_add(int n);
+/* the wagons by the creek. Each visit is one of these. Something with odds can also go the other way, and that isn't so bad either */
+struct camp_pick { const char* label;int cost,odds;const char* good;int crops,town,mood,horse;const char* bad;int crops2,town2,mood2,horse2; };
+struct camp_visit { const char* text;struct camp_pick pick[3]; };
+#define CAMPVISITS 11
+/* Begin comma spacing override so lots of rows fit on a line */
+const struct camp_visit camp_table[CAMPVISITS]={
+    { "They mend pots and kettles. Yours has leaked since the day you got it. An old man named Zindelo is looking at it and sighing.", {
+        { "Let him mend it",1,100,"It doesn't leak anymore. He fixed the handle too, and gave you a look about the handle.",0,1,4,0,NULL,0,0,0,0 },
+        { "Say it's supposed to leak",0,100,"He nodded, very politely. It leaked all the way home.",0,0,-2,0,NULL,0,0,0,0 },
+        { "Go home",0,100,"You went home and put a bowl under your kettle.",0,0,0,0,NULL,0,0,0,0 } } },
+    { "They have forty horses, and a man with a gold tooth says the gray one is the best in six counties. It's looking at you like it agrees.", {
+        { "Buy the gray horse",4,65,"It really is the best horse you've ever had. People stop to look at it, and it knows.",0,1,4,1,"It's a wonderful horse. It only understands Romani, though, so now you're learning Romani.",0,0,7,1 },
+        { "Ask how he picks a horse",0,100,"It took two hours, and it was all about knees. You plow better now, somehow.",1,0,3,0,NULL,0,0,0,0 },
+        { "Go home",0,100,"The horse watched you leave. It looked sorry for you.",0,0,0,0,NULL,0,0,0,0 } } },
+    { "There are three fiddles and a drum going down there every night, and the whole town is pretending it can't hear them.", {
+        { "Go down and dance",0,100,"You danced till the sun came up. Your legs quit before the fiddles did.",-1,0,11,0,NULL,0,0,0,0 },
+        { "Ask them to play in town",0,70,"Everybody came. The preacher got up to complain and ended up dancing.",0,6,6,0,"Half the town came, and the other half listened behind their curtains.",0,2,4,0 },
+        { "Listen from the porch",0,100,"It's a good porch for it.",0,0,4,0,NULL,0,0,0,0 } } },
+    { "The sheriff wants them gone by morning. He can't say what for. They've been here two days and fixed nine roofs.", {
+        { "Stand up for them",0,55,"You asked him what law it was, and he looked for one till Thursday. They sent you a honey cake.",0,3,7,0,"He made them go anyway. In the morning there was a mended harness hanging on your gate.",1,-2,-2,0 },
+        { "Let them camp on your farm",0,100,"When they left, your fence was fixed, your weeds were gone, and some people in town weren't talking to you.",3,-3,5,0,NULL,0,0,0,0 },
+        { "Stay out of it",0,100,"They were gone by morning. It's very quiet at the creek now.",0,0,-4,0,NULL,0,0,0,0 } } },
+    { "Somebody's getting married down there. People came in wagons from four states. You only walked by, and now you have a plate in your hand.", {
+        { "Stay all three days",0,100,"You don't remember all of it, but you gave a speech, and you're somebody's godfather now.",-2,0,13,0,NULL,0,0,0,0 },
+        { "Go home and come back with a pie",0,100,"It was gone in a minute, and they sent the dish back full of something better.",0,1,8,0,NULL,0,0,0,0 },
+        { "Finish the plate and go home",0,100,"It was the best thing you've ever eaten, and you never found out what it was.",0,0,4,0,NULL,0,0,0,0 } } },
+    { "An old woman reads palms by the fire. She already knows your name. It's painted on your wagon.", {
+        { "Let her read your palm",1,50,"She says you'll live a long time and be late for all of it. You feel a lot better.",0,0,7,0,"She looked at your hand and told you to plant earlier. So you did.",3,0,2,0 },
+        { "Ask how she does it",0,100,"\"People tell you what they want to hear,\" she says. \"Then you say it back slowly.\" You've used it twice already.",0,3,4,0,NULL,0,0,0,0 },
+        { "Keep your hands in your pockets",0,100,"\"Cold hands,\" she said, as you walked away. They are, too.",0,0,-1,0,NULL,0,0,0,0 } } },
+    { "They have a bear. It's wearing a better coat than you are, and it can dance.", {
+        { "Dance with the bear",0,60,"You were good! The bear was better. The whole town clapped.",0,5,10,0,"The bear led.",0,2,6,0 },
+        { "Give it an apple",0,100,"It took the apple, and then it took your hat, and then it gave you back the hat.",0,0,5,0,NULL,0,0,0,0 },
+        { "Stand way back",0,100,"It waved at you anyway.",0,0,2,0,NULL,0,0,0,0 } } },
+    { "They're selling baskets they make out of willow. Yours are all holes with a little basket around them.", {
+        { "Buy some baskets",1,100,"You didn't drop half of the harvest on the way to the barn this year.",2,0,2,0,NULL,0,0,0,0 },
+        { "Ask them to show you how",0,45,"Yours came out nearly round! They clapped, and meant it.",2,0,5,0,"You made something. The bear sleeps in it.",0,0,4,0 },
+        { "Keep the ones you have",0,100,"You had to walk back for most of the potatoes.",-1,0,0,0,NULL,0,0,0,0 } } },
+    { "A boy in town got lost, and people were already blaming the camp. Then two of the Gypsies brought him home on a pony, eating a sausage.", {
+        { "Say thank you, loudly, in church",0,100,"There was a lot of looking at shoes. Then somebody else said it too.",0,3,5,0,NULL,0,0,0,0 },
+        { "Say everybody owes them a sorry",0,45,"They did it! In a line! It took all afternoon, and there was soup.",0,6,8,0,"Nobody said a word to you for a month. You still said it, though.",0,-3,3,0 },
+        { "Ask the boy about the sausage",0,100,"It had garlic in it. He wants to go back.",0,0,3,0,NULL,0,0,0,0 } } },
+    { "It's the same wagons as the last time, and a small girl runs up. She remembers you by your hat. She'd like to know why it's still that hat.", {
+        { "Trade hats with her",0,100,"Hers has a feather in it. It's too small, and you wear it everywhere.",0,1,8,0,NULL,0,0,0,0 },
+        { "Bring them a sack of corn",0,100,"They sent back a ham, and wouldn't hear about it.",1,1,5,0,NULL,0,0,0,0 },
+        { "Say it's a good hat",0,100,"\"It was,\" she said.",0,0,1,0,NULL,0,0,0,0 } } },
+    { "One of their wagons has a broken wheel, and they can't go on until it's fixed. The wheelwright says he's busy. He's sitting down.", {
+        { "Help them fix it",0,100,"You worked all day, and they gave you a colt that was born on the road.",-2,0,5,1,NULL,0,0,0,0 },
+        { "Pay the wheelwright to get up",2,100,"He got up. They sang about you when they left. You hope it was nice.",0,2,6,0,NULL,0,0,0,0 },
+        { "Say it's bad luck",0,100,"It was. They fixed it themselves by noon.",0,0,-2,0,NULL,0,0,0,0 } } }
+};
+/* End comma spacing override */
+void event_gypsies(struct game* game,const struct event_info* event,int* ans,char* text) {
+    const struct camp_visit *v=&camp_table[rand_range(0,CAMPVISITS-1)];
+    const struct camp_pick *p;
+    const char* options[3];
+    char labels[3][90];
+    int n,cost,good;
+    text_add(text,"Gypsies are camped down by the creek, in painted wagons. ");text_add(text,v->text);
+    for (n=0;n<3;n++) {
+        labels[n][0]='\0';text_add(labels[n],v->pick[n].label);options[n]=labels[n];
+        if (v->pick[n].cost) { text_add(labels[n],", $");text_add_int(labels[n],bigger(1,town_dollars(v->pick[n].cost))); }
+    }
+    p=&v->pick[show_event(event,text,options,3,ans)-1];text[0]='\0';
+    cost=p->cost?bigger(1,town_dollars(p->cost)):0;
+    if (cost>game->money) { text_add(text,"Your pockets were empty. They laughed, and gave you soup.");tell_event(event,text,ans);return; }
+    if (cost) { game->money-=cost;town_pay(JOBSHOPKEEPERS,cost);book_add("The Gypsy camp",-cost); }
+    good=rand_range(1,100)<=p->odds;
+    text_add(text,good?p->good:p->bad);
+    labor.bonus+=good?p->crops:p->crops2;standing_add(good?p->town:p->town2);horses_add(good?p->horse:p->horse2);
+    life.self.mood=keep_between(life.self.mood+(good?p->mood:p->mood2),0,100);
+    tell_event(event,text,ans);
+}
+
 const char* option_fortune[]={ "Pay her $5","No thanks" };
 void event_fortune_teller(struct game* game,const struct event_info* event,int* ans,char* text) {
     struct crop *crop_iter,*most=game->crops,*least=game->crops;
@@ -552,6 +644,8 @@ void event_drought(struct game* game,const struct event_info* event,int* ans,cha
     text_add(text,"It hasn't rained on ");say_farm(text,farm);text_add(text," in months.");
     if (farm_has(farm,ITEMAQUEDUCT)) {
         text_add(text," Good thing the Aqueduct keeps the water coming.");
+    } else if (effect_active(game->effects,EFFECTNOWATER,farm->name)) {
+        text_add(text," It was dry already, so nobody noticed.");
     } else {
         text_add(text," It won't make anything for 2 years.");
         game->effects=add_effect(game->effects,EFFECTNOWATER,2,0,farm->name,"Drought");
@@ -972,6 +1066,8 @@ void event_dry_creek(struct game* game,const struct event_info* event,int* ans,c
     text_add(text,"The creek next to ");say_farm(text,farm);text_add(text," dried up.");
     if (farm_has(farm,ITEMAQUEDUCT)) {
         text_add(text," Who cares? It has an Aqueduct.");
+    } else if (effect_active(game->effects,EFFECTNOWATER,farm->name)) {
+        text_add(text," It was dry already, so this time it's just the mud. You still need an Aqueduct.");
     } else {
         text_add(text," Nothing is going to grow there until you build it an Aqueduct.");
         game->effects=add_effect(game->effects,EFFECTNOWATER,EFFECTFOREVER,0,farm->name,"Dry Creek");
@@ -1151,7 +1247,7 @@ void event_tractor_show(struct game* game,const struct event_info* event,int* an
         text_add(text," ");text_add(text,tr("The General Store ordered one."));
         rush_item(&game->items,ITEMTRACTOR,game->year);
     } else {
-        text_add(text," ");text_add(text,tr("The horses looked worried."));
+        text_add(text," ");text_add(text,tr("The chickens looked worried."));
     }
     tell_event(event,text,ans);
 }
@@ -1232,8 +1328,8 @@ void weather_year(struct game* game) {
 /* after the harvest: dirt without enough C to hold it blows off or washes away */
 void soil_weather(struct game* game) {
     if (weather_soil(game->farms)==0) { return; }
-    if (home_flood()) { add_news(game->market,tr("The flood washed the N out of your farms that were low on C."),"",""); }
-    else { add_news(game->market,tr("A dry wind blew minerals off your farms that were low on C."),"",""); }
+    if (home_flood()) { add_news(game->market,tr("The flood washed the nitrogen (N) out of your farms that were low on carbon (C)."),"",""); }
+    else { add_news(game->market,tr("A dry wind blew minerals off your farms that were low on carbon (C)."),"",""); }
 }
 
 /* says what a farm got, like " Farm B's C went up 20%." */
@@ -1404,6 +1500,7 @@ const struct event_info events[EVENTCOUNT]={
     { "Tax Collector",          '$',RED,    20,1800,LASTYEAR,0,NEEDNOTHING, event_tax_collector },
     { "Loan Offer",             '?',YELLOW, 12,1800,LASTYEAR,0,NEEDNOTHING, event_loan_offer },
     { "Snake Oil",              '?',MAGENTA,12,1800,LASTYEAR,0,NEEDNOTHING, event_snake_oil },
+    { "Gypsy Camp",             '?',ORANGE, 14,1800,LASTYEAR,0,NEEDNOTHING, event_gypsies },
     { "Card Game",              '?',CYAN,   12,1800,LASTYEAR,0,NEEDMONEY,   event_card_game },
     { "Barn Fire",              '!',ORANGE, 12,1800,LASTYEAR,0,NEEDNOTHING, event_barn_fire },
     { "Fence Dispute",          '!',RED,    10,1800,LASTYEAR,0,NEEDNOTHING, event_fence_dispute },
@@ -1571,7 +1668,7 @@ void yearly_events(struct game* game,int* ans) {
 
     /* history happens on schedule, most of the time */
     for (event_n=0;event_n<EVENTCOUNT;event_n++) {
-        if (events[event_n].weight==0&&event_possible(game,event_n)&&rand_range(1,100)<=75) { run_event(game,event_n,ans); }
+        if (events[event_n].weight==0&&event_possible(game,event_n)&&(events[event_n].icon!='?'||!turn_events)&&rand_range(1,100)<=75) { run_event(game,event_n,ans); }
     }
 
     /* then 0, 1, or 2 random things */
@@ -1579,7 +1676,7 @@ void yearly_events(struct game* game,int* ans) {
     if (count==1&&rand_range(1,100)<=25) { count=2; }
     while (count-->0) {
         event_n=pick_event(game);
-        if (event_n>=0) { run_event(game,event_n,ans); }
+        if (event_n>=0&&(events[event_n].icon!='?'||turn_open(TURNFARM))) { run_event(game,event_n,ans); }
     }
 }
 

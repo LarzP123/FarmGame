@@ -328,7 +328,7 @@ void trade_summary(char* text,int year) {
     if (nation.embargo>0) { text_add(text,"The embargo stopped trade with other countries. "); }
     else if (out>in) { text_add(text,"The country sells ");text_add_int(text,smaller(out*100/bigger(made,1),100));text_add(text,"% of what it makes abroad. "); }
     else if (in>0) { text_add(text,"The country buys ");text_add_int(text,smaller(in*100/bigger(used,1),100));text_add(text,"% of what it uses from abroad, with a ");text_add_int(text,nation.tariff);text_add(text,"% tariff. "); }
-    text_add(text,places[maker].name);text_add(text," makes the most and ");text_add(text,places[user].name);text_add(text," uses the most. It costs $");
+    text_add(text,"The most gets made in ");text_add(text,places[maker].name);text_add(text," and used in ");text_add(text,places[user].name);text_add(text,". It costs $");
     text_add_int(text,place_price[cheap]);text_add(text," in ");text_add(text,places[cheap].name);text_add(text," and $");
     text_add_int(text,place_price[dear]);text_add(text," in ");text_add(text,places[dear].name);
     text_add(text,". Hauling a load 500 miles over land costs about $");text_add_int(text,bigger(trade_rate*75/100,1));
@@ -356,6 +356,7 @@ void gui_trade_map(int year) {
         place_text(text,n,thing,year);
         add_tip(x-16,y-BARHIGH/2,34,BARHIGH/2+14,places[n].name,text);
     }
+    town_pin(23);
     y=GRAPHTOP+MAPH;
     if (thing>=0) { gfx_draw_raw(GRAPHLEFT+places[PLACEEUROPE].x-26,GRAPHTOP+places[PLACEEUROPE].y+18,"Europe",GOLD); }
     x=legend_item(GRAPHLEFT,y+1,ORANGE,"Supply");x=legend_item(x,y+1,CYAN,"Demand");
@@ -365,8 +366,10 @@ void gui_trade_map(int year) {
     trade_icons(&guess_market->county);
     trade_summary(text,year);
     y=gfx_draw_wrapped(GRAPHLEFT,MAPICONS+2*MAPICONWIDE+6,52,text,WHITE)+3;
-    if (!is_machine(thing)&&guess_market->county.have[thing]&&!watching) {
-        text[0]='\0';text_add(text,"Your town, the *, pays $");text_add_int(text,guess_market->county.price[thing]);text_add(text,".");
+    if (!is_machine(thing)&&guess_market->county.have[thing]) {
+        text[0]='\0';text_add(text,spot_town());text_add(text,", the *, pays $");text_add_int(text,guess_market->county.price[thing]);
+        n=guess_market->county.price[thing]*100/bigger(world_price(thing),1);
+        text_add(text,n>125?". It's short on it this year.":n<75?". It has more than it needs.":".");
         gfx_draw_raw(GRAPHLEFT,y,text,GOLD);
     }
 }
@@ -503,7 +506,7 @@ int gui_place_curves(struct county* county,int thing) {
     x=legend_item(GRAPHLEFT,y,CYAN,"Demand");
     x=legend_item(x,y,ORANGE,"Supply");
     x=legend_item(x,y,WHITE,"This year");
-    if (town>0) { legend_item(x,y,YELLOW,"Your town"); }
+    if (town>0) { legend_item(x,y,YELLOW,spot_town()); }
     x=legend_item(GRIDLEFT,y+12,GREEN,"Free shipping");
     x=legend_item(x,y+12,MAGENTA,"No tariff");
     gfx_draw_raw(x,y+12,places[place].name,GOLD);
@@ -511,7 +514,7 @@ int gui_place_curves(struct county* county,int thing) {
     y=LINKTOP;
     if (place_here[place]) {
         place_text(text,place,thing,history_year);
-        if (town>0) { text_add(text," Your town pays $");text_add_int(text,town);text_add(text,"."); }
+        if (town>0) { text_add(text," ");text_add(text,spot_town());text_add(text," pays $");text_add_int(text,town);text_add(text,"."); }
         y=gfx_draw_wrapped(LINKLEFT,y,58,text,WHITE)+3;
         n=curve_cross(prices,buy,sell,SPOTPOINTS);
         border_text(text,n,curve_cross(prices,buy,no_tariff,SPOTPOINTS),curve_cross(prices,buy,free_ship,SPOTPOINTS));
@@ -536,7 +539,7 @@ void print_place_curves(struct county* county,int thing) {
     }
     print_text("Loads out of every 1000 in the country. ");
     place_text(text,place,thing,history_year);print_text(text);
-    if (!is_machine(thing)&&county->have[thing]) { print_text(" Your town pays $");print_int(county->price[thing]);print_text("."); }
+    if (!is_machine(thing)&&county->have[thing]) { print_text(" ");print_text(spot_town());print_text(" pays $");print_int(county->price[thing]);print_text("."); }
     print_text("\n");
 }
 

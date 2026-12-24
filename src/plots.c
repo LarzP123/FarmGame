@@ -173,10 +173,20 @@ void fix_up(struct building* p,int year) {
     if (p->used-1!=PLOTCHURCH) { p->style=p->owner>RECYOU&&is_native(world.rec[p->owner].person.origin)&&p->used-1==PLOTHOUSE?KINDNATIVE*110+bigger(era_of(year),year<1840?0:1):style_now(year); }
     p->shape=90;p->redone=year;
 }
+/* her husband stands behind the counter, or some man who isn't doing anything better. Teaching and tending bar she can do herself */
+int who_runs_it(int n,int i,int year) {
+    int k,man;
+    if (i==NOBODY||!town.who[i].person.female||work_table[plot_table[plot_kind(n)].job].women) { return i; }
+    man=town.who[i].spouse;
+    if (man!=NOBODY&&resident_age(man,year)>=18&&!work_table[town.who[man].job].one) { return man; }
+    for (k=0;k<20;k++) { man=pick_resident(year,1,NOBODY);if (man!=NOBODY&&resident_age(man,year)<=62&&!work_table[town.who[man].job].one) { return man; } }
+    return NOBODY;
+}
 /* the shop goes to somebody else, with whatever's still on the shelves */
 void sell_shop(int n,int i,int year) {
     struct building *p=&world.plot[n];
     int was=p->ran;
+    i=who_runs_it(n,i,year);
     p->closed=0;p->cash=16;p->owner=rec_of(i);p->ran=0;p->shape=bigger(p->shape,50);
     if (i<0) { return; }
     town.who[i].money=bigger(town.who[i].money-8,0);town.who[i].job=plot_table[p->used-1].job;
@@ -203,7 +213,7 @@ void shops_year(int year) {
             /* it sits there with a sign on it until somebody else thinks they can do better */
             p=&world.plot[at];
             for (k=0;k<6;k++) {
-                i=pick_resident(year,0,spot_of(p->ran));
+                i=pick_resident(year,work_table[plot_table[kind].job].women?0:1,spot_of(p->ran));
                 if (i==NOBODY||resident_age(i,year)<21||resident_age(i,year)>62||town.who[i].money<10||(town.who[i].job!=WORKHOME&&town.who[i].job!=WORKFARMER&&town.who[i].job!=WORKCARPENTER)) { continue; }
                 if (rand_range(1,100)<=7+world.soul[i].nature[NATUREGREED]/14) { sell_shop(at,i,year); }
                 break;

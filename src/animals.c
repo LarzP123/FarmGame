@@ -7,7 +7,11 @@ what everything costs and what it sells for. Animals grow for 7 seasons and then
 less for every load of meat you bring him in the same season.
 */
 
-#define ANIMALKINDS 4
+#define FARMKINDS 3              /* hens, pigs and calves */
+#define EXOTICFIRST 4            /* and from here on they came off a boat */
+#define EXOTICS 28
+#define ANIMALKINDS ANIMALMOST   /* 3 and 28 */
+#define EXOTICSTOCK 6            /* how many the animal dealer brings */
 #define ANIMALROWS 9
 #define GROWSEASONS 7
 #define SAWCOST 6
@@ -32,20 +36,98 @@ const struct animal_info animal_table[ANIMALKINDS+1]={
         { "............","..........X.","X..XXXXXXXX.",".XXXXXXXXoXX","..XXXXXXXXXX","..XXXXXXXXX.","..XXXXXXXX..","..XX...XX...","..XX...XX..." } },
     { "Calf",18,1,15,BROWN,WHITE,"Takes a while and turns into a cow.",
         { "..........oo","X.........XX","X.XXXXXXXXXX","XXXooXXXXXXX",".XXoooXXX.XX",".XXXXXXXX...",".XX....XX...",".XX....XX...",".oo....oo..." } },
-    { "Camel",110,2,18,GOLD,BROWN,"The Army is done with it. Most of them freeze their first winter.",
-        { "....X.....XX","...XXX....XX","..XXXXX..XX.",".XXXXXXXXXX.",".XXXXXXXXX..",".XXXXXXXX...",".X.X..X.X...",".X.X..X.X...",".o.o..o.o..." } }
+    { "Camel",110,2,18,GOLD,BROWN,"The circus is done with it. It bites, and it's not sorry.",
+        { "....X.....XX","...XXX....XX","..XXXXX..XX.",".XXXXXXXXXX.",".XXXXXXXXX..",".XXXXXXXX...",".X.X..X.X...",".X.X..X.X...",".o.o..o.o..." } },
+    { "Llama",60,1,8,COLRGB(230,220,200),BROWN,"It hums. It spits when you hum back.",
+        { "..........X.",".........XXX","..........X.","..XXXXXXXXX.",".XXXXXXXXXX.",".XXXXXXXXX..","..X.X..X.X..","..X.X..X.X..","..o.o..o.o.." } },
+    { "Ostrich",45,1,7,COLRGB(90,80,90),COLRGB(240,180,160),"Faster than your horse. It knows.",
+        { ".........oo.",".........o..",".........o..","..XXXXX..o..",".XXXXXXXXo..","..XXXXXXX...","....o.o.....","....o..o....","...oo.oo...." } },
+    { "Peacock",12,0,2,COLRGB(40,120,200),COLRGB(60,190,110),"It screams at four in the morning, and then it's beautiful.",
+        { "..o.o.o.o...",".ooooooooo..","ooooooooooo.","ooooXoooooo.",".oooXXooooo.","...XXXX.....","....XX......","....XX......","...X..X....." } },
+    { "Elephant",400,9,60,COLRGB(150,150,165),WHITE,"It remembers what you said about it.",
+        { "...XXXXXX...","..XXXXXXXXX.",".XXXXXXXXXXX",".XXXXXXXX.XX",".XXXXXXXXoXX",".XXXXXXXX..X",".XX.XX.XX..X",".XX.XX.XX..X",".XX.XX.XX.XX" } },
+    { "Giraffe",320,6,40,COLRGB(230,180,70),BROWN,"It eats the top of the barn.",
+        { "........oXX.","........XXX.","........Xo..",".......oX...","..XoXXXXX...",".XXXoXXoX...",".XoXXXXX....",".X.X..X.X...",".o.o..o.o..." } },
+    { "Zebra",140,2,16,WHITE,BLACK,"You can't put a saddle on it. People have tried, and there's a list.",
+        { ".........o.X","........oXXX","..XoXoXoXXoX",".oXoXoXoXo..","o.XoXoXoX...","..XoXoXoX...","..X.X..X.X..","..o.o..o.o..","..X.X..X.X.." } },
+    { "Kangaroo",70,1,9,COLRGB(190,120,70),COLRGB(230,190,150),"It hit the mailman. The mailman says it was fair.",
+        { "......X.X...","......XXX...","......XXXX..",".....XXX....","....XXXoX...","...XXXoo....","X..XXXX.....",".XXXXXX.....","....XXXXX..." } },
+    { "Monkey",25,1,2,COLRGB(130,80,45),COLRGB(240,200,160),"It's learned how the door works, and the stove.",
+        { "....XXXX....","...XooooX...","...XoXoXX...","....ooo.....","X..XXXXX....","X.XXoooXX...","X.X.XXX.X...",".XX.X.X.....","...XX.XX...." } },
+    { "Parrot",9,0,1,COLRGB(220,40,40),COLRGB(250,210,60),"It used to live with a sailor. Send the children out first.",
+        { "....XXXX....","...XXWXoo...","...XXXXXo...","...XXXX.....","..oXXXXX....","..ooXXXX....","...oXXX.....","....XX......","....XX......" } },
+    { "Tiger",220,8,14,COLRGB(240,140,40),BLACK,"It's a big cat, and you're a slow mouse.",
+        { "............",".........X.X","XX.......XXX",".X.XoXoXXoXX","..XXoXoXoXXX","..XXoXoXoXX.","..XXXXXXXX..","..XX....XX..","..XX....XX.." } },
+    { "Lion",240,8,14,COLRGB(220,170,80),COLRGB(130,70,30),"It sleeps twenty hours a day, and you don't, anymore.",
+        { "........ooo.",".......ooooo","o......oXXXo",".X.XXXXoXXXo","..XXXXXoooo.","..XXXXXXoo..","..XXXXXXX...","..XX....XX..","..XX....XX.." } },
+    { "Rhino",350,7,50,COLRGB(130,130,130),WHITE,"It can't see well, so it runs first and then finds out.",
+        { "............","..........o.","..XXXXX...oo",".XXXXXXXXXXo","XXXXXXXXXXXX",".XXXXXXXXXXX",".XXXXXXXX...",".XX.XX.XX...",".XX.XX.XX..." } },
+    { "Hippo",330,8,48,COLRGB(150,110,140),COLRGB(250,190,200),"It lives in your pond. It's its pond.",
+        { "............",".......X.X..","..XXXXXXXXX.",".XXXXXXXXXXX","XXXXXXXXXXXX","XXXXXXXXoooo",".XXXXXXXXXX.",".XX.XX.XX...",".XX.XX.XX..." } },
+    { "Penguin",30,1,3,COLRGB(40,40,60),WHITE,"It loves the winter. In July it sits in the well.",
+        { "....XXX.....","...XXoXX....","...XXXXYY...","...XooXX....","..XXoooXX...","..XXoooXX...","...XoooX....","....ooo.....","...YY.YY...." } },
+    { "Tortoise",40,0,6,COLRGB(90,130,60),COLRGB(170,160,90),"It's 140 years old and it's met better farmers.",
+        { "............","............","...XXXXX....","..XXoXoXX...",".XXoXoXoXX..",".XXXXXXXXXoo",".ooooooooooo","..oo...oo...","............" } },
+    { "Alligator",35,2,10,COLRGB(60,110,60),WHITE,"It hasn't moved since Tuesday. Don't check.",
+        { "............","............","............","...X.X.X....","..XXXXXXXXX.","XXXXXXXXXXXX",".XXXXXXXooo.","..XX...XX...","............" } },
+    { "Yak",90,1,20,COLRGB(70,50,40),COLRGB(200,190,170),"It's a cow that's given up on being looked at.",
+        { "............",".........o.o",".XXXXXXXXooo","XXXXXXXXXXXX","XXXXXXXXXXXX","XXXXXXXXXXX.","XXXXXXXXX...","X.XX.XX.X...","..XX.XX....." } },
+    { "Reindeer",55,1,12,COLRGB(150,110,80),COLRGB(230,215,190),"The kids ask it questions about its job.",
+        { ".......o.o.o",".......oo.oo","........ooo.",".........XX.","..XXXXXXXXXX",".XXXXXXXXo..","..XXXXXXX...","..X.X..X.X..","..X.X..X.X.." } },
+    { "Walrus",180,7,40,COLRGB(150,100,80),WHITE,"It smells like the whole sea, all at once.",
+        { "............","......XXXX..",".....XXXXXX.","....XXXXXXXX","...XXXXXoXo.","..XXXXXXoXo.",".XXXXXXXXX..","XXXXXXXXXXX.","XX.XX...XX.." } },
+    { "Polar bear",260,8,30,WHITE,BLACK,"The butcher won't deliver anymore.",
+        { "............",".........X.X","..XXXXXXXXXX",".XXXXXXXXXXo",".XXXXXXXXXX.",".XXXXXXXXX..",".XXX..XXX...",".XX....XX...",".XX....XX..." } },
+    { "Flamingo",28,1,3,COLRGB(250,130,160),BLACK,"It stands on one leg and waits. Nobody knows for what.",
+        { ".......XX...","......X.Xo..","......X.....",".......X....","...XXXXX....","..XXXXXX....","....X.......","....X.......","....XX......" } },
+    { "Python",20,0,2,COLRGB(110,120,50),COLRGB(210,190,90),"It ate in March. It'll eat again when it's ready.",
+        { "............",".......XXX..",".......XoXXR",".......XX...","..XoXoXoX...",".Xo.....oX..",".XoXoXoXoX..","..XoXoXoXX..","...........X" } },
+    { "Anteater",65,1,7,COLRGB(100,90,90),WHITE,"You don't have ants anymore. You didn't mind the ants.",
+        { "............","XX..........","XXX.XXXXX...","XXXXXXXXXX..",".XXXXoooXXX.","..XXXXXX.XXX","..XX.XX....X","..XX.XX.....","............" } },
+    { "Sloth",35,0,3,COLRGB(150,130,100),COLRGB(230,210,180),"It started coming over to say hello last spring.",
+        { "BBBBBBBBBBBB","..X.....X...","..X.....X...","..XX...XXoo.","..XXXXXXooXo","...XXXXXXoo.","....XXXX....","............","............" } },
+    { "Armadillo",10,0,2,COLRGB(160,140,130),COLRGB(220,190,170),"It rolls into a ball, and then it rolls into the road.",
+        { "............","............","...XXXXX....","..XoXoXoX.o.",".XXoXoXoXXoo","XXXXXXXXXXXo",".o.oo..oo...","............","............" } },
+    { "Porcupine",8,0,2,COLRGB(90,80,70),WHITE,"The dog has met it four times.",
+        { "............","..o.o.o.o...",".oXoXoXoXo..","oXoXoXoXoX..",".XXXXXXXXXX.","oXXXXXXXXXXX","..XX...XX...","............","............" } },
+    { "Octopus",15,1,1,COLRGB(200,70,110),WHITE,"It came in a barrel. It got out of the barrel, and back in, and put the lid on.",
+        { "....XXXX....","...XXXXXX...","...XoXXoX...","...XXXXXX...","..XXXXXXXX..",".X.X.XX.X.X.",".X.X.XX.X.X.","X..X.XX.X..X","..X..X.X..X." } }
 };
+/* out of 100, how likely a winter here is too much for them */
+const int exotic_winter[EXOTICS]={ 72,6,35,12,22,45,30,28,48,18,16,30,26,38,0,10,55,1,1,4,0,50,60,40,52,30,2,44 };
 /* End comma spacing override */
 
+const char* horse_rows[ANIMALROWS]={ ".........oX.","........ooXX",".......ooXXX","XXXXXXXXXX.X","XXXXXXXXXX..","oXXXXXXXX...","o.XX...XX...",".XX.....XX..",".oo.....oo.." };
+/* the horses aren't in a pen. They're out working */
+void draw_horse(int x,int y,int scale) {
+    int row,col;
+    for (row=0;row<ANIMALROWS;row++) { for (col=0;horse_rows[row][col];col++) { if (horse_rows[row][col]!='.') { gfx_rect_fill(x+col*scale,y+row*scale,scale,scale,horse_rows[row][col]=='X'?COLRGB(150,90,50):COLRGB(70,45,30)); } } }
+}
 void draw_animal(int x,int y,int scale,int kind) {
     int row,col;
     char dot;
     for (row=0;row<ANIMALROWS&&kind>0;row++) {
         for (col=0;animal_table[kind].rows[row][col];col++) {
             dot=animal_table[kind].rows[row][col];
-            if (dot!='.') { gfx_rect_fill(x+col*scale,y+row*scale,scale,scale,dot=='X'?animal_table[kind].color:animal_table[kind].second); }
+            if (dot!='.') { gfx_rect_fill(x+col*scale,y+row*scale,scale,scale,dot=='X'?animal_table[kind].color:dot=='Y'?ORANGE:dot=='W'?WHITE:dot=='R'?RED:dot=='B'?BROWN:animal_table[kind].second); }
         }
     }
+}
+
+/* "a camel" */
+void animal_low(char* text,int kind) {
+    const char* name=animal_table[kind].name;
+    text_add_char(text,(char)(name[0]>='A'&&name[0]<='Z'?name[0]+32:name[0]));text_add(text,name+1);
+}
+const char* vowel_word(const char* name) { return name[0]=='A'||name[0]=='E'||name[0]=='I'||name[0]=='O'||name[0]=='U'?"an":"a"; }
+int is_exotic(int kind) { return kind>=EXOTICFIRST; }
+/* what the dealer has this season */
+int exotic_stock(int year,int n) { return EXOTICFIRST+((year*4+life.season)*5+n)*11%EXOTICS; }
+/* people pay a penny to look over the fence, and after a few animals they've seen it */
+int exotic_gate() {
+    int n,sum=0,count=0;
+    for (n=0;n<PENS;n++) { if (is_exotic(life.animal[n])) { sum+=animal_table[life.animal[n]].cost*5/(++count); } }
+    return town_dollars(sum)/100;
 }
 
 int animal_cost(int kind) { return bigger(1,town_dollars(animal_table[kind].cost)); }
@@ -69,7 +151,7 @@ const char* animal_traits[ANIMALTRAITS]={ "Size","Health","Eggs, milk & babies" 
 /* percent of a plain one's meat */
 int beast_size(const struct seed* s) { return keep_between(100+(seed_sum(s,SEEDYIELD)-3)*8+(seed_mixed(s)-5)*2,60,155); }
 /* out of 100, how likely the winter gets it */
-int beast_winter(int kind,const struct seed* s) { return kind==4?keep_between(100-seed_sum(s,SEEDDRY)*7,40,95):bigger(5-seed_sum(s,SEEDDRY),0); }
+int beast_winter(int kind,const struct seed* s) { return is_exotic(kind)?keep_between(exotic_winter[kind-EXOTICFIRST]-(seed_sum(s,SEEDDRY)-3)*(exotic_winter[kind-EXOTICFIRST]>9?5:0),0,95):bigger(5-seed_sum(s,SEEDDRY),0); }
 /* out of 100 every season, for a grown female */
 int beast_gives(int kind,const struct seed* s) { return kind==1||kind==3?seed_sum(s,SEEDTOUGH)*9+10:0; }
 /* the judge adds it all up. A plain one gets about 40 out of 100 */
@@ -121,8 +203,10 @@ void sell_meat(struct game* g,int portions) {
 
 const char* beast_word(int n) {
     /* Begin comma spacing override so lots of rows fit on a line */
-    const char* words[ANIMALKINDS+1][2]={ { "","" }, { "rooster","hen" }, { "boar","sow" }, { "bull","cow" }, { "camel","camel" } };
+    const char* words[FARMKINDS+1][2]={ { "","" }, { "rooster","hen" }, { "boar","sow" }, { "bull","cow" } };
     /* End comma spacing override */
+    static char low[24];
+    if (is_exotic(life.animal[n])) { low[0]='\0';animal_low(low,life.animal[n]);return low; }
     return words[life.animal[n]][life.pen_female[n]!=0];
 }
 
@@ -131,7 +215,7 @@ void litter(struct game* g,int mother) {
     struct seed young[8],swap;
     int n,k,kind=life.animal[mother],count,kept=0,lost=0,money=0,pen;
     char t[200];
-    const char* called[ANIMALKINDS+1]={ "","chicks","piglets","calves","camels" };
+    const char* called[FARMKINDS+1]={ "","chicks","piglets","calves" };
     count=kind==1?3+seed_sum(&life.pen_seed[mother],SEEDTOUGH)/3:kind==2?2+seed_sum(&life.pen_seed[mother],SEEDTOUGH)/2:rand_range(1,100)<=4+seed_sum(&life.pen_seed[mother],SEEDTOUGH)*3?2:1;
     for (n=0;n<count;) {
         young[n]=cross_seeds(&life.pen_seed[mother],&life.pen_mate[mother]);
@@ -180,6 +264,11 @@ void next_season(struct game* g) {
         if (life.pen_female[n]&&pen_grown(n)&&rand_range(1,100)<=beast_gives(life.animal[n],&life.pen_seed[n])) { life.meat=smaller(100,life.meat+1); }
         if (life.pen_due[n]&&--life.pen_due[n]==0) { litter(g,n); }
     }
+    if (life.season==3&&horse_help()) {
+        feed+=(freight.horses-2)*bigger(1,town_dollars(2));life.carry=keep_between(life.carry+horse_help(),-60,30);
+        t[0]='\0';text_add(t,"Your extra horses pulled a second plow: ");text_add_int(t,horse_help());text_add(t,"% more crops.");town_result(t);
+    }
+    if (life.season==3&&(n=exotic_gate())>0) { g->money+=n;town_pay(JOBSHOPKEEPERS,-n);book_add("Pennies to see the animals",n);t[0]='\0';text_add(t,"People paid to look at your animals. +$");text_add_int(t,n);town_result(t); }
     if (feed) { g->money-=feed;town_pay(JOBSHOPKEEPERS,feed);book_add("Animal feed",-feed);t[0]='\0';text_add(t,"Animal feed -$");text_add_int(t,feed);town_result(t); }
     if (life.orchard&&life.season==1) {
         int sheltered=life.orchard==2;
@@ -214,7 +303,7 @@ void slaughter(int n) {
     char t[160];
     int meat=pen_meat(n,life.age[n]);
     t[0]='\0';text_add_int(t,meat);text_add(t," portions of ");
-    text_add(t,life.animal[n]==1?"chicken":life.animal[n]==2?"pork":life.animal[n]==3?"beef":"camel");text_add(t," went in the pantry. Goodbye, ");text_add(t,pen_names[life.pen_name[n]]);text_add(t,".");
+    text_add(t,life.animal[n]==1?"chicken":life.animal[n]==2?"pork":life.animal[n]==3?"beef":beast_word(n));text_add(t," went in the pantry. Goodbye, ");text_add(t,pen_names[life.pen_name[n]]);text_add(t,".");
     life.meat=smaller(100,life.meat+meat);life.animal[n]=0;life.pen_due[n]=0;town_result(t);
 }
 
@@ -229,12 +318,12 @@ void pen_page(struct game* g,int n,int* ans) {
     unsigned int color;
     for (;;) {
         kind=life.animal[n];if (!kind) { return; }
-        live=bigger(1,animal_cost(kind)*beast_points(s)*smaller(life.age[n]+2,8)/400);
+        live=is_exotic(kind)?animal_cost(kind)/2:bigger(1,animal_cost(kind)*beast_points(s)*smaller(life.age[n]+2,8)/400);
         count=0;
         copy_string(labels[count],"Back");does[count++]=0;
         if (life.age[n]) { copy_string(labels[count],"Slaughter, ");text_add_int(labels[count],pen_meat(n,life.age[n]));text_add(labels[count]," meat");does[count++]=1; }
         copy_string(labels[count],"Sell alive $");text_add_int(labels[count],live);does[count++]=2;
-        if (kind!=4&&life.pen_female[n]&&pen_grown(n)&&!life.pen_due[n]) {
+        if (!is_exotic(kind)&&life.pen_female[n]&&pen_grown(n)&&!life.pen_due[n]) {
             for (i=0;i<PENS;i++) {
                 if (life.animal[i]!=kind||life.pen_female[i]||!pen_grown(i)) { continue; }
                 copy_string(labels[count],"Breed with ");text_add(labels[count],pen_names[life.pen_name[i]]);mate[count]=i;does[count++]=3;
@@ -245,15 +334,15 @@ void pen_page(struct game* g,int n,int* ans) {
         gui_basic_utils(g->money,g->year);
         print_text("\n=== ");print_text(pen_names[life.pen_name[n]]);print_text(" ===\n");pen_text(t,n,g->year);print_text(t);print_text("\n");
         for (i=0;i<count;i++) { print_int(i+1);print_text("-");print_text(labels[i]);print_text("\n"); }
-        if (gfx_present()) {
+        if (gfx_ready()) {
             ui_screen("Farm animals",GREEN);
             gfx_rect_fill(UILEFT,62,150,110,COLRGB(24,40,24));gfx_rect(UILEFT,62,150,110,BROWN);draw_animal(UILEFT+15,72,10,kind);
             t[0]='\0';text_add(t,pen_names[life.pen_name[n]]);text_add(t," the ");text_add(t,beast_word(n));gfx_draw_big_string(196,64,t,2,GOLD);
             pen_text(t,n,g->year);y=gfx_draw_wrapped(196,90,71,t,WHITE)+6;
             if (life.pen_due[n]) { t[0]='\0';text_add(t,"Babies in ");text_add_int(t,life.pen_due[n]);text_add(t,life.pen_due[n]==1?" season.":" seasons.");gfx_draw_raw(196,y,t,GREEN); }
+            else if (is_exotic(kind)) { copy_string(t,"There isn't another ");text_add(t,beast_word(n));text_add(t," in the state, so no babies.");gfx_draw_raw(196,y,t,GRAY); }
             else if (!pen_grown(n)) { t[0]='\0';text_add(t,"Old enough for babies in ");text_add_int(t,grown_age(kind)-life.age[n]);text_add(t,grown_age(kind)-life.age[n]==1?" season.":" seasons.");gfx_draw_raw(196,y,t,GRAY); }
             else if (!life.pen_female[n]) { gfx_draw_raw(196,y,"Click a female to breed them.",GRAY); }
-            else if (kind==4) { gfx_draw_raw(196,y,"Nobody else in the whole state has a camel.",GRAY); }
             else { gfx_draw_raw(196,y,"Old enough for babies. Pick a father.",GREEN); }
             t[0]='\0';text_add(t,"The fair would give it ");text_add_int(t,beast_points(s));text_add(t," points out of 100");gfx_draw_raw(196,y+16,t,GOLD);
             gfx_draw_raw(UILEFT,192,"What it's made of",GOLD);
@@ -305,7 +394,7 @@ void animal_fair(struct game* g,int* ans) {
     char text[EVENTTEXTLEN],a[60],b[60];
     const char* options[3];
     const char* judges[4]={ "a man who once saw a pig in France","the preacher, who's afraid of cows","two brothers who never agree","a very old woman with a very big stick" };
-    for (n=0;n<PENS;n++) { if (pen_grown(n)&&(best<0||beast_points(&life.pen_seed[n])>beast_points(&life.pen_seed[best]))) { best=n; } }
+    for (n=0;n<PENS;n++) { if (pen_grown(n)&&!is_exotic(life.animal[n])&&(best<0||beast_points(&life.pen_seed[n])>beast_points(&life.pen_seed[best]))) { best=n; } }
     if (best<0||life.fair_year==g->year||rand_range(1,100)>38) { return; }
     life.fair_year=g->year;points=beast_points(&life.pen_seed[best]);
     rival=rand_range(38,62)+(g->year-1800)/8;prize=bigger(2,town_dollars(20+animal_table[life.animal[best]].cost));
@@ -329,7 +418,9 @@ void animal_fair(struct game* g,int* ans) {
 
 #define ANSPEN 2
 #define ANSBUY (ANSPEN+PENS)
-#define ANSSELL (ANSBUY+ANIMALKINDS)
+#define ANSEXOTIC (ANSBUY+FARMKINDS)
+#define ANSHORSE (ANSEXOTIC+1)      /* buy one, and the next one sells one */
+#define ANSSELL (ANSHORSE+2)
 #define ANSSELLSOME (ANSSELL+1)
 #define ANSSAW (ANSSELL+2)
 #define ANSORCHARD (ANSSELL+3)
@@ -362,10 +453,10 @@ void gui_animals(struct game* g) {
     gfx_draw_raw(UILEFT+230,y+4,room?"The drover brings it to your farm.":"All your pens are full.",room?GRAY:ORANGE);
     y+=24;
     gfx_draw_raw(UILEFT+190,y,"Feed",GRAY);gfx_draw_raw(UILEFT+290,y,"Meat when grown",GRAY);gfx_draw_raw(UILEFT+430,y,"Would sell for",GRAY);
-    for (n=1;n<=ANIMALKINDS;n++) {
-        y=258+(n-1)*38;
-        gfx_rect_fill(UILEFT,y,740,34,NAVY);
-        draw_animal(UILEFT+8,y+4,3,n);
+    for (n=1;n<=FARMKINDS;n++) {
+        y=258+(n-1)*32;
+        gfx_rect_fill(UILEFT,y,740,30,NAVY);
+        draw_animal(UILEFT+8,y+2,3,n);
         gfx_draw_string(UILEFT+56,y+13,animal_table[n].name,WHITE);
         t[0]='\0';text_add(t,"$");text_add_int(t,animal_cost(n));gfx_draw_raw(UILEFT+120,y+13,t,GOLD);
         t[0]='\0';
@@ -374,11 +465,23 @@ void gui_animals(struct game* g) {
         grown=animal_meat(n,GROWSEASONS);
         t[0]='\0';text_add_int(t,grown);text_add(t," portions");gfx_draw_raw(UILEFT+290,y+13,t,WHITE);
         t[0]='\0';text_add(t,"$");text_add_int(t,meat_worth(g->year,grown));gfx_draw_raw(UILEFT+430,y+13,t,GREEN);
-        add_tip(UILEFT,y,560,34,animal_table[n].name,animal_table[n].about);
-        if (room&&g->money>=animal_cost(n)) { t[0]='\0';text_add(t,"Buy ");text_add(t,animal_table[n].name);add_button(UILEFT+580,y+1,156,32,t,ANSBUY+n-1,0,0); }
+        add_tip(UILEFT,y,560,30,animal_table[n].name,animal_table[n].about);
+        if (room&&g->money>=animal_cost(n)) { t[0]='\0';text_add(t,"Buy ");text_add(t,animal_table[n].name);add_button(UILEFT+580,y+1,156,28,t,ANSBUY+n-1,0,0); }
         else { gfx_draw_raw(UILEFT+590,y+13,room?"Can't afford it":"No room",GRAY); }
     }
-    y=418;
+    y=354;
+    gfx_rect_fill(UILEFT,y,740,30,NAVY);draw_horse(UILEFT+8,y+2,3);
+    t[0]='\0';text_add(t,"You own ");text_add_int(t,freight.horses);text_add(t,freight.horses==1?" horse":" horses");gfx_draw_string(UILEFT+56,y+6,t,GOLD);
+    gfx_draw_raw(UILEFT+56,y+18,freight.team==TEAMHORSES?"2 pull the wagon. Up to 4 more plow: +1% crops each":"Every one past 2 plows for you: +1% crops, up to 4",WHITE);
+    t[0]='\0';text_add(t,"Sell $");text_add_int(t,horse_price()*3/4);
+    if (freight.horses>(freight.team==TEAMHORSES?2:0)) { add_button(UILEFT+478,y+1,98,28,t,ANSHORSE+1,0,0); }
+    t[0]='\0';text_add(t,"Buy a horse $");text_add_int(t,horse_price());
+    if (g->money>=horse_price()&&freight.horses<HORSEMOST) { add_button(UILEFT+580,y+1,156,28,t,ANSHORSE,0,0); } else { gfx_draw_raw(UILEFT+590,y+11,freight.horses<HORSEMOST?"Can't afford it":"The barn's full",GRAY); }
+    y=386;
+    gfx_rect_fill(UILEFT,y,740,30,NAVY);draw_animal(UILEFT+8,y+2,3,exotic_stock(g->year,0));
+    gfx_draw_raw(UILEFT+56,y+11,"The animal dealer's in town. None of it is from around here.",WHITE);
+    add_button(UILEFT+580,y+1,156,28,"Exotic animals",ANSEXOTIC,0,0);
+    y=422;
     gfx_draw_big_string(UILEFT,y,"Pantry",2,GOLD);
     t[0]='\0';text_add_int(t,life.meat);text_add(t," portions of meat, worth $");text_add_int(t,meat_worth(g->year,life.meat));text_add(t," today.");
     gfx_draw_raw(UILEFT+120,y+4,t,WHITE);
@@ -402,6 +505,49 @@ void gui_animals(struct game* g) {
     add_button(UILEFT,526,180,32,"Back",1,0,0);
 }
 
+/* a wagon full of things from somewhere else. It's six different ones every season */
+void exotic_menu(struct game* g,int* ans) {
+    int n,x,y,pick,kind,at;
+    struct seed s;
+    char t[300];
+    town_note[0]='\0';
+    for (;;) {
+        gui_basic_utils(g->money,g->year);print_text("\n=== Exotic animals ===\n1-Back\n");
+        if (gfx_ready()) {
+            ui_screen("Exotic animals",GREEN);
+            gfx_draw_raw(UILEFT,62,"There are six of them this season, and six others the next. They need a pen like anything else.",WHITE);
+            gfx_draw_raw(UILEFT,76,"Nobody gets rich off an elephant, but people pay a penny to come and look.",GOLD);
+        }
+        for (n=0;n<EXOTICSTOCK;n++) {
+            kind=exotic_stock(g->year,n);x=UILEFT+(n%3)*248;y=94+(n/3)*190;
+            t[0]='\0';text_add_int(t,n+2);text_add(t,"-");text_add(t,animal_table[kind].name);text_add(t," $");text_add_int(t,animal_cost(kind));text_add(t,". ");text_add(t,animal_table[kind].about);text_add(t,"\n");print_text(t);
+            if (!gfx_ready()) { continue; }
+            gfx_rect_fill(x,y,242,184,NAVY);gfx_rect_fill(x+6,y+6,72,54,COLRGB(24,40,24));gfx_rect(x+6,y+6,72,54,BROWN);draw_animal(x+12,y+11,5,kind);
+            gfx_draw_string(x+86,y+10,animal_table[kind].name,WHITE);
+            t[0]='\0';text_add(t,"$");text_add_int(t,animal_cost(kind));gfx_draw_raw(x+86,y+26,t,GOLD);
+            t[0]='\0';text_add(t,"Eats $");text_add_int(t,animal_feed(kind));text_add(t," a season");gfx_draw_raw(x+86,y+40,animal_feed(kind)?t:"Eats what it finds",GRAY);
+            t[0]='\0';text_add_int(t,exotic_winter[kind-EXOTICFIRST]);text_add(t,"% die in a winter");gfx_draw_raw(x+86,y+52,t,exotic_winter[kind-EXOTICFIRST]>=40?RED:exotic_winter[kind-EXOTICFIRST]>=15?ORANGE:GREEN);
+            gfx_draw_wrapped(x+8,y+72,28,animal_table[kind].about,WHITE);
+            if (empty_pen()>=0&&g->money>=animal_cost(kind)) { copy_string(t,"Buy the ");animal_low(t,kind);add_button(x+8,y+148,226,30,t,n+2,0,0); }
+            else { gfx_draw_raw(x+8,y+160,empty_pen()<0?"All your pens are full":"Can't afford it",GRAY); }
+        }
+        if (gfx_ready()) {
+            t[0]='\0';
+            for (n=0,at=0;n<PENS;n++) { if (is_exotic(life.animal[n])) { text_add(t,at++?", ":"You have ");text_add(t,pen_names[life.pen_name[n]]);text_add(t," the ");text_add(t,beast_word(n)); } }
+            if (at) { text_add(t,". They bring in $");text_add_int(t,exotic_gate());text_add(t," a year from people looking."); }
+            gfx_draw_wrapped(UILEFT,480,92,t,WHITE);gfx_draw_raw(UILEFT,508,town_note,CYAN);add_button(UILEFT,524,180,32,"Back",1,0,0);
+        }
+        pick=wait_for_pick("Which one? ",EXOTICSTOCK+1,ans);town_note[0]='\0';
+        if (pick==1) { return; }
+        kind=exotic_stock(g->year,pick-2);n=empty_pen();
+        if (n<0) { town_result("All your pens are full.");continue; }
+        if (!town_spend(g,animal_cost(kind),JOBSHOPKEEPERS)) { continue; }
+        s=market_beast(g->year,0);fill_pen(n,kind,&s,rand_range(0,1));book_rest("Animals bought");
+        life.self.mood=smaller(life.self.mood+5,100);standing_add(2);
+        copy_string(t,"You own ");text_add(t,vowel_word(animal_table[kind].name));text_add(t," ");text_add(t,beast_word(n));text_add(t," now. It's called ");text_add(t,pen_names[life.pen_name[n]]);text_add(t,". Everybody came out to watch it walk home.");town_result(t);
+    }
+}
+
 void animals_menu(struct game* g,int* ans) {
     int pick,n;
     struct seed buy;
@@ -409,20 +555,28 @@ void animals_menu(struct game* g,int* ans) {
     town_note[0]='\0';
     for (;;) {
         gui_basic_utils(g->money,g->year);
-        if (gfx_present()) { gui_animals(g); }
+        if (gfx_ready()) { gui_animals(g); }
         t[0]='\0';text_add(t,"\n=== Farm animals ===\nMeat sells for $");text_add_int(t,meat_price(g->year));text_add(t," a portion. Pantry: ");text_add_int(t,life.meat);text_add(t,"\n1-Back\n");print_text(t);
         for (n=0;n<PENS;n++) { print_int(ANSPEN+n);print_text("-Look: ");pen_text(t,n,g->year);print_text(t);print_text("\n"); }
-        for (n=1;n<=ANIMALKINDS;n++) {
+        for (n=1;n<=FARMKINDS;n++) {
             t[0]='\0';text_add_int(t,ANSBUY+n-1);text_add(t,"-Buy ");text_add(t,animal_table[n].name);text_add(t," $");text_add_int(t,animal_cost(n));
             text_add(t,", feed $");text_add_int(t,animal_feed(n));text_add(t," a season, ");text_add_int(t,animal_meat(n,GROWSEASONS));text_add(t," portions when grown\n");print_text(t);
         }
-        print_int(ANSSELL);print_text("-Sell all the meat, ");print_int(ANSSELLSOME);print_text("-Sell 5, ");print_int(ANSSAW);print_text("-Ice saw $6, ");print_int(ANSORCHARD);print_text("-Orange trees $80\n");
+        print_int(ANSEXOTIC);print_text("-Exotic animals\n");t[0]='\0';text_add(t,"You own ");text_add_int(t,freight.horses);text_add(t," horses. ");text_add_int(t,ANSHORSE);text_add(t,"-Buy a horse $");text_add_int(t,horse_price());text_add(t,", ");text_add_int(t,ANSHORSE+1);text_add(t,"-Sell a horse $");text_add_int(t,horse_price()*3/4);text_add(t,"\n");print_text(t);print_int(ANSSELL);print_text("-Sell all the meat, ");print_int(ANSSELLSOME);print_text("-Sell 5, ");print_int(ANSSAW);print_text("-Ice saw $6, ");print_int(ANSORCHARD);print_text("-Orange trees $80\n");
         pick=wait_for_pick("What do you do? ",ANSORCHARD,ans);
         if (pick==1) { return; }
         if (pick<ANSBUY) {
             n=pick-ANSPEN;
             if (!life.animal[n]) { town_result("That pen is empty.");continue; }
             pen_page(g,n,ans);
+        } else if (pick==ANSEXOTIC) { exotic_menu(g,ans);
+        } else if (pick==ANSHORSE) {
+            if (freight.horses>=HORSEMOST) { town_result("The barn's full of horses.");continue; }
+            if (!town_spend(g,horse_price(),JOBFARMHANDS)) { continue; }
+            horses_add(1);book_rest("Horses");copy_string(t,"You own ");text_add_int(t,freight.horses);text_add(t,freight.horses==1?" horse now.":" horses now.");town_result(t);
+        } else if (pick==ANSHORSE+1) {
+            if (freight.horses<=(freight.team==TEAMHORSES?2:0)) { town_result(freight.horses?"Those two pull your wagon. Get another team at Shipping first.":"You don't have any horses.");continue; }
+            horses_add(-1);earn(g,horse_price()*3/4,"Sold a horse");book_rest("Horses");
         } else if (pick<ANSSELL) {
             n=empty_pen();
             if (n<0) { town_result("All your pens are full.");continue; }

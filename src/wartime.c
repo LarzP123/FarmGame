@@ -23,7 +23,7 @@ struct taker { const char* title;const char* text; };
 const struct taker taker_table[TAKERS]={
     { "Men with guns","Eleven men in half a uniform each ride up with rifles. The Army needs corn, they say, and you have corn." },
     { "The quartermaster","A captain with a very clean hat reads you a list. It's everything in your barn, in alphabetical order." },
-    { "Riders at night","Lanterns in the yard. Six riders who won't say which side they're on want food, blankets and a horse." },
+    { "Riders at night","Lanterns in the yard. Six riders who won't say which side they're on want food, blankets and whatever's in your barn." },
     { "Deserters","Three hungry boys with muskets are standing in your corn. They don't want to fight. They want supper. They still have the muskets." },
     { "The militia","The county militia is camped on your best field. They'd like to be paid for protecting it." },
     { "A wagon and a flag","Soldiers with an empty wagon and a big flag want it to stop being empty." }
@@ -120,7 +120,7 @@ void war_year(struct game* g,int* ans) {
         if (born_with(&k->person,BORNEYES)||born_with(&k->person,BORNFOOT)||born_with(&k->person,BORNCHEST)||born_with(&k->person,BORNDEAF)||born_with(&k->person,BORNBLOOD)) { continue; }
         if (rand_range(1,100)<=40) { call_up(g,k,ans);outcome_show(ans); }
     }
-    if (rand_range(1,100)<=45) { war_supplies(g,ans); }
+    if (!turn_events&&rand_range(1,100)<=45) { war_supplies(g,ans); }
 }
 
 #endif

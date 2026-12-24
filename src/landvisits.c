@@ -81,7 +81,7 @@ int pipes_visit(struct game* g,int* ans) {
     int pick,cost=bigger(2,town_dollars(8)),get;
     if (g->year<1872||world.land.pipes||(world.land.asked&ASKEDPIPES)) { return 0; }
     world.land.asked|=ASKEDPIPES;
-    copy_string(text,"A man with a wrench wants to put a water tower on the hill and a faucet in every kitchen. The whole town's in the church, voting on what the pipes should be made of. ");
+    copy_string(text,"A man with a wrench wants to put a water tower on the hill and a faucet in every kitchen. The whole town's in the church, arguing about what the pipes should be made of. ");
     text_add(text,world.land.told?"Somebody remembers what was in the pan when they boiled the well.":world.land.water[WATERLIME]>=60?"He says with water this hard a pipe grows its own rock inside.":"He says water this soft will clean out anything it touches.");
     copy_string(iron,"Iron, and I'll help pay $");text_add_int(iron,cost);options[1]=iron;
     town_event(&e,"A faucet in every kitchen",CYAN);
@@ -89,7 +89,7 @@ int pipes_visit(struct game* g,int* ans) {
     if (pick==2&&cant_pay(g,cost)) { return 1; }
     if (pick==2) { pay_town(g,cost,"Iron pipes"); }
     get=pick==2||rand_range(1,100)<=35+town.standing/2?pick:world.land.told?2:rand_range(1,4);
-    if (get==4) { remember_home("The town voted for buckets. The man with the wrench cried.",ORANGE);return 1; }
+    if (get==4) { remember_home("The town decided to keep using buckets. The man with the wrench cried.",ORANGE);return 1; }
     if (world.land.told&&get==1) { get=2; }
     pipes_laid(get==1?PIPESLEAD:get==2?PIPESIRON:PIPESLOGS,g->year);standing_add(4);
     text_add(line,"They went with ");text_add(line,get==1?"lead":get==2?"iron":"logs");text_add(line,get==1?". It's shiny, and the water's a little sweet.":get==2?". The water comes out orange on Mondays.":". There's a squirrel in the kitchen now, in the sink.");

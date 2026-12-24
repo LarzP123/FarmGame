@@ -20,8 +20,8 @@ The data file (datafile.c) goes along with every save the same way the log does.
 country, 8 the workers and your kids, 9 shipping, 10 it all went in one .csv with the data, 11 the game goes to 1922, 12 the
 weather, 13 the exchange, 14 where your farm is, 15 the borders that can change and Canada, 16 household choices, 17 crew and bonds, 18 family history, 19 seasons and event details, 20 quirks, the worker
 supply curves and trading any good on the exchange */
-#define LABORNUMS 25
-#define FREIGHTNUMS 28
+#define LABORNUMS 24
+#define FREIGHTNUMS 29
 #define OLDGOODS 26   /* goods before version 5 */
 #define BANKNUMBERS 35
 #define ECONOMYINTS ((int)(sizeof(struct economy)/sizeof(int)))
@@ -368,11 +368,11 @@ void labor_nums(int* nums,int writing) {
     int *fields[LABORNUMS],n;
     fields[0]=&labor.pay;fields[1]=&labor.morale;fields[2]=&labor.farmer;fields[3]=&labor.going;
     fields[4]=&labor.per_farm;fields[5]=&labor.wanted;fields[6]=&labor.hired;fields[7]=&labor.quit;
-    fields[8]=&labor.drafted;fields[9]=&labor.work;fields[10]=&labor.bonus;fields[11]=&labor.more_kids;
+    fields[8]=&labor.drafted;fields[9]=&labor.work;fields[10]=&labor.bonus;fields[11]=&labor.farm_value;
     fields[12]=&labor.farm_age;fields[13]=&labor.school_year;fields[14]=&labor.bunkhouse;fields[15]=&labor.helped;
     fields[16]=&labor.threat_year;fields[17]=&labor.wave;fields[18]=&labor.baby_due;fields[19]=&labor.once;
     fields[20]=&labor.news_year;fields[21]=&labor.union_deal;fields[22]=&labor.kid_count;
-    fields[23]=&labor.black;fields[24]=&labor.farm_value;
+    fields[23]=&labor.black;
     for (n=0;n<LABORNUMS;n++) {
         if (writing) { nums[n]=*fields[n]; } else { *fields[n]=nums[n]; }
     }
@@ -424,7 +424,7 @@ void freight_nums(int* nums,int writing) {
     fields[12]=&freight.rail2_year;fields[13]=&freight.trust_year;fields[14]=&freight.granger_year;fields[15]=&freight.icc_year;
     fields[16]=&freight.reefer_year;fields[17]=&freight.steamwagon_year;fields[18]=&freight.motor_year;fields[19]=&freight.markup;
     fields[20]=&freight.rail_name;fields[21]=&freight.rail2_name;fields[22]=&freight.motor_name;fields[23]=&freight.river_closed;
-    fields[24]=&freight.canal_closed;fields[25]=&freight.gas;fields[26]=&freight.epizootic;fields[27]=&freight.paved_year;
+    fields[24]=&freight.canal_closed;fields[25]=&freight.gas;fields[26]=&freight.epizootic;fields[27]=&freight.paved_year;fields[28]=&freight.horses;
     for (n=0;n<FREIGHTNUMS;n++) {
         if (writing) { nums[n]=*fields[n]; } else { *fields[n]=nums[n]; }
     }
@@ -579,15 +579,14 @@ void write_town(void* file,char* line) {
         r=&town.who[n];
         text_add(line,"RESIDENT");line_int(line,r->used);
         if (r->used) {
-            line_int(line,r->name);line_int(line,r->family);line_int(line,r->job);line_int(line,r->party);line_int(line,r->spouse);
+            line_int(line,r->name);line_int(line,r->family);line_int(line,r->job);line_int(line,r->spouse);
             line_int(line,r->father);line_int(line,r->mother);line_int(line,r->foe);line_int(line,r->pal);line_int(line,r->bond);
             line_int(line,r->money);line_int(line,r->owes);line_int(line,r->due);write_person(line,&r->person);
         }
         write_line(file,line);
     }
-    write_ints(file,line,"COUNCIL",town.council,COUNCIL);write_ints(file,line,"LAWS",town.laws,LAWCOUNT);
-    text_add(line,"TOWNHALL");line_int(line,town.mayor);line_int(line,town.standing);line_int(line,town.running);line_int(line,town.party);
-    line_int(line,town.spent);line_int(line,town.terms);line_int(line,town.log_count);write_line(file,line);
+    write_ints(file,line,"LAWS",town.laws,LAWCOUNT);
+    text_add(line,"TOWNHALL");line_int(line,town.mayor);line_int(line,town.standing);line_int(line,town.asked);line_int(line,town.law_year);line_int(line,town.log_count);write_line(file,line);
     for (n=0;n<town.log_count;n++) {
         struct town_line *said=&town.log[(town.log_first+n)%TOWNLOG];
         text_add(line,"SAID");line_int(line,said->year);line_int(line,(int)said->color);text_add(line," ");text_add(line,said->text);write_line(file,line);
@@ -624,7 +623,7 @@ void write_world(void* file,char* line) {
     write_rows(file,line,"CRIMES",(const int*)world.crime,sizeof(struct crime)/sizeof(int),CRIMES);
     write_rows(file,line,"RUMORS",(const int*)world.rumor,sizeof(struct rumor)/sizeof(int),RUMORS);
     write_rows(file,line,"CLUBS",(const int*)world.club,sizeof(struct club)/sizeof(int),CLUBS);
-    write_ints(file,line,"WILDNOW",world.wild.now,WILDS);write_ints(file,line,"WILDRULE",world.wild.rule,WILDS);write_ints(file,line,"WILDGONE",world.wild.gone,WILDS);
+    write_ints(file,line,"WILDNOW",world.wild.now,WILDS);write_ints(file,line,"WILDRULE",world.wild.rule,WILDS);write_ints(file,line,"WILDGONE",world.wild.gone,WILDS);write_ints(file,line,"WILDBAG",world.wild.bag,WILDS);
     for (n=0;n<WILDS;n++) { write_ints(file,line,"WILDPAST",world.wild.past[n],WILDYEARS); }
     for (n=0;n<DIGROWS;n++) { write_ints(file,line,"GROUNDROW",world.digs.ground[n],DIGCOLS); }
     text_add(line,"DIGS");line_int(line,world.digs.picks);line_int(line,world.digs.bird);line_int(line,world.digs.found);line_int(line,world.digs.caved);line_int(line,world.digs.deepest);line_int(line,world.digs.door);write_line(file,line);
@@ -855,7 +854,7 @@ int write_save(struct game* game,const char* path) {
     line_int(line,life.last_outing);line_int(line,life.last_supper);line_int(line,life.generation);line_int(line,life.heir);
     line_int(line,life.other_parent[0]);line_int(line,life.other_parent[1]);line_int(line,roster.pass_year);
     line_int(line,life.other_gene[0]);line_int(line,life.other_gene[1]);
-    line_int(line,life.other_hidden[0]);line_int(line,life.other_hidden[1]);line_int(line,life.other_man);line_int(line,life.farm_from);
+    line_int(line,life.other_hidden[0]);line_int(line,life.other_hidden[1]);line_int(line,life.other_man);line_int(line,life.farm_from);line_int(line,life.roomers);line_int(line,life.asked_in);line_int(line,life.dad_hand);line_int(line,life.social_year);
     write_person(line,&life.self);write_person(line,&life.applicant);write_line(file,line);
     text_add(line,"ELDERS");write_person(line,&life.parent[0]);write_person(line,&life.parent[1]);
     write_person(line,&life.uncle);write_person(line,&life.wife);write_line(file,line);
@@ -1080,6 +1079,7 @@ void read_freight(struct reader* reader) {
     /* so a broken save can't point off the end of a table */
     freight.how=keep_between(freight.how,0,SHIPROUTE+ROUTES-1);
     freight.team=keep_between(freight.team,0,TEAMS-1);
+    freight.horses=keep_between(freight.horses,0,HORSEMOST);
     freight.markup=keep_between(freight.markup,100,200);
     freight.rail_name=keep_between(freight.rail_name,0,RAILNAMES*RAILNAMES-1);
     freight.rail2_name=keep_between(freight.rail2_name,0,RAILNAMES*RAILNAMES-1);
@@ -1287,7 +1287,7 @@ void read_story(struct reader* r,int year,int version) {
         for (i=0;i<PENS;i++) {
             life.animal[i]=read_int(r);life.age[i]=read_int(r);life.pen_name[i]=read_under(r,PENNAMES);life.pen_female[i]=read_under(r,2);life.pen_due[i]=read_under(r,5);
             life.pen_seed[i].side[0]=read_under(r,SEEDMASK+1);life.pen_seed[i].side[1]=read_under(r,SEEDMASK+1);life.pen_mate[i].side[0]=read_under(r,SEEDMASK+1);life.pen_mate[i].side[1]=read_under(r,SEEDMASK+1);
-            if (life.animal[i]<0||life.animal[i]>4||life.age[i]<0||life.age[i]>500) { r->broken=1;life.animal[i]=0; }
+            if (life.animal[i]<0||life.animal[i]>ANIMALMOST||life.age[i]<0||life.age[i]>500) { r->broken=1;life.animal[i]=0; }
         }
         life.ribbons=read_int(r);life.fair_year=read_int(r);
         if (life.meat<0||life.meat>100||life.sold<0||life.sold>100000||life.carry<-60||life.carry>30) { r->broken=1; }
@@ -1306,7 +1306,7 @@ void read_story(struct reader* r,int year,int version) {
     life.last_outing=read_int(r);life.last_supper=read_int(r);life.generation=read_int(r);life.heir=read_int(r);
     life.other_parent[0]=read_int(r);life.other_parent[1]=read_int(r);roster.pass_year=read_int(r);
     life.other_gene[0]=read_int(r);life.other_gene[1]=read_int(r);
-    life.other_hidden[0]=read_int(r);life.other_hidden[1]=read_int(r);life.other_man=read_int(r);life.farm_from=read_int(r);
+    life.other_hidden[0]=read_int(r);life.other_hidden[1]=read_int(r);life.other_man=read_int(r);life.farm_from=read_int(r);life.roomers=read_under(r,4);life.asked_in=read_int(r);life.dad_hand=read_int(r);life.social_year=read_int(r);
     if (life.other_hidden[0]<0||life.other_hidden[0]>MASKGENE||life.other_hidden[1]<0||life.other_hidden[1]>MASKGENE) { r->broken=1; }
     if (life.pending<NOPERSON||life.pending>=LOCALS||life.trust<0||life.trust>5||
         life.heir<NOPERSON||life.heir>=KIDNAMES||life.generation<0||life.generation>10||life.other_gene[0]<0||life.other_gene[0]>MASKGENE||life.other_gene[1]<0||life.other_gene[1]>MASKGENE||
@@ -1363,7 +1363,7 @@ void read_world(struct reader* r) {
     read_rows(r,"CRIMES",(int*)world.crime,sizeof(struct crime)/sizeof(int),CRIMES);
     read_rows(r,"RUMORS",(int*)world.rumor,sizeof(struct rumor)/sizeof(int),RUMORS);
     read_rows(r,"CLUBS",(int*)world.club,sizeof(struct club)/sizeof(int),CLUBS);
-    read_ints(r,"WILDNOW",world.wild.now,WILDS);read_ints(r,"WILDRULE",world.wild.rule,WILDS);read_ints(r,"WILDGONE",world.wild.gone,WILDS);
+    read_ints(r,"WILDNOW",world.wild.now,WILDS);read_ints(r,"WILDRULE",world.wild.rule,WILDS);read_ints(r,"WILDGONE",world.wild.gone,WILDS);read_ints(r,"WILDBAG",world.wild.bag,WILDS);
     for (n=0;n<WILDS&&!r->broken;n++) { read_ints(r,"WILDPAST",world.wild.past[n],WILDYEARS); }
     for (n=0;n<DIGROWS&&!r->broken;n++) { read_ints(r,"GROUNDROW",world.digs.ground[n],DIGCOLS); }
     expect(r,"DIGS");world.digs.picks=read_int(r);world.digs.bird=read_int(r);world.digs.found=read_int(r);world.digs.caved=read_int(r);world.digs.deepest=read_int(r);world.digs.door=read_int(r);
@@ -1411,14 +1411,12 @@ void read_town(struct reader* r,int year) {
         p=&town.who[n];
         expect(r,"RESIDENT");p->used=read_under(r,2);
         if (!p->used) { continue; }
-        p->name=read_under(r,TOWNNAMES);p->family=read_under(r,SURNAMES);p->job=read_under(r,WORKCOUNT);p->party=read_under(r,PARTIES);p->spouse=read_spot(r,NOBODY);
+        p->name=read_under(r,TOWNNAMES);p->family=read_under(r,SURNAMES);p->job=read_under(r,WORKCOUNT);p->spouse=read_spot(r,NOBODY);
         p->father=read_spot(r,NOBODY);p->mother=read_spot(r,NOBODY);p->foe=read_spot(r,NOBODY);p->pal=read_spot(r,NOBODY);p->bond=read_under(r,6);
         p->money=read_int(r);p->owes=read_int(r);p->due=read_int(r);read_person(r,&p->person,year);
     }
-    read_ints(r,"COUNCIL",town.council,COUNCIL);read_ints(r,"LAWS",town.laws,LAWCOUNT);
-    for (n=0;n<COUNCIL;n++) { if (town.council[n]<NOBODY||town.council[n]>=TOWNSPOTS) { r->broken=1;town.council[n]=NOBODY; } }
-    expect(r,"TOWNHALL");town.mayor=read_spot(r,TOWNYOU);town.standing=read_under(r,101);town.running=read_under(r,2);town.party=read_under(r,PARTIES);
-    town.spent=read_int(r);town.terms=read_int(r);count=read_int(r);
+    read_ints(r,"LAWS",town.laws,LAWCOUNT);
+    expect(r,"TOWNHALL");town.mayor=read_spot(r,TOWNYOU);town.standing=read_under(r,101);town.asked=read_int(r);town.law_year=read_int(r);count=read_int(r);
     if (count<0||count>TOWNLOG) { r->broken=1;count=0; }
     for (n=0;n<count&&!r->broken;n++) {
         expect(r,"SAID");town.log[n].year=read_int(r);town.log[n].color=(unsigned int)read_int(r);read_rest(r,town.log[n].text,TOWNLOGLEN);
@@ -1571,12 +1569,12 @@ int read_save(struct game* game,const char* path) {
     read_ints(&reader,"STOCK",game->items.in_stock,ITEMCOUNT);
     read_ints(&reader,"OWNED",game->items.owned,ITEMCOUNT);
 
-    /* new_game already made the first 4 crops in one block, so those get filled in. Crops after that get made one at a time */
+    /* new_game already made the first crops in one block, so those get filled in. Crops after that get made one at a time */
     expect(&reader,"CROPS");
     count=read_int(&reader);
-    if (count<4||count>MAXCROPS) { reader.broken=1; }
+    if (count<FIRSTCROPS||count>MAXCROPS) { reader.broken=1; }
     for (crop_n=0;crop_n<count&&!reader.broken;crop_n++) {
-        if (crop_n<4) {
+        if (crop_n<FIRSTCROPS) {
             crop=crop_at(game->crops,crop_n);
         } else {
             crop=(struct crop*)mem_alloc(sizeof(struct crop));

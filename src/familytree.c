@@ -6,40 +6,34 @@ You & family: everybody you're related to on one tree. Click somebody to see who
 they come through town now and then. You can hire one who's in town and wants the job.
 */
 
-#define TREEYOU 2
-#define TREEWIFE 3
-#define TREEPA 4
-#define TREEMA 5
-#define TREECOUSIN 6
-#define TREEWORKERS (TREECOUSIN+COUSINS)
-#define TREETRAITS (TREEWORKERS+1)
-#define TREEBOOK (TREETRAITS+1)
-#define TREEOTHER (TREEBOOK+1)
-#define TREEKID (TREEOTHER+LOCALS)
+#define TREEWORKERS 2
+#define TREETRAITS 3
+#define TREEBOOK 4
+#define TREEMORE 5                    /* cousins who aren't on the tree */
+#define TREEOTHER (TREEMORE+COUSINS)  /* kids in town with somebody else */
+#define TREEFIRST (TREEOTHER+LOCALS)
 
 /* where a cousin lives and what they're like */
 #define COUSINLIVES 10
 const char* cousin_lives[COUSINLIVES]={
-    "They run a ferry with one oar and a lot of opinions.",
-    "They work in a tannery and nobody sits next to them at church.",
-    "They've started four businesses. The last one was hats for cows.",
-    "They keep bees and talk to them.",
-    "They play the fiddle at weddings, invited or not.",
-    "They were going to be a preacher until they met the other preachers.",
-    "They're the best shot in the family and they'll tell you about it.",
-    "They haul freight with a mule named Senator.",
-    "They still owe you a dollar from when you were 9.",
-    "They pulled you out of the river when you were kids, and they bring it up a lot."
+    "runs a ferry with one oar and a lot of opinions.",
+    "works in a tannery, and nobody sits close at church.",
+    "started four businesses. The last one was hats for cows.",
+    "keeps bees and talks to them.",
+    "plays the fiddle at weddings, invited or not.",
+    "was going to be a preacher until meeting the other preachers.",
+    "is the best shot in the family and will tell you about it.",
+    "hauls freight with a mule named Senator.",
+    "still owes you a dollar from when you were 9.",
+    "pulled you out of the river when you were kids, and brings it up a lot."
 };
 
 int cousin_hired(const struct cousin* c) { return hand_index(c->id)>=0; }
-int cousin_willing(const struct cousin* c) { return c->bond>=2||pay_steps[labor.pay]>=110||(c->person.mood+c->person.style)%3==0; }
+int cousin_willing(const struct cousin* c) { return !c->person.female&&(c->bond>=2||pay_steps[labor.pay]>=110||(c->person.mood+c->person.style)%3==0); }
 
 void parent_person(struct person* p,int mother) {
     *p=life.parent[mother];p->mood=60;
 }
-int parent_book(int mother) { return mother?kin.who[kin.self].mother:kin.who[kin.self].father; }
-int parent_gone(int mother) { return !kin_alive(parent_book(mother)); }
 
 /* what somebody at the table has to say about whoever you're courting */
 #define KINLINES 10
@@ -84,7 +78,7 @@ int can_court(struct game* g,const struct cousin* c) {
 void court_cousin(struct game* g,struct cousin* c,int* ans) {
     char t[300];
     house.evening=4;
-    if (ask_cousin(g,(int)(c-life.cousins),t)) { text_add(t," -4% next harvest.");town_result(t);family_says(g,ans); }
+    if (ask_cousin(g,(int)(c-life.cousins),t)) { text_add(t," You were gone all day, so 4% less grows.");town_result(t);family_says(g,ans); }
     else { town_result(t); }
 }
 
@@ -102,26 +96,26 @@ void meet_cousin(struct game* g,struct cousin* c,int* ans) {
     int court=0;
     char t[500],name[24],wage[90];
     name[0]='\0';add_hand_name(name,c->id);
-    copy_string(t,cousin_lives[(c->id+c->person.style)%COUSINLIVES]);
-    if (cousin_hired(c)) { text_add(t,"\nThey work for you. Visit them under Workers."); }
+    copy_string(t,c->person.female?"She ":"He ");text_add(t,cousin_lives[(c->id+c->person.style)%COUSINLIVES]);
+    if (cousin_hired(c)) { text_add(t,c->person.female?"\nShe works for you. Visit her under Workers.":"\nHe works for you. Visit him under Workers."); }
     else if (here) {
-        text_add(t,"\nThey're at the boarding house in town this year.\n");
-        text_add(t,willing?"\"I could use the work. And you could use the help, I saw your fence.\"":"\"Work for you? We'd fight by Tuesday. Maybe if we knew each other better, or if you paid better.\"");
-        if (!house.evening&&g->year<g->last_year) { supper=n+1;choices[n]="Have supper together";notes[n++]="Takes this season's evening. +2 bond."; }
-        if (can_court(g,c)) { court=n+1;choices[n]="Ask to court her";notes[n++]="Takes the day. -4% next harvest."; }
+        text_add(t,c->person.female?"\nShe's at the boarding house in town this year.\n":"\nHe's at the boarding house in town this year.\n");
+        text_add(t,c->person.female?"\"I came to see the family, and to look at the hats. I'm not here to dig.\"":willing?"\"I could use the work. And you could use the help, I saw your fence.\"":"\"Work for you? We'd fight by Tuesday. Maybe if we knew each other better, or if you paid better.\"");
+        if (!house.evening&&g->year<g->last_year) { supper=n+1;choices[n]="Have supper together";notes[n++]="+2 bond. A day off the farm, so 4% less grows."; }
+        if (can_court(g,c)) { court=n+1;choices[n]="Ask to court her";notes[n++]="A day off the farm, so 4% less grows."; }
         if (willing&&crew_space()&&g->year<g->last_year) {
             copy_string(wage,"Wage ");text_add_wage(wage,pay_rate());text_add(wage," per year, starting next harvest.");
             hire=n+1;choices[n]="Hire them";notes[n++]=wage;
         } else if (willing) { text_add(t,"\nYou don't have room for another worker."); }
     } else {
-        text_add(t,"\nThey live a few days away. A letter might get them to visit next year.");
-        if (c->wrote==g->year) { text_add(t,"\nYou wrote to them this year."); }
-        else { letter=n+1;choices[n]="Write a letter $1";notes[n++]="They probably visit next year. +1 bond."; }
+        text_add(t,c->person.female?"\nShe lives a few days away. ":"\nHe lives a few days away. ");
+        if (c->wrote==g->year) { text_add(t,"Your letter to ");text_add(t,hand_first_name(c->id,c->person.origin));text_add(t,c->person.female?" is on its way. She'll probably visit next year.":" is on its way. He'll probably visit next year."); }
+        else { text_add(t,c->person.female?"She'll probably visit next year if you write to her.":"He'll probably visit next year if you write to him.");letter=n+1;choices[n]=c->person.female?"Write to her $1":"Write to him $1";notes[n++]="Probably a visit next year. +1 bond."; }
     }
     pick=person_menu(g,&c->person,name,"Cousin","",c->bond,t,choices,notes,n,ans);
     if (pick==supper) {
         house.evening=4;c->bond=smaller(5,c->bond+2);
-        copy_string(t,"Supper with ");text_add(t,name);text_add(t,". You told all the old stories. +2 bond, -4% next harvest.");town_result(t);
+        copy_string(t,"Supper with ");text_add(t,name);text_add(t,". You told all the old stories. +2 bond. A day off the farm, so 4% less grows.");town_result(t);
     } else if (pick==court) {
         court_cousin(g,c,ans);
     } else if (pick==hire) {
@@ -135,107 +129,70 @@ void meet_cousin(struct game* g,struct cousin* c,int* ans) {
 
 void meet_parent(struct game* g,int mother,int* ans) {
     struct person p;
-    const char *choices[1]={ "Back" },*notes[1]={ "Back to the family tree." };
-    char t[300];
+    const char *choices[5]={ "Back" },*notes[5]={ "Back to the family tree." };
+    int n=1,pick,work=0,live=0,leave=0,letter=0,book=parent_book(mother),home=life.roomers&(1<<mother),hired=!mother&&dad_works();
+    char t[500],name[40];
     parent_person(&p,mother);
     t[0]='\0';
     if (life.generation) { text_add(t,mother?"She raised you on this farm.":"He ran this farm before you did."); }
     else { text_add(t,mother?"She told you not to go west and then packed you enough bread for a month.":"He gave you $50 and a handshake when you left. Both were firm."); }
     text_add(t,"\n");
     if (parent_gone(mother)) { text_add(t,mother?"She's gone now.":"He's gone now."); }
-    else { text_add(t,mother?"She writes every Christmas and asks about your socks.":"He writes when the weather is bad, to say he told you so."); }
+    else if (home) { text_add(t,mother?"She lives in your spare room, and helps with whatever she can.":"He lives in your spare room, and helps with whatever he can."); }
+    else if (hired) { text_add(t,"He works for you now. Visit him under Workers."); }
+    else {
+        text_add(t,mother?"She writes every Christmas and asks about your socks.":"He writes when the weather is bad, to say he told you so.");
+        if (farmer_age(g->year)>=18&&g->year<g->last_year) {
+            if (life.asked_in!=g->year) {
+                if (!mother&&crew_space()&&g->year-p.born<PARENTWORKS) { work=n+1;choices[n]="Ask him to work for you";notes[n++]="He gets a worker's pay. He might say no."; }
+                live=n+1;choices[n]=mother?"Ask her to live with you":"Ask him to live with you";notes[n++]="Costs food, and does some of the work. Might say no.";
+            } else { text_add(t,"\nYou already asked one of your parents to move in or work for you this year. Try again next year."); }
+            if (kin_at(book)->bond<5) { letter=n+1;choices[n]=mother?"Write to her $1":"Write to him $1";notes[n++]="+1 bond. The more they like you, the more likely they come."; }
+        }
+    }
+    if (home) { leave=n+1;choices[n]=mother?"Ask her to move out":"Ask him to move out";notes[n++]="-2 bond."; }
     text_add(t,"\nYou got half of what you look like from each of your parents.");
-    person_menu(g,&p,mother?"Your mother":"Your father",mother?"Mother":"Father","",-1,t,choices,notes,1,ans);
+    name[0]='\0';kin_full(name,book);
+    pick=person_menu(g,&p,name,mother?"Your mother":"Your father","",parent_gone(mother)?-1:kin_at(book)->bond,t,choices,notes,n,ans);
+    if (pick==1) { return; }
+    if (pick==work||pick==live) {
+        life.asked_in=g->year;
+        if (rand_range(1,100)>parent_says(mother,pick==work,g->year)) { town_result(pick==work?"He says he already has a job, and it doesn't involve you telling him what to do.":mother?"She says she has her own kitchen, and it's bigger than yours.":"He says he has his own roof, and it leaks less than yours."); }
+        else if (pick==work) { hire_dad(g);town_result("Your father works for you now. First wages due next harvest."); }
+        else { outcome_start("Room for one more","Room for one more",'*',GOLD,mother?"Ask her to live with you":"Ask him to live with you");parent_moves_in(g,mother,t);outcome_say(t);outcome_show(ans); }
+    } else if (pick==leave) {
+        life.roomers&=~(1<<mother);kin_bond(book,-2);town_result(mother?"Your mother packed her chair and left. It was a quiet afternoon.":"Your father packed his chair and left. It was a quiet afternoon.");
+    } else if (pick==letter&&town_spend(g,1,JOBSHOPKEEPERS)) { kin_bond(book,1);town_result(mother?"You wrote to your mother. +1 bond.":"You wrote to your father. +1 bond."); }
 }
 
-/* names in a box this wide. The letters scoot together when it's a long one */
-void draw_fitted(int x,int y,int wide,const char* text,unsigned int color) {
-    int n,count=(int)my_strlen(text),step=8;
-    char one[2];
-    one[1]='\0';
-    while (step>6&&count*step>wide) { step--; }
-    for (n=0;n<count&&(n+1)*step<=wide+1;n++) { one[0]=text[n];gfx_draw_raw(x+n*step,y,one,color); }
-}
-void draw_middle(int x,int y,int wide,const char* text,unsigned int color) { draw_fitted(x+bigger(wide-8*(int)my_strlen(text),0)/2,y,wide,text,color); }
-
-/* one person on the tree. The box fits a face, both names and a line under them */
-#define TREEWIDE 116
-void tree_person(int x,int y,const struct person* p,int year,const char* name,const char* last,const char* under,unsigned int color,int code,int gone) {
-    gfx_rect_fill(x,y,TREEWIDE,88,NAVY);gfx_rect(x,y,TREEWIDE,88,color);
-    portrait(x+32,y+2,3,p,year,-1);
-    draw_middle(x+3,y+60,TREEWIDE-6,name,gone?GRAY:WHITE);draw_middle(x+3,y+69,TREEWIDE-6,last,gone?GRAY:WHITE);
-    draw_middle(x+3,y+78,TREEWIDE-6,under,color);
-    add_hitbox(x,y,TREEWIDE,88,code);
-}
-/* somebody's last name, or nothing when they aren't in the book yet */
-const char* last_name(int book) { return book?surnames[kin.who[book].last]:""; }
+/* cousins from too far away to fit on the tree still have a button under it */
+int cousin_missing(int i) { return tree_find(life.cousins[i].book)<0; }
 
 void gui_family_tree(struct game* g) {
-    struct person p;
-    char name[40],under[40];
-    int i,n,x,y,kids=0,home=0,step;
+    char name[60];
+    int i,count=0,at=0,wide;
     ui_screen("You & family",GOLD);
-    /* your father and mother */
-    for (i=0;i<2;i++) {
-        parent_person(&p,i);n=parent_gone(i);
-        copy_string(under,i?"Mother, ":"Father, ");if (n) { text_add(under,"gone"); } else { text_add_int(under,g->year-p.born); }
-        tree_person(146+i*132,62,&p,n&&kin_at(parent_book(i))->died?kin_at(parent_book(i))->died:g->year,kin_at(parent_book(i))->name,last_name(parent_book(i)),under,n?GRAY:WHITE,TREEPA+i,n);
-    }
-    gfx_hline(262,277,105,GOLD);gfx_vline(270,105,166,GOLD);
-    /* the two of them were family before they were married, so the line goes all the way around */
-    if (kin_steps(parent_book(0),parent_book(1),&i,&n)) { gfx_hline(204,336,56,GOLD);gfx_vline(204,56,62,GOLD);gfx_vline(336,56,62,GOLD); }
-    /* your father's brother had kids too */
-    gfx_hline(270,526,158,GOLD);gfx_vline(526,158,166,GOLD);
-    gfx_draw_raw(420,70,"Aunts, uncles and their kids",GRAY);
-    gfx_draw_raw(420,86,"Green cousins are in town and you can",GRAY);gfx_draw_raw(420,98,"talk to them about a job.",GRAY);
-    /* you and your wife */
-    copy_string(under,"You, ");text_add_int(under,farmer_age(g->year));
-    tree_person(house.bond?146:212,166,&life.self,g->year,kin_at(kin.self)->name,last_name(kin.self),under,GOLD,TREEYOU,0);
-    if (house.bond) {
-        gfx_hline(262,277,209,house.married?RED:GRAY);
-        copy_string(under,house.married?"Wife":"Courting");
-        tree_person(278,166,&life.town[house.partner].person,g->year,local_name(house.partner),last_name(life.town[house.partner].book),under,RED,TREEWIFE,0);
-    }
-    gfx_vline(526,166,172,GOLD);
+    for (i=0;i<COUSINS;i++) { count+=cousin_missing(i); }
+    for (i=0;i<LOCALS;i++) { count+=life.town[i].support_start!=0; }
+    wide=smaller(182,(748-6*(count-1))/bigger(count,1));
     for (i=0;i<COUSINS;i++) {
         struct cousin* c=&life.cousins[i];
-        int here=c->here==g->year,hired=cousin_hired(c);
-        x=412+(i%2)*124+(i%2)*4;x=(i<2)?412+i*124:412+(i-2)*124;y=172+(i/2)*92;
-        name[0]='\0';add_hand_name(name,c->id);
-        tree_person(x,y,&c->person,g->year,name,last_name(c->book),hired?"Works for you":here?"In town!":"Far away",hired?CYAN:here?GREEN:GRAY,TREECOUSIN+i,0);
+        if (!cousin_missing(i)) { continue; }
+        name[0]='\0';add_hand_name(name,c->id);if (wide>170) { text_add(name,cousin_hired(c)?", worker":c->here==g->year?", in town":", cousin"); }
+        name[(wide-36)/8]='\0';
+        add_button(26+at++*(wide+6),474,wide,26,name,TREEMORE+i,0,c->here==g->year);
     }
-    /* kids */
-    for (i=0;i<labor.kid_count;i++) { kids++;if (labor.kids[i].status!=KIDGONE) { home++; } }
-    y=366;step=kids?smaller(112,740/kids):61; /* the fewer there are the more room they get */
-    if (kids) { gfx_vline(270,house.married?209:252,y-8,GOLD);gfx_hline(UILEFT+20,UILEFT+20+(kids-1)*step,y-8,GOLD); }
-    else { gfx_draw_raw(UILEFT,y+20,house.married?"No kids yet.":"No kids yet. Meet somebody in Town first.",GRAY); }
-    n=0;
-    for (i=0;i<labor.kid_count;i++) {
-        struct kid* k=&labor.kids[i];
-        x=UILEFT+i*step;
-        gfx_vline(x+20,y-8,y,GOLD);
-        gfx_rect_fill(x,y,step-4,76,NAVY);gfx_rect(x,y,step-4,76,k->status==KIDGONE?GRAY:WHITE);
-        portrait(x+(step-4-34)/2,y+3,2,&k->person,g->year,-1);
-        draw_middle(x+2,y+43,step-8,kid_names[k->name],WHITE);draw_middle(x+2,y+53,step-8,last_name(k->book?k->book:kin.self),WHITE);
-        under[0]='\0';
-        if (k->status==KIDGONE) { text_add(under,"Moved"); } else if (k->status==KIDCOLLEGE) { text_add(under,"School"); } else if (k->status==KIDWAR) { text_add(under,"At war"); } else { text_add_int(under,kid_age(k,g->year)); }
-        gfx_draw_raw(x+(step-4-8*(int)my_strlen(under))/2,y+64,under,GRAY);
-        if (k->status!=KIDGONE) { add_hitbox(x,y,step-4,76,TREEKID+n);n++; }
-    }
-    /* kids in town with somebody else */
-    x=UILEFT;
     for (i=0;i<LOCALS;i++) {
-        struct contact* c=&life.town[i];
-        if (!c->support_start) { continue; }
-        copy_string(name,kid_names[c->child_name]);text_add(name," / ");text_add(name,local_name(i));
-        add_button(x,456,200,32,name,TREEOTHER+i,0,0);x+=210;
+        if (!life.town[i].support_start) { continue; }
+        copy_string(name,kid_names[life.town[i].child_name]);text_add(name,", ");text_add(name,local_name(i));name[(wide-36)/8]='\0';
+        add_button(26+at++*(wide+6),474,wide,26,name,TREEOTHER+i,0,0);
     }
-    gfx_draw_raw(UILEFT,500,town_note,CYAN);
+    gfx_draw_raw(UILEFT,505,town_note[0]?town_note:"Cousins with a green box are in town, and you can talk to them about a job.",town_note[0]?CYAN:GRAY);
     add_button(UILEFT,520,180,32,"Back",1,0,0);
     add_button(UILEFT+190,520,180,32,"Workers",TREEWORKERS,0,0);
     add_button(UILEFT+380,520,180,32,"Family traits",TREETRAITS,0,0);
     add_button(UILEFT+570,520,170,32,"Family book",TREEBOOK,0,0);
-    ui_hint("Click somebody to see who they are. The gold lines are family.");
+    ui_hint("Click somebody to see who they are, talk to them, or see their own family tree.");
 }
 
 /* ─── what runs in the family ───────────────────────────────────── */
@@ -284,7 +241,7 @@ void family_traits(struct game* g,int* ans) {
         }
         print_text("\n");
     }
-    if (gfx_present()) {
+    if (gfx_ready()) {
         ui_screen("What runs in the family",GOLD);
         for (n=0;n<count;n++) {
             x=170+n*50;
@@ -327,42 +284,57 @@ void farmer_profile(struct game* g,int* ans);
 
 void family_book(struct game* g,int* ans);
 void family_menu(struct game* g,int* ans) {
-    int i,n,pick,most;
+    int i,n,pick,key,row;
     char t[200];
     town_note[0]='\0';
     for (;;) {
+        kin_sync(g->year);tree_of_kin(kin.self,g->year);
+        /* somebody you're courting, and kids the book has no room for */
+        if (house.bond&&!house.married) {
+            struct contact *c=&life.town[house.partner];
+            tree_add(c->book?c->book:-KEYPERSON,2,151,&c->person,local_name(house.partner),"",0,0,0);
+        }
+        for (i=0;i<labor.kid_count;i++) { if (!labor.kids[i].book) { tree_add(-KEYKID-i,3,20+i,&labor.kids[i].person,kid_names[labor.kids[i].name],"",0,kin.self,0); } }
         gui_basic_utils(g->money,g->year);
-        if (gfx_present()) { gui_family_tree(g); }
-        n=0;for (i=0;i<labor.kid_count;i++) { if (labor.kids[i].status!=KIDGONE) { n++; } }
-        most=TREEKID+n-1;
-        t[0]='\0';text_add(t,"\n=== You & family ===\n1-Back\n2-You\n");
-        if (house.bond) { text_add(t,"3-");text_add(t,local_name(house.partner));text_add(t,house.married?", your wife\n":", courting\n"); }
-        text_add(t,"4-Your father\n5-Your mother\n");print_text(t);
+        if (gfx_ready()) { gui_family_tree(g); }
+        t[0]='\0';text_add(t,"\n=== You & family ===\n1-Back\n");text_add_int(t,TREEWORKERS);text_add(t,"-Workers\n");
+        text_add_int(t,TREETRAITS);text_add(t,"-Family traits\n");text_add_int(t,TREEBOOK);text_add(t,"-Family book\n");print_text(t);
         for (i=0;i<COUSINS;i++) {
-            t[0]='\0';text_add_int(t,TREECOUSIN+i);text_add(t,"-Cousin ");add_hand_name(t,life.cousins[i].id);
+            if (!cousin_missing(i)) { continue; }
+            t[0]='\0';text_add_int(t,TREEMORE+i);text_add(t,"-Cousin ");add_hand_name(t,life.cousins[i].id);
             text_add(t,cousin_hired(&life.cousins[i])?", works for you\n":life.cousins[i].here==g->year?", in town\n":", far away\n");print_text(t);
         }
-        print_int(TREEWORKERS);print_text("-Workers\n");print_int(TREETRAITS);print_text("-Family traits\n");print_int(TREEBOOK);print_text("-Family book\n");
         for (i=0;i<LOCALS;i++) { if (life.town[i].support_start) { print_int(TREEOTHER+i);print_text("-");print_text(kid_names[life.town[i].child_name]);print_text(", in town\n"); } }
-        for (i=0,n=0;i<labor.kid_count;i++) { if (labor.kids[i].status!=KIDGONE) { print_int(TREEKID+n);print_text("-");print_text(kid_names[labor.kids[i].name]);print_text("\n");n++; } }
-        pick=wait_for_pick("Who? ",most,ans);
+        tree_draw(TREEFIRST,g->year);
+        pick=wait_for_pick("Who? ",TREEFIRST+tree_count-1,ans);*ans=0;
         town_note[0]='\0';
         if (pick==1) { return; }
-        if (pick==TREEYOU) { farmer_profile(g,ans); }
-        else if (pick==TREEWIFE) { if (house.bond) { household_detail(g,ans); } }
-        else if (pick==TREEPA||pick==TREEMA) { meet_parent(g,pick==TREEMA,ans); }
-        else if (pick<TREEWORKERS) { meet_cousin(g,&life.cousins[pick-TREECOUSIN],ans); }
-        else if (pick==TREEWORKERS) { hiring_menu(g,ans); }
+        if (pick==TREEWORKERS) { hiring_menu(g,ans); }
         else if (pick==TREETRAITS) { family_traits(g,ans); }
         else if (pick==TREEBOOK) { family_book(g,ans); }
-        else if (pick<TREEKID) {
+        else if (pick<TREEOTHER) { meet_cousin(g,&life.cousins[pick-TREEMORE],ans); }
+        else if (pick<TREEFIRST) {
             struct contact* c=&life.town[pick-TREEOTHER];
             const char *choices[1]={ "Back" },*notes[1]={ "Back to the family tree." };
             if (c->support_start) {
                 person_menu(g,&c->child,kid_names[c->child_name],c->child.female?"Daughter":"Son","Lives away",-1,
                     g->year-c->support_start>=18?"Grown and living away.":c->pay_support?"Lives with their mother in town. Support continues until 18.":"Lives with their mother in town.",choices,notes,1,ans);
             }
-        } else { t[0]='\0';if (visit_member(g,roster.count+pick-TREEKID,ans,t)) { town_result(t); } }
+        } else {
+            key=tree[pick-TREEFIRST].key;
+            for (i=0,n=0,row=-1;i<labor.kid_count;i++) {
+                if (labor.kids[i].status==KIDGONE) { continue; }
+                if ((key>0&&labor.kids[i].book==key)||key==-KEYKID-i) { row=n; }
+                n++;
+            }
+            if (key==kin.self) { farmer_profile(g,ans); }
+            else if (house.bond&&(key==-KEYPERSON||key==life.town[house.partner].book)) { household_detail(g,ans); }
+            else if (key==parent_book(0)||key==parent_book(1)) { meet_parent(g,key==parent_book(1),ans); }
+            else if (key>0&&cousin_of_book(key)>=0) { meet_cousin(g,&life.cousins[cousin_of_book(key)],ans); }
+            else if (row>=0) { t[0]='\0';if (visit_member(g,roster.count+row,ans,t)) { town_result(t); } }
+            else if (key>0) { kin_open(g,key,ans); }
+        }
+        *ans=0;
     }
 }
 

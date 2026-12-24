@@ -10,7 +10,7 @@ Spend one outing each season. Advance using the lower right button and plant at 
 Autosaves and manual save slots replay the year from its start.
 
 - **Town** has something on every season, like a dance, a picnic or skating. That's where you meet someone. It also has:
-  - The town hall. Laws get voted on, there's an election every 4 years, and you can run for mayor.
+  - The town hall. The mayor makes the rules, and some of them are about cats.
   - About 35 people with their own families, jobs, friends and feuds, and a book of everything they did.
   - Who lives here: a chart of where the town's families are from since 1750.
   - Your barn. Hold crops back to sell later, and pick which plants to save seeds from.
@@ -49,7 +49,7 @@ Autosaves and manual save slots replay the year from its start.
 - **More** has a Futures Market for selling goods ahead of time or betting on their price, and for buying shares.
 - In Nation, **Supply & demand** shows who makes and who uses every good, what it costs around the country, and the trade
   with Cuba, Canada, Mexico and Europe. The tariff, an embargo or a war changes what crosses the border.
-- While it's still Native land around the farm, Ojibwe or Lakota visitors might stop by. You need a translator, or luck.
+- While it's still Indian land around the farm, Ojibwe or Lakota visitors might stop by. You need a translator, or luck.
 - **More** opens Nation, weather and other reports. In History select a line marked > to read the original event.
 - **Just Watch** follows the world and markets without managing a household.
 During an event, the same tab shows the full roster and highlights the person involved. Press Esc to return.
@@ -280,14 +280,14 @@ so it usually stays close to history without being the same every time.
 
 - The map has a square for every state there is by 1912, and one for South California, which stays part of California
 unless Congress cuts it off. Each one has an owner (the US, France, Spain, Mexico, Britain, the
-Oregon Country, the Texas Republic, the Confederate States and a few more) and, if it's American, it's Native land, a
+Oregon Country, the Texas Republic, the Confederate States and a few more) and, if it's American, it's Indian land, a
 Territory or a State. Territories organize and join a few years earlier or later than they really did, and a state can come
 in free or with slavery.
 - On the screen the map has the real shape of the country, drawn like the graphs: points joined by straight lines, and
 the shapes filled in. It's one piece of green land on the sea, with the Great Lakes, Canada (in three parts that can have
 different owners: Ontario and the West, Quebec, and the Maritimes) and Mexico. A thin black line
 shows up only where one country meets another, so new lines appear when part of the country breaks off. A dashed line
-shows where the states end, Native land is darker green, slave land has stripes, and the fighting has a red line around
+shows where the states end, Indian land is darker green, slave land has stripes, and the fighting has a red line around
 it. The lines between the states are off to start; 8-State Lines on the Nation screen shows or hides them, and the
 provinces of Canada and the states of Mexico too, whoever has them. The weather map colors those with the rain of the
 part of the US next door. The Oregon
@@ -439,7 +439,10 @@ Every year each of the 8 parts of the country gets its own rain, and the Pacific
 - The town builds big things (`src/works.c`), digs a mine (`src/minetown.c`), keeps too many cats (`src/pets.c`), gets robbed by people it knows (`src/outlaws.c`), and once in a while somebody in it doesn't get older (`src/night.c`). The mayor puts up signs about it (`src/orders.c`).
 - Stories go on for years (`src/tales.c`). Every step is a row in `src/talebook1.c` to `src/talebook11.c`, with real people and shops in it,
   and what you pick decides which one comes back later. The town has them without you too, starting in 1750.
-- Votes on the council follow what people are like, and kids can get a feud from their parents.
+- Kids can get a feud from their parents.
+- Click on anybody and look at their family tree (`src/kintree.c`). Your parents get old, and once in a while they move in or ask you for work (`src/parents.c`).
+- F11 fills the whole screen (`src/gfxview.c`).
+- Farm animals has your horses, and 28 kinds of animals that shouldn't be on a farm. Gypsies camp by the creek some years.
 - Some men have a mustache worth looking at, by year and where they're from (`stache_of` in `src/portraits.c`).
 - Once in a while you get to invent a car that runs on propane (`src/propane.c`).
 - Weddings and funerals are places to go. Everybody there knows something. `src/kinevents.c` has those and 48 kinds of

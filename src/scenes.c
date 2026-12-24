@@ -185,7 +185,7 @@ const char* sprite_rows[SPRITES][SPRITEROWS]={
 };
 
 struct scene { const char* name;int back;int things[SCENETHINGS*3]; }; /* things are what, x and y */
-#define SCENECOUNT 368
+#define SCENECOUNT 373
 const struct scene scene_table[SCENECOUNT]={
     { "Something for the wall",SCENEDAY, { SPRSIGN,4,10,SPRMAN,18,14 } },
     { "A man with a homemade badge",SCENEROAD, { SPRMAN,4,14,SPRFENCE,13,17,SPRSIGN,21,4 } },
@@ -229,6 +229,7 @@ const struct scene scene_table[SCENECOUNT]={
     { "County Fair",SCENEDAY, { SPRTENT,2,13,SPRTENT,17,13 } },
     { "Tax Collector",SCENEROAD, { SPRSUIT,4,15,SPRPAPER,15,13,SPRCOINS,23,21 } },
     { "Loan Offer",SCENEROAD, { SPRBANK,2,15,SPRSUIT,18,15 } },
+    { "Gypsy Camp",SCENEROAD, { SPRWAGON,1,17,SPRFIRE,15,20,SPRHORSE,21,16 } },
     { "Snake Oil",SCENEROAD, { SPRSUIT,3,15,SPRBOTTLE,14,18,SPRBOTTLE,22,18 } },
     { "Card Game",SCENEROOM, { SPRCARDS,4,9,SPRCARDS,16,13,SPRCOINS,11,22 } },
     { "Barn Fire",SCENENIGHT, { SPRBARN,5,15,SPRFIRE,3,10,SPRFIRE,13,8,SPRSCARECROW,21,17 } },
@@ -418,6 +419,10 @@ const struct scene scene_table[SCENECOUNT]={
     { "The wedding",SCENEROOM, { SPRSUIT,6,15,SPRWOMAN,15,15,SPRHEART,12,5,SPRFIDDLE,24,18 } },
     { "A funeral",SCENERAIN, { SPRGRAVE,3,19,SPRSUIT,13,14,SPRWOMAN,21,14 } },
     { "The will",SCENEROOM, { SPRPAPER,4,8,SPRSUIT,15,13,SPRCHEST,22,20 } },
+    { "Stay the night",SCENENIGHT, { SPRHOUSE,3,14,SPRLANTERN,18,18,SPRHEART,24,6 } },
+    { "A late supper",SCENEROOM, { SPRFIRE,2,16,SPRWOMAN,14,14,SPRMAN,23,14 } },
+    { "Dad wants a job",SCENEDAY, { SPRBARN,2,14,SPRMAN,15,15,SPRPLOW,22,18 } },
+    { "Room for one more",SCENEDAY, { SPRHOUSE,2,14,SPRWOMAN,16,15,SPRMAN,23,15 } },
     { "The farm is yours",SCENEDAY, { SPRBARN,2,14,SPRMAN,15,15,SPRPAPER,22,7 } },
     { "Hat in hand",SCENEDAY, { SPRHOUSE,2,14,SPRSUIT,18,16,SPRCOINS,23,6 } },
     { "The money comes back",SCENEROAD, { SPRWAGON,3,16,SPRMONEY,20,6 } },

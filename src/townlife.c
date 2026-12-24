@@ -8,6 +8,7 @@ Everything worth telling goes in the town's own book, so it doesn't push your ow
 
 int wait_for_pick(const char* prompt,int option_count,int* ans);
 void portrait(int x,int y,int s,const struct person* p,int year,int bond);
+void person_strip(int mid,int y,int scale,int wide,const struct person* p,const char* trait,int year);
 void portrait_stand(int mid,int floor,int s,int most,const struct person* p,int year,int bond);
 void portrait_tall(int x,int y,int s,const struct person* p,int year,int bond);
 
@@ -141,7 +142,7 @@ int pick_resident(int year,int men,int never) {
 
 int new_resident(int year,int age,int female,int family) {
     struct resident *r;
-    int i=free_spot(),n,clash;
+    int i=free_spot(),n,clash,tries=0;
     if (i==NOBODY) { return i; }
     r=&town.who[i];
     mem_set(r,0,sizeof(*r));
@@ -150,9 +151,9 @@ int new_resident(int year,int age,int female,int family) {
     do {
         r->name=rand_range(0,(kind_men[r->person.origin][0]!=NULL?KINDNAMES:TOWNNAMES)-1);clash=0;
         for (n=0;n<TOWNSPOTS;n++) { clash+=n!=i&&town.who[n].used&&town.who[n].family==family&&town.who[n].name==r->name&&town.who[n].person.female==female; }
-    } while (clash>1);
+    } while (clash&&(clash>1||++tries<80));
     r->spouse=r->father=r->mother=r->foe=r->pal=NOBODY;
-    r->bond=1;r->money=rand_range(5,40);r->party=rand_range(0,PARTIES-1);
+    r->bond=1;r->money=rand_range(5,40);
     soul_start(i,year);
     return i;
 }
@@ -175,7 +176,6 @@ void resident_gone(int i) {
     soul_gone(i);
     town.who[i].used=0;
     if (town.mayor==i) { town.mayor=NOBODY; }
-    for (n=0;n<COUNCIL;n++) { if (town.council[n]==i) { town.council[n]=NOBODY; } }
     for (n=0;n<TOWNSPOTS;n++) {
         struct resident *r=&town.who[n];
         if (r->spouse==i) { r->spouse=NOBODY; }
@@ -267,18 +267,16 @@ void town_jobs(int year) {
         if (!work_table[job].one||holder[job]!=NOBODY||job_closed(job)) { continue; }
         /* whoever is home first, or a farmer who's tired of it. Kids of the trade would be nice but they never want it */
         for (pick=0;pick<12;pick++) {
-            n=pick_resident(year,work_table[job].women&&rand_range(0,2)==0?0:1,NOBODY);
+            n=pick_resident(year,work_table[job].women&&rand_range(0,2)?2:1,NOBODY);
             if (n==NOBODY||resident_age(n,year)>60||work_table[town.who[n].job].one) { continue; }
             town.who[n].job=job;
-            if (rand_range(0,1)) { town.who[n].party=work_table[job].party; }
             break;
         }
     }
     for (n=0;n<TOWNSPOTS;n++) {
         struct resident *r=&town.who[n];
         if (!r->used||r->job!=WORKHOME||resident_age(n,year)<18||resident_age(n,year)>=72) { continue; }
-        if (r->person.female) { if (rand_range(1,100)<=6) { r->job=WORKFARMER; } }
-        else { job=rand_range(1,10);r->job=job<=6?WORKFARMER:job<=8?WORKCARPENTER:job==9?WORKHUNTER:WORKGAMBLER; }
+        if (!r->person.female) { job=rand_range(1,10);r->job=job<=6?WORKFARMER:job<=8?WORKCARPENTER:job==9?WORKHUNTER:WORKGAMBLER; }
     }
 }
 
@@ -303,7 +301,6 @@ int town_baby(int n,int year,int twin) {
     if (twin!=NOBODY&&town.who[twin].person.female==kid->person.female&&rand_range(1,3)==1) { kid->person=town.who[twin].person; }
     kid->person.origin=father->origin; /* they go by their father's name, and dress like him */
     kid->father=mom->spouse;kid->mother=n;kid->money=0;
-    kid->party=rand_range(1,100)<=70?town.who[rand_range(0,1)?n:mom->spouse].party:rand_range(0,PARTIES-1);
     if (pregnancy_loss(&mom->person,&kid->person)) { soul_undo(i);resident_gone(i);return NOBODY; }
     soul_inherit(i);
     return i;
@@ -421,7 +418,6 @@ void town_start(int year) {
     mem_set(&town,0,sizeof(town));
     world_start(year);
     town.mayor=NOBODY;town.standing=30;
-    for (n=0;n<COUNCIL;n++) { town.council[n]=NOBODY; }
     town_log(year,GOLD,"Nine wagons stopped here because the first one broke. That was the town.");
     for (n=0;n<11;n++) { new_couple(year,0); }
     town_jobs(year);
@@ -460,7 +456,7 @@ void town_thief(struct game* g,int* ans) {
     text_add(text," climb out the window. The sheriff has three men on the porch. Look at their faces. Who did it?");
     gui_basic_utils(g->money,g->year);
     print_text("\n*** Who took the ham? ***\n");print_text(text);print_text("\n");
-    if (gfx_present()) {
+    if (gfx_ready()) {
         ui_screen("Who took the ham?",ORANGE);
         y=gfx_draw_wrapped(UILEFT,UITOP+4,90,text,WHITE);
     }
@@ -468,15 +464,15 @@ void town_thief(struct game* g,int* ans) {
         const struct person *p=&town.who[who[n]].person;
         line[0]='\0';add_resident(line,who[n]);
         print_int(n+1);print_text("-");print_text(line);print_text(", ");print_text(hair_words[hair_color(p)]);print_text("\n");
-        if (gfx_present()) {
+        if (gfx_ready()) {
             gfx_rect_fill(UILEFT+n*250,y+20,234,200,NAVY);gfx_rect(UILEFT+n*250,y+20,234,200,WHITE);
-            portrait_tall(UILEFT+n*250+49,y+36,8,p,g->year,1);
+            portrait_tall(UILEFT+n*250+49,y+36,8,p,g->year,1);person_strip(UILEFT+n*250+117,y+199,2,220,p,"",g->year);
             add_hitbox(UILEFT+n*250,y+20,234,200,n+1);
             add_button(UILEFT+n*250,y+230,234,32,line,n+1,0,0);
         }
     }
     print_text("4-Let it go\n");
-    if (gfx_present()) { add_button(UILEFT,y+282,234,32,"Let it go",4,0,0); }
+    if (gfx_ready()) { add_button(UILEFT,y+282,234,32,"Let it go",4,0,0); }
     pick=wait_for_pick("Who did it? ",4,ans);*ans=0;
     if (pick==4) { remember_home("You let the ham go. Somebody in town eats well.",GRAY);return; }
     text[0]='\0';
@@ -668,6 +664,7 @@ void home_wells_year(struct game* g);
 void deep_home_year(struct game* g);
 void town_year(struct game* g,int* ans) {
     town_debts(g);shop_pay(g);mind_year(g);marriage_year(g);home_wells_year(g);deep_home_year(g);
+    if (!turn_open(TURNTOWN)) { return; }
     if (farmer_age(g->year)>=18&&(world.mind.stress>=70||rand_range(1,100)<=15)&&mind_visit(g,ans)) { outcome_show(ans);return; }
     if (house.married&&life.trust==0&&rand_range(1,100)<=30&&divorce_talk(g,1,ans)) { outcome_show(ans);return; }
     if (town.mayor==TOWNYOU&&rand_range(1,100)<=45) { mayor_visitors(g,ans);outcome_show(ans);return; }

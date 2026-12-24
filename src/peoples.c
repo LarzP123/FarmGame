@@ -16,7 +16,7 @@ Anybody new you meet gets picked from this.
 #define KINDEAST 7
 #define KINDS 8
 
-const char* kind_names[KINDS]={ "English","German","Irish","French","Native","Black","Swedish & Norwegian","Polish & Czech" };
+const char* kind_names[KINDS]={ "English","German","Irish","French","Indian","Black","Swedish & Norwegian","Polish & Czech" };
 const unsigned int kind_colors[KINDS]={ COLRGB(90,150,240),COLRGB(240,200,70),COLRGB(80,200,110),COLRGB(200,110,220),COLRGB(190,120,70),COLRGB(140,140,150),COLRGB(120,220,230),COLRGB(235,110,90) };
 const char* kind_talk[KINDS]={
     "English now. The preacher says hello to everybody twice.","German now. The bakery got a lot better.","with a brogue now. The fiddler has work every night.",
@@ -89,7 +89,7 @@ int peoples_pick() {
     return n;
 }
 
-/* how much each group counts when a family moves into town. Most Native families keep to their own towns, so you
+/* how much each group counts when a family moves into town. Most Indian families keep to their own towns, so you
 mostly meet the settlers even when there are more of them than anybody. Everybody else in town is from Europe */
 int kind_weight(int kind) { return kind==KINDBLACK?0:kind==KINDNATIVE?peoples.share[kind]/6:peoples.share[kind]; }
 

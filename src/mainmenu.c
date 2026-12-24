@@ -80,7 +80,7 @@ void gui_title_screen(const char** options,int option_count) {
     const unsigned int sun_color[1]={ YELLOW };
     const unsigned int silo_color[1]={ GRAY };
 
-    if (!gfx_present()) { return; }
+    if (!gfx_ready()) { return; }
     gfx_clear(0);
 
     /* sun with rays */
@@ -112,6 +112,7 @@ void gui_title_screen(const char** options,int option_count) {
         gfx_rect_hatch(0,440+n*32,800,28,(n%2==0)?GREEN:YELLOW,6);
     }
 
+    full_button();gfx_draw_string(FULLX-176,4,"Full screen (F11)  >",GRAY);
     for (n=0;n<option_count;n++) {
         add_button(480,180+n*UIROW,UIBUTTONW,UIBUTTONH,(char*)options[n],n+1,0,0);
     }
@@ -137,7 +138,7 @@ int main_menu(int* ans) {
 void gui_menu(const char* title,const char* text,const char** options,const char** abouts,int option_count) {
     int n,text_bottom;
 
-    if (!gfx_present()) { return; }
+    if (!gfx_ready()) { return; }
     ui_screen(title,YELLOW);
     text_bottom=(text[0]!='\0')?gfx_draw_wrapped(UILEFT,UITOP,92,text,WHITE)+8:UITOP;
     for (n=0;n<option_count;n++) { ui_button(text_bottom,n,options[n],(abouts!=NULL)?abouts[n]:NULL,0); }
@@ -175,6 +176,7 @@ const char* howto_pages[HOWTOPAGES]={
     "Your 12 places are shared by kids and hired workers. Click someone to visit or set a child's school and work plan. "
     "You can buy up to seven farms. Get a reaper and a tractor to save two jobs per farm. "
     "Use the Workers tab during an event to check your crew before deciding. "
+    "F11, or the little square in the top corner, makes the game fill your screen. "
     "Esc closes More or takes you back. In planting, it undoes a pick until the last farm starts the next harvest. "
     "When the game is over you get a rank for how rich you are.\n\n"
     "The game saves itself at the start of every year. Load Game on the main menu picks up where you left off "
@@ -401,7 +403,7 @@ void gui_before(struct game* game,int view) {
     unsigned int colors[MAXCROPS],line_color[1];
     struct crop *crop_iter;
     char text[400];
-    if (!gfx_present()) { return; }
+    if (!gfx_ready()) { return; }
     ui_screen("Before You Came",GOLD);
     watch_next_button();
     for (n=0;n<BEFOREOPTIONS;n++) { ui_button(UITOP,n,before_labels[n],NULL,view==n); }
@@ -572,7 +574,7 @@ int game_over(struct game* game,int* ans) {
     options_prompt(prompt,over_options,2);
 
     gui_basic_utils(game->money,game->last_year+!life.line_ended);
-    if (gfx_present()) {
+    if (gfx_ready()) {
         ui_screen(year_text,YELLOW);
         gfx_draw_wrapped(UILEFT,UITOP,30,stats,WHITE);
         count=market_history(game->market,FIELDMONEY,values);
@@ -601,11 +603,11 @@ void end_game(struct game* game) {
         market_year_next=game->market->history->next_year;mem_free(game->market->history);game->market->history=market_year_next;
     }
     mem_free(game->market);
-    /* the first 4 crops were made together in one block. New crops from events were made one at a time */
+    /* the first crops were made together in one block. New crops from events were made one at a time */
     for (crop_iter=game->crops;crop_iter!=NULL;crop_iter=crop_next) {
         crop_next=crop_iter->next_crop;
         while (crop_iter->history!=NULL) { crop_year_next=crop_iter->history->next_year;mem_free(crop_iter->history);crop_iter->history=crop_year_next; }
-        if (crop_n>=4) { mem_free(crop_iter); }
+        if (crop_n>=FIRSTCROPS) { mem_free(crop_iter); }
         crop_n++;
     }
     mem_free(game->crops);

@@ -16,9 +16,9 @@ const struct tale_step tale_book2[]={
         "Tell @ to just talk|They talked about weather for two hours. Both say it was wonderful.|ab+25 >COURT4:1" } },
     { "COURT3","Somebody else is at the gate","The duel",WHENNEVER,0,0,
         "There's a {drummer/man who sells mirrors/very tall person} from ~o at #'s gate with better flowers. @ is behind a tree, and it's not a wide tree.", {
-        "Tell @ about your own first try|@ felt a lot better, and you felt a lot worse.|a+4 ab+20 >COURT4:1",
-        "Give the tall one directions home|60t|You left out the river.|near-3 a+4 ab+20 >COURT4:1|He asked you in to hear a song.|ab-20 >COURT5:1",
-        "Water the tree|It's between the two of you now.|ab-10 >COURT5:1" } },
+        "Tell @ about your own first love|@ felt a lot better after that, and went over there.|a+4 ab+20 >COURT4:1",
+        "Send the stranger the wrong way home|60t|He walked into the river, and didn't come back. @ went over with flowers.|near-3 a+4 ab+20 >COURT4:1|He asked you in to hear a song.|ab-20 >COURT5:1",
+        "Leave it alone|The stranger stayed for supper at #'s.|ab-10 >COURT5:1" } },
     { "COURT4","They want to get married","The wedding",WHENNEVER,0,0,
         "@ and # are getting married{, and the ~n's invited/ on the hottest day of the year/ in the barn, because of the bats in the church}. They'd like you to {hold the ring/say something/bring the ~f}.", {
         "Bring $4 of everything|There's a song about how much there was.|pay a+6 b+6 wed town+2 >COURT6:4",
@@ -41,17 +41,17 @@ const struct tale_step tale_book2[]={
         "@ and # have been married a long time and haven't said a word since {the business with the gravy/Tuesday/#'s mother said what she said}. They pass notes. Sometimes the notes go through you.", {
         "Read the notes|They're mostly about gravy. The last one just says \"well?\"|ab+10 >MARR2:1",
         "Change one|55t|You wrote \"sorry\" on both. It worked for nearly a day before they compared.|ab+40 a+2 b+2 did:NOTES|They know each other's writing. They know yours now.|a-3 b-3 >MARR2:1",
-        "Stop carrying them|They had to use the ~n.|ab-10 >MARR2:1" } },
+        "Stop carrying their notes|They tied the notes to the ~n.|ab-10 >MARR2:1" } },
     { "MARR2","@ is sleeping in the barn","Haunted Barn",WHENNEVER,0,0,
         "@ has moved into the barn with {a lamp/a rug and a lamp/all the pictures}. # has started putting supper on the fence post. @ has started putting the plate back washed.", {
         "Tell # the barn's cold|It isn't. # went out there with a quilt and hasn't come back in.|ab+45 b+3 did:BARNLOVE",
         "Tell @ to go in|@ got as far as the step and sat there. # sat there too.|ab+30 a+3 did:BARNLOVE",
         "Leave it|The barn's getting nice. There's curtains.|>MARR3:1" } },
     { "MARR3","It isn't getting better","Not speaking",WHENNEVER,0,0,
-        "There's curtains in the barn, and there's a letter from {a lawyer/#'s mother/somebody named Clementine}. @ came to ask what you'd do.", {
-        "Tell @ to fight for it|50t|@ stood in the yard and said it all, loud, in front of the whole road.|ab+60 a+4 did:YARD|# shut the window. Then # opened it to shut it again.|ab-20 part",
-        "Tell @ to let it go|@ nodded. It's quieter now, and nobody likes it.|part a+2 sa+10",
-        "Make ~k|You made it strong. They'll have to work it out.|a+1" } },
+        "@ has been sleeping in the barn a long time now, and it isn't getting better with #. There's a letter from {a lawyer/#'s mother}. @ asks what you'd do.", {
+        "Tell @ to fight for it|50t|@ stood in the yard and said sorry, loud, with the whole road listening. # came out and took @ home.|ab+60 a+4 did:YARD|# shut the window. They've split up.|ab-20 part",
+        "Tell @ it's over|They've split up. It's quieter now, and nobody likes it.|part a+2 sa+10",
+        "Make @ some ~k and just listen|@ talked till dark, and went back to the barn.|a+1" } },
     { "KID1","@'s kid","Mischief",WHENPARENT,0,0,
         "# has {painted the ~n/sold @'s hat to @/been up a tree since breakfast with a list of demands}. @ says # is your problem because it's your {tree/~n/turn}.", {
         "Talk to #|\"I want to be {a pirate/a doctor/left alone},\" said #. It's hard to argue.|b+5 >KID2:4",
@@ -67,13 +67,13 @@ const struct tale_step tale_book2[]={
         "Read it to @|@ made you read it four times and then took it.|a+7 money+7 b+3 did:HATLETTER",
         "Write back|50t|You got one every month after that. @ comes over for them.|a+6 b+5 calm+6 did:HATLETTER|You wrote about the weather for a page. It meant the same thing.|b+2",NULL } },
     { "PREACH1","Sunday went long","The new preacher",WHENPREACHER,0,0,
-        "@ has preached for {four hours/two days, with a break/longer than it took to happen}. It's about {the ark/people who sit in the back/you, a little}. Somebody's asleep on somebody else.", {
-        "Stay awake|50t|You asked a question at the end. Everybody hates you, but @ is thrilled.|a+6 town-1 >PREACH2:1|You were the somebody else.|a-1 >PREACH2:1",
-        "Drop a ~t|It rang like a bell. Everybody stood up and left.|town+4 a-3 did:LONGSUNDAY >PREACH2:2",
-        "Sleep|You haven't slept so well in years.|calm+8" } },
+        "@ has been preaching for {four hours/two days, with a break}, and nobody's allowed to leave. Half the church is asleep. You could end this.", {
+        "Stay awake to the end|50t|You even asked a question at the end. Everybody hates you, but @ is thrilled.|a+6 town-1 >PREACH2:1|You fell asleep on the person next to you, and snored.|a-1 >PREACH2:1",
+        "Drop a ~t on the floor|It sounded like a bell. Everybody stood up and went home.|town+4 a-3 did:LONGSUNDAY >PREACH2:2",
+        "Go to sleep|You haven't slept so well in years.|calm+8" } },
     { "PREACH2","@ lost it","Hat in hand",WHENNEVER,0,0,
-        "@ came by at night. \"I don't know that I believe {any of it/the whale part/that anybody's listening},\" said @, and sat down on your step.", {
-        "Say you're listening|\"Not what I meant,\" said @. But @ stayed until it was light.|a+8 sa-25 >PREACH3:2",
+        "@ the preacher came to your house at night. \"I don't know if I believe {any of it/the part with the whale/that anybody's listening},\" said @, and sat down on your step.", {
+        "Sit and listen|@ talked until it was light, and felt better.|a+8 sa-25 >PREACH3:2",
         "Say nobody believes the whale part|@ laughed so hard the chickens got up.|a+6 sa-15 did:WHALE",
         "Tell #|By noon it was all over town.|a-9 town-1 did:WHALETOLD >PREACH4:1" } },
     { "PREACH3","The short sermon","The new preacher",WHENNEVER,0,0,
@@ -81,10 +81,10 @@ const struct tale_step tale_book2[]={
         "Shake @'s hand|You were ninth in line.|a+4 town+1 did:SHORTONE",
         "Go fix your fence|Everybody did. The whole county looks better.|harvest+3 town+2 did:SHORTONE",NULL } },
     { "PREACH4","The church voted","mayor",WHENNEVER,0,0,
-        "~c is voting on whether to keep @. It's {even/loud/mostly about the roof}. # has the last vote, and # is looking at you.", {
-        "Nod|# nodded. @ stays. The roof doesn't.|a+7 did:KEPT",
-        "Shake your head|# shook. @ packed one bag and thanked everybody by name.|a-8 quitchurch did:VOTEDOUT",
-        "Look at the ceiling|# looked too. It's a bad roof. They forgot to vote.|did:KEPT" } },
+        "@ told you a secret about not believing, and it got out. Now the church is deciding whether to keep @ as preacher. It's a tie. # decides, and is looking at you.", {
+        "Nod yes|# nodded too. @ stays.|a+7 did:KEPT",
+        "Shake your head no|# said no too. @ packed one bag and thanked everybody by name.|a-8 quitchurch did:VOTEDOUT",
+        "Say the roof needs fixing first|They argued about the roof all day and forgot about @. @ stays.|did:KEPT" } },
     { "TWO1","Both bells","The bell is gone",WHENCHURCHES,0,0,
         "There are two churches and they both ring at {nine/nine, and then nine again/whenever the other one does}. @ has bought a bigger bell. # has bought {a bigger bell/a cannon, for holidays/earplugs, and a bigger bell}.", {
         "Tell them to take turns|50t|Nine and half past. It took a treaty.|ab+25 town+4 did:BELLS|They're taking turns yelling.|ab-15 >TWO2:1",
@@ -108,15 +108,15 @@ const struct tale_step tale_book2[]={
         "The couple from the two churches has a baby. @ wants to {pour water on it/dunk it/say a few words over it, about an hour's worth}. So does #. The baby has gone to sleep on #'s hat.", {
         "Do it twice|It'll never catch anything.|ab+30 town+3 did:TWICE",
         "Ask the baby|It sneezed. Both of them took it as a yes.|ab+20 calm+4 did:TWICE",NULL } },
-    { "CONV1","@ wants to switch","The new preacher",WHENCHURCHES,1800,0,
-        "Somebody from @'s church is at #'s this week. @ has noticed one less hat. \"It's {the singing/the coffee/the chairs},\" said @. \"It's always the chairs.\"", {
+    { "CONV1","The good chairs","The new preacher",WHENCHURCHES,1800,0,
+        "There are two churches here. People have started leaving @'s church for #'s, because #'s has softer chairs. @ is hurt about it.", {
         "Help build better chairs, $4|People come early to sit in them.|pay a+6 town+2 did:CHAIRWAR >CONV2:3",
-        "Say it's the singing|@ sang for you. It's the singing.|a-1 >CONV2:2",
-        "Sit on a chair|It's the chair.|a+1" } },
+        "Say #'s has better singing|@ sang for you. That's the problem, all right.|a-1 >CONV2:2",
+        "Go and try a chair at #'s|It really is a good chair.|a+1" } },
     { "CONV2","The Great Chair Business","The Oil Man Is Back",WHENNEVER,0,0,
-        "Both churches have {cushions/arms on the chairs/a person who brings you a pillow}. Nobody's heard a word of either sermon in months, they're so comfortable.", {
-        "Say it from the back|\"Which one's this?\" you said. It got a laugh, and then it got quiet.|ab+20 town+2 did:HARDBENCH",
-        "Enjoy it|You do.|calm+7",NULL } },
+        "@ and # have both been buying softer and softer chairs, so people will come to their church. Now it's so comfortable that everybody sleeps through both sermons.", {
+        "Say so, out loud, in church|People laughed, and then they thought about it. Both churches went back to hard benches.|ab+20 town+2 did:HARDBENCH",
+        "Enjoy it|You haven't slept this well in years.|calm+7",NULL } },
     { "OLD1","@ has a list","The old man's pipe",WHENOLD,0,0,
         "@ is {seventy-something/older than the road/not sure}, and has a list of things to do before dying. It says {see the ocean/hit #/eat a whole cake alone/find out what's in the well}. Two are crossed off already.", {
         "Help with one|60f|You won't say which. # is wearing a hat over it.|a+8 calm+5 did:LIST >OLD2:3|You got as far as the crossroads and had a very nice lunch.|a+6 did:LIST >OLD2:2",

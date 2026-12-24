@@ -43,7 +43,7 @@ void breed_seeds(struct game* g,struct crop* crop,int* ans) {
     for (n=0;n<SEEDLINGS;n++) { young[n]=cross_seeds(mine,&other); }
     gui_basic_utils(g->money,g->year);
     print_text("\nPick the plant you'll save seeds from.\n");
-    if (gfx_present()) {
+    if (gfx_ready()) {
         ui_screen("Pick the best plant",GOLD);
         gfx_draw_raw(UILEFT,UITOP,"Six young plants, all from the same two parents. You plant the seeds of the one you pick.",WHITE);
         gfx_draw_raw(UILEFT,UITOP+16,"Tall is a bigger harvest. Bright green likes dry years. Black spots mean bugs like it.",GRAY);
@@ -51,7 +51,7 @@ void breed_seeds(struct game* g,struct crop* crop,int* ans) {
     for (n=0;n<=SEEDLINGS;n++) {
         const struct seed *s=n==SEEDLINGS?mine:&young[n];
         t[0]='\0';text_add_int(t,n+1);text_add(t,"-");seed_text(t,s);text_add(t,n==SEEDLINGS?" (keep what you have)\n":"\n");print_text(t);
-        if (!gfx_present()) { continue; }
+        if (!gfx_ready()) { continue; }
         x=UILEFT+n*107;
         gfx_rect_fill(x,UITOP+40,98,250,n==SEEDLINGS?COLRGB(40,30,20):NAVY);gfx_rect(x,UITOP+40,98,250,n==SEEDLINGS?GRAY:WHITE);
         draw_plant(x+49,UITOP+190,s,crop->color);
@@ -61,9 +61,9 @@ void breed_seeds(struct game* g,struct crop* crop,int* ans) {
         add_hitbox(x,UITOP+40,98,250,n+1);
         copy_string(t,n==SEEDLINGS?"Keep":"Pick");add_button(x,UITOP+300,98,32,t,n+1,0,0);
     }
-    if (gfx_present()) {
-        gfx_draw_raw(UILEFT,UITOP+350,"Green: yield. Gold: how much of a dry year's damage it gets around. Blue: the same for bugs and blight.",WHITE);
-        gfx_draw_raw(UILEFT,UITOP+366,"Every plant has two copies of 12 genes, like you do. Two different copies grow better than two of the same.",GRAY);
+    if (gfx_ready()) {
+        gfx_draw_raw(UILEFT,UITOP+350,"Green: how much grows. Gold: how little dry years hurt. Blue: how little bugs hurt.",WHITE);
+        gfx_draw_wrapped(UILEFT,UITOP+366,90,"Every plant has two copies of 12 genes, like you do. Two different copies grow better than two of the same.",GRAY);
     }
     pick=wait_for_pick("Which one? ",SEEDLINGS+1,ans);*ans=0;
     barn.bred=g->year;
@@ -88,7 +88,7 @@ void barn_menu(struct game* g,int* ans) {
         gui_basic_utils(g->money,g->year);
         print_text("\n=== Barn & seeds ===\n1-Back\n");
         t[0]='\0';text_add(t,"2-Next harvest, hold back ");text_add_int(t,barn.keep);text_add(t,"%\n");print_text(t);
-        if (gfx_present()) {
+        if (gfx_ready()) {
             ui_screen("Barn & seeds",GOLD);
             gfx_draw_wrapped(UILEFT,UITOP,90,law_on(LAWGRANARY)?"Prices go up and down. Put crops in the town granary and sell them when they're worth more. Nothing rots there.":"Prices go up and down. Put crops in the barn and sell them when they're worth more. Some rots every year, less if you dig a cellar.",WHITE);
             t[0]='\0';text_add(t,"Next harvest, hold back ");text_add_int(t,barn.keep);text_add(t,"%");add_button(UILEFT,UITOP+34,300,32,t,2,0,barn.keep>0);
@@ -102,7 +102,7 @@ void barn_menu(struct game* g,int* ans) {
             t[0]='\0';text_add_tenths(t,barn.loads[good]/10);text_add(t," loads");
             print_int(3+count*2);print_text("-Sell ");print_text(c->name);print_text(" ");print_text(t);print_text(" $");print_int(worth);print_text("   ");
             print_int(4+count*2);print_text("-Breed it\n");
-            if (gfx_present()) {
+            if (gfx_ready()) {
                 gfx_draw_raw(UILEFT,y+10,c->name,c->color);gfx_draw_raw(140,y+10,t,barn.loads[good]?WHITE:GRAY);
                 if (barn.loads[good]>=10) { copy_string(t,"Sell $");text_add_int(t,worth);add_button(236,y,150,30,t,3+count*2,0,0); }
                 seed_pips(400,y,&barn.seeds[good]);
@@ -111,7 +111,7 @@ void barn_menu(struct game* g,int* ans) {
             }
             count++;
         }
-        if (gfx_present()) {
+        if (gfx_ready()) {
             if (barn.bred==g->year) { gfx_draw_raw(540,crop_y-18,"Seeds picked for this year",GRAY); }
             gfx_draw_raw(UILEFT,502,town_note,CYAN);
             add_button(UILEFT,518,160,32,"Back",1,0,0);add_button(UILEFT+176,518,240,32,"Dig under the barn",3+count*2,0,0);
@@ -168,7 +168,7 @@ void land_menu(struct game* g,int* ans) {
         gui_basic_utils(g->money,g->year);
         print_text("\n=== Land & loans ===\n");
         for (n=0;n<rows;n++) { print_int(n+1);print_text("-");print_text(labels[n]);print_text("\n"); }
-        if (gfx_present()) {
+        if (gfx_ready()) {
             ui_screen("Land & loans",GOLD);
             for (n=0;n<rows;n++) { add_button(UILEFT,UITOP+n*UIROW,UIBUTTONW,UIBUTTONH,(char*)labels[n],n+1,0,n==2&&barn.insured); }
             land_chart(g->year);

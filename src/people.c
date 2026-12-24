@@ -55,6 +55,7 @@ struct contact {
     struct person child;
     int book,child_book;    /* their spots in the family book, or 0 */
 };
+#define ANIMALMOST 31 /* the last kind of animal there is, in animals.c */
 #define PENS 6
 #define PENNAMES 32
 #define COUSINS 4
@@ -83,6 +84,10 @@ struct family_story {
     int other_man;          /* the year a baby comes that isn't yours, or 0 */
     int died_of;            /* what's about to get the farmer, or 0 when they're just old */
     int farm_from;          /* whose funeral it is when the farm just changed hands */
+    int roomers;            /* who lives in the spare room. 1 is your father and 2 is your mother */
+    int social_year;        /* the last year you went to something in town */
+    int asked_in;           /* the last year anybody brought it up */
+    int dad_hand;           /* one more than his id when your father works for you, or 0 */
     struct person parent[2],uncle,wife; /* your father, your mother, your father's brother, and the last woman you married */
 };
 struct family_story life;
@@ -324,9 +329,9 @@ void new_cousin(int i,int year) {
     inherit_person(&c->person,&life.uncle,&aunt,born,worker_female(id));
     c->person.mood=60;
 }
-/* the next name for somebody looking for work, that nobody has yet */
+/* the next name for somebody looking for work, that nobody has yet. Only men do */
 int next_hand_id(int id) {
-    do { id=(id+1)%(HANDNAMES*26); } while (hand_index(id)>=0||cousin_with_id(id)>=0);
+    do { id=(id+1)%(HANDNAMES*26); } while (worker_female(id)||hand_index(id)>=0||cousin_with_id(id)>=0);
     return id;
 }
 

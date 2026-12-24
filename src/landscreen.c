@@ -104,7 +104,7 @@ void bridge_page(struct game* g,int n,int* ans) {
         copy_string(buy,b->kind&&!b->down?"Fix it up $":"Build one $");text_add_int(buy,cost);
         gui_basic_utils(g->money,g->year);
         print_text("\n=== ");print_text(name);print_text(" ===\n");print_text(t);print_text("\n1-Back\n2-");print_text(buy);print_text("\n");
-        if (gfx_present()) {
+        if (gfx_ready()) {
             ui_screen(name,GOLD);gfx_rect_fill(UILEFT,UITOP-4,360,330,COLRGB(120,170,214));gfx_rect_fill(UILEFT,UITOP+176,360,150,GRASS);gfx_rect_fill(UILEFT,UITOP+186,360,30,ROADTAN);
             for (k=0;k<150;k++) { gfx_hline(UILEFT+110-k/8,UILEFT+250+k/8,UITOP+176+k,WATERBLUE); }
             if (b->kind) { draw_span(UILEFT+180,UITOP+190,5,b); } else { gfx_rect_fill(UILEFT+145,UITOP+206,70,24,COLRGB(140,96,58));gfx_rect_fill(UILEFT+178,UITOP+140,5,66,COLRGB(98,66,42)); }
@@ -177,9 +177,9 @@ void water_menu(struct game* g,int* ans) {
         copy_string(label[0],"Test it $");copy_string(label[1],"New well $");copy_string(label[2],"Deep well $");copy_string(label[3],"Rain barrels $");for (n=0;n<4;n++) { text_add_int(label[n],cost[n]); }
         gui_basic_utils(g->money,g->year);print_text("\n=== Well water ===\n1-Back\n");
         for (n=0;n<4;n++) { print_int(n+2);print_text("-");print_text(label[n]);print_text("\n"); }
-        if (gfx_present()) {
+        if (gfx_ready()) {
             ui_screen("Well water",GOLD);
-            t[0]='\0';text_add(t,"Town: ");text_add(t,water_table[at].name);gfx_draw_string(UILEFT,UITOP,t,water_table[at].color);
+            t[0]='\0';text_add(t,"Under the town: ");text_add(t,water_table[at].name);gfx_draw_string(UILEFT,UITOP,t,water_table[at].color);
             gui_wells(UILEFT+1,UITOP+16,at,town_knows);
             t[0]='\0';text_add(t,pipe_names[l->pipes]);if (l->pipe_year) { text_add(t," since ");text_add_int(t,l->pipe_year); } text_add(t,". ");
             if (at==WATERLEAD&&l->told) { text_add(t,"They shut the bad wells in ");text_add_int(t,l->shut);text_add(t,". ");text_add_int(t,lead_sick());text_add(t," people still have it in them."); }
@@ -191,13 +191,13 @@ void water_menu(struct game* g,int* ans) {
         for (n=0;n<WATERS;n++) {
             level=home_water(n);y=UITOP+18+n*20;
             print_int(n+6);print_text("-");print_text(water_table[n].name);print_text(" ");if (water_known(n)) { print_int(level); } else { print_text("?"); } print_text("\n");
-            if (!gfx_present()) { continue; }
+            if (!gfx_ready()) { continue; }
             if (n==at) { gfx_rect_fill(406,y-4,364,18,COLRGB(40,50,110)); }
             add_hitbox(406,y-4,364,18,n+6);gfx_draw_raw(410,y,water_table[n].name,water_table[n].color);
             gfx_rect_fill(490,y-1,200,10,NAVY);
             if (water_known(n)) { gfx_rect_fill(490,y-1,level*2,10,water_table[n].color);t[0]='\0';text_add_int(t,level);gfx_draw_raw(700,y,t,WHITE); } else { gfx_draw_raw(700,y,"?",ORANGE); }
         }
-        if (gfx_present()) {
+        if (gfx_ready()) {
             level=home_water(at);
             gfx_draw_wrapped(410,UITOP+164,44,!known?"You can't taste it. Somebody has to boil it down and look in the pan.":at==WATERLEAD?(level>=20?water_table[at].lots:water_table[at].little):level>=45?water_table[at].lots:level<20?water_table[at].little:"Not enough to notice.",WHITE);
             t[0]='\0';text_add(t,"All of it together: ");text_add_signed(t,water_harvest());text_add(t," harvest, ");text_add_signed(t,water_mood());text_add(t," mood");gfx_draw_raw(410,UITOP+200,t,water_harvest()+water_mood()<0?ORANGE:GREEN);
@@ -212,7 +212,7 @@ void water_menu(struct game* g,int* ans) {
             copy_string(t,p->sort==1?"You":"");
             if (p->sort==2) { text_add(t,local_name(house.partner)); } if (p->sort==3) { text_add(t,kid_names[labor.kids[p->spot].name]); } if (p->sort==4) { add_hand_name(t,roster.people[p->spot].id); }
             print_text(t);print_text(" ");print_text(lead_word(lead,knows));print_text("\n");
-            if (gfx_present()) {
+            if (gfx_ready()) {
                 k=UILEFT+shown%2*376;y=UITOP+220+shown/2*24;
                 t[12]='\0';gfx_draw_raw(k,y+2,t,WHITE);gfx_rect_fill(k+100,y,120,12,NAVY);
                 if (knows) { gfx_rect_fill(k+100,y,lead*120/100,12,lead<LEADTIRED?GRAY:lead<LEADSHAKES?ORANGE:RED);gfx_vline(k+100+LEADTIRED*120/100,y-2,y+13,WHITE); }
@@ -222,7 +222,7 @@ void water_menu(struct game* g,int* ans) {
             }
             shown++;
         }
-        if (gfx_present()) {
+        if (gfx_ready()) {
             if (shown<=6) {
                 gui_ground(UILEFT,UITOP+304);gfx_draw_raw(410,UITOP+304,"Soil, clay, gravel, limestone, shale",GRAY);gfx_draw_raw(410,UITOP+318,"and then granite. Lead's in the limestone,",GRAY);gfx_draw_raw(410,UITOP+332,"when there is any. So is the lime.",GRAY);
             }

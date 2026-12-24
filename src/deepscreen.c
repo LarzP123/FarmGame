@@ -26,48 +26,80 @@ void wild_list(char* t,const char* start,int kind,int eaten) {
     if (count) { text_add(t,". "); }
 }
 
+/* "Hunting: Deer, Wolves." */
+void wild_doing(char* t,const char* start,int rule) {
+    int n,count=0;
+    for (n=0;n<WILDS;n++) { if (world.wild.rule[n]==rule) { text_add(t,count++?", ":start);text_add(t,wild_table[n].name); } }
+    if (count) { text_add(t,".  "); }
+}
+/* what hunting this one got you */
+void wild_bag(char* t,int kind) {
+    int bag=world.wild.bag[kind];
+    text_add(t,"Last year you got ");text_add_int(t,bag);text_add(t," of them");
+    if (bag&&wild_meat(kind)) { text_add(t,": +");text_add_int(t,bag*wild_meat(kind));text_add(t," meat in the pantry"); }
+    text_add(t,".");
+}
+
+#define WILDSET (WILDS+2) /* leave them, hunt them and look after them */
+const char* wild_now[3]={ "Left alone","Hunting","Protected" };
+const char* wild_does[3]={ "You leave them alone. It doesn't cost anything.","You're hunting them. There'll be fewer every year.","You look after them. There'll be more every year." };
 void wild_menu(struct game* g,int* ans) {
-    int n,y,pick,at=WILDDEER,was,part;
+    int n,y,pick,at=WILDDEER,was,part,rule;
     char t[400];
+    const unsigned int colors[3]={ GRAY,ORANGE,CYAN };
     struct wild *w=&world.wild;
     for (;;) {
         gui_basic_utils(g->money,g->year);
         print_text("\n=== Woods & river ===\n1-Back\n");
-        if (gfx_present()) { ui_screen("Woods & river",GOLD); }
+        if (gfx_ready()) {
+            ui_screen("Woods & river",GOLD);
+            gfx_draw_raw(UILEFT+8,UITOP,"Animal",GRAY);gfx_draw_raw(UILEFT+116,UITOP,"How many are left",GRAY);gfx_draw_raw(UILEFT+278,UITOP,"You",GRAY);
+        }
         for (n=0;n<WILDS;n++) {
-            y=UITOP+n*26;was=w->past[n][keep_between(g->year-WILDFIRST-5,0,WILDYEARS-1)];
-            print_int(n+2);print_text("-");print_text(wild_table[n].name);print_text(" ");print_int(w->now[n]/10);print_text("%\n");
-            if (!gfx_present()) { continue; }
-            gfx_rect_fill(UILEFT,y,330,23,n==at?COLRGB(40,50,110):NAVY);add_hitbox(UILEFT,y,330,23,n+2);
-            gfx_draw_raw(UILEFT+8,y+8,wild_table[n].name,w->gone[n]?GRAY:WHITE);
-            if (w->gone[n]) { copy_string(t,"The last one was in ");text_add_int(t,w->gone[n]);gfx_draw_raw(UILEFT+116,y+8,t,GRAY);continue; }
-            gfx_rect_fill(UILEFT+116,y+7,120,10,BLACK);gfx_rect_fill(UILEFT+116,y+7,w->now[n]*120/1000,10,wild_table[n].color);
-            t[0]='\0';text_add_int(t,w->now[n]/10);text_add(t,"%");gfx_draw_raw(UILEFT+242,y+8,t,w->now[n]>was*5/4?GREEN:w->now[n]<was*4/5?RED:WHITE);
-            if (w->rule[n]) { gfx_draw_raw(UILEFT+286,y+8,w->rule[n]==RULEHUNT?"Hunt":"Keep",w->rule[n]==RULEHUNT?ORANGE:CYAN); }
+            y=UITOP+12+n*25;was=w->past[n][keep_between(g->year-WILDFIRST-5,0,WILDYEARS-1)];
+            print_int(n+2);print_text("-");print_text(wild_table[n].name);print_text(" ");print_int(w->now[n]/10);print_text("%  ");print_text(n>WILDTREES?wild_now[w->rule[n]]:"");print_text("\n");
+            if (!gfx_ready()) { continue; }
+            gfx_rect_fill(UILEFT,y,362,22,n==at?COLRGB(40,50,110):NAVY);add_hitbox(UILEFT,y,362,22,n+2);
+            gfx_draw_raw(UILEFT+8,y+7,wild_table[n].name,w->gone[n]?GRAY:WHITE);
+            if (w->gone[n]) { copy_string(t,"The last one was in ");text_add_int(t,w->gone[n]);gfx_draw_raw(UILEFT+116,y+7,t,GRAY);continue; }
+            gfx_rect_fill(UILEFT+116,y+6,110,10,BLACK);gfx_rect_fill(UILEFT+116,y+6,w->now[n]*110/1000,10,wild_table[n].color);
+            t[0]='\0';text_add_int(t,w->now[n]/10);text_add(t,"%");gfx_draw_raw(UILEFT+234,y+7,t,w->now[n]>was*5/4?GREEN:w->now[n]<was*4/5?RED:WHITE);
+            if (n>WILDTREES) { gfx_draw_raw(UILEFT+278,y+7,wild_now[w->rule[n]],colors[w->rule[n]]); }
         }
         copy_string(t,wild_table[at].about);text_add(t," ");
         wild_list(t,"Eats: ",at,0);wild_list(t,"Eaten by: ",at,1);
         print_text(t);print_text("\n");
-        if (gfx_present()) {
-            gfx_draw_string(430,UITOP,wild_table[at].name,wild_table[at].color);
-            gfx_draw_raw(430,UITOP+14,"Out of as many as the land could hold",GRAY);
-            gui_wild(430,UITOP+32,330,170,at,g->year);
-            y=gfx_draw_wrapped(400,UITOP+228,46,t,WHITE)+8;
+        rule=w->rule[at];
+        if (gfx_ready()) {
+            gfx_draw_string(440,UITOP,wild_table[at].name,wild_table[at].color);
+            gfx_draw_raw(440,UITOP+14,"Out of as many as the land could hold",GRAY);
+            gui_wild(440,UITOP+30,320,130,at,g->year);
+            y=gfx_draw_wrapped(406,UITOP+182,45,t,WHITE)+8;
             if (at>WILDTREES&&!w->gone[at]) {
-                add_button(400,y,240,30,(char*)rule_words[w->rule[at]],WILDS+2,0,w->rule[at]!=RULELEAVE);
-                gfx_draw_raw(400,y+36,"Click to change it. Every kind you hunt or look after",GRAY);gfx_draw_raw(400,y+48,"takes 1% of the harvest in time.",GRAY);
+                add_button(406,y,136,30,"Leave alone",WILDSET,0,rule==RULELEAVE);
+                add_button(548,y,96,30,"Hunt",WILDSET+1,0,rule==RULEHUNT);
+                add_button(650,y,116,30,"Protect",WILDSET+2,0,rule==RULEKEEP);
+                gfx_draw_wrapped(406,y+38,45,wild_does[rule],colors[rule]);
+                if (rule==RULEHUNT) { t[0]='\0';wild_bag(t,at);gfx_draw_wrapped(406,y+62,45,t,WHITE); }
+                y+=92;
             }
-            copy_string(t,"What they do to your harvest: ");text_add_signed(t,part=wild_harvest());gfx_draw_raw(400,y+72,t,part<0?RED:GREEN);
-            gfx_draw_raw(400,y+86,"Bees help. Crows, mice, deer and bugs don't.",GRAY);
+            gfx_hline(406,766,y,NAVY);y+=8;
+            gfx_draw_raw(406,y,"What you're doing out there",GOLD);
+            t[0]='\0';wild_doing(t,"Hunting: ",RULEHUNT);wild_doing(t,"Protecting: ",RULEKEEP);
+            if (!t[0]) { copy_string(t,"Nothing. All your time goes to the farm."); }
+            else { text_add(t,"That takes time away from the field, so ");text_add_int(t,wild_chores());text_add(t,"% less gets picked this year, 1% for each kind."); }
+            y=gfx_draw_wrapped(406,y+14,45,t,wild_chores()?ORANGE:WHITE)+6;
+            copy_string(t,"And what the animals do to your crops: ");text_add_signed(t,part=wild_harvest());gfx_draw_raw(406,y,t,part<0?RED:GREEN);
+            add_tip(406,y-2,360,14,"Animals and your crops","Bees help. Crows, mice, deer, rabbits and grasshoppers eat them.");
             add_button(UILEFT,524,140,30,"Back",1,0,0);
             gfx_draw_raw(190,528,"Green is more than five years ago and red is less.",GRAY);
-            gfx_draw_raw(190,542,"Everything here eats something else here.",GRAY);
+            gfx_draw_raw(190,542,"Click an animal, and then say what you want to do about it.",GRAY);
         }
-        print_int(WILDS+2);print_text("-");print_text(rule_words[w->rule[at]]);print_text(" (change)\n");
-        pick=wait_for_pick("Which one? ",WILDS+2,ans);
+        print_int(WILDSET);print_text("-Leave alone, ");print_int(WILDSET+1);print_text("-Hunt, ");print_int(WILDSET+2);print_text("-Protect. Now: ");print_text(wild_now[rule]);print_text("\n");
+        pick=wait_for_pick("Which one? ",WILDSET+2,ans);
         if (pick==1) { return; }
-        if (pick<WILDS+2) { at=pick-2; }
-        else if (at>WILDTREES&&!w->gone[at]) { w->rule[at]=(w->rule[at]+1)%3; }
+        if (pick<WILDSET) { at=pick-2; }
+        else if (at>WILDTREES&&!w->gone[at]) { w->rule[at]=pick-WILDSET; }
     }
 }
 
@@ -179,10 +211,10 @@ void dig_menu(struct game* g,int* ans) {
     for (;;) {
         gui_basic_utils(g->money,g->year);
         copy_string(money,"Timber $");text_add_int(money,cost);copy_string(pump,"Pump $");text_add_int(pump,pumping);copy_string(bird,"Canary $");text_add_int(bird,cost);
-        print_text("\n=== Under the barn ===\n1-Back\n2-Dig this season (-4% harvest)\n3-Timber\n4-Pump\n5-Canary\n");
+        print_text("\n=== Under the barn ===\n1-Back\n2-Dig this season (a day off the farm, so 4% less grows)\n3-Timber\n4-Pump\n5-Canary\n");
         for (r=0;r<DIGROWS;r++) { for (c=0;c<DIGCOLS;c++) { if (can_dig(r,c)) { print_int(DIGPICK+r*DIGCOLS+c);print_text(" ");print_text(dig_table[dig_kind(r,c)].name);print_text("\n"); } } }
         print_text(t);print_text("\n");
-        if (gfx_present()) {
+        if (gfx_ready()) {
             ui_screen("Under the barn",GOLD);gui_dig(x,y,size);
             for (r=0;r<DIGROWS;r++) {
                 for (c=0;c<DIGCOLS;c++) {
@@ -193,7 +225,7 @@ void dig_menu(struct game* g,int* ans) {
             line[0]='\0';text_add(line,"Dig left: ");text_add_int(line,d->picks);text_add(line,"   Cellar: ");text_add_int(line,cellar_size());text_add(line," (barn rots ");text_add_int(line,barn_rot());text_add(line,"%)   Well: ");text_add_int(line,dig_well());text_add(line,d->bird?"   You have a canary":"   No canary");
             gfx_draw_raw(UILEFT,496,line,GOLD);
             add_button(UILEFT,514,90,30,"Back",1,0,0);
-            add_button(UILEFT+98,514,240,30,house.evening?"Already went out":"Dig this season -4%",2,0,!house.evening&&!d->picks);
+            add_button(UILEFT+98,514,240,30,house.evening?"Already went out":"Dig today, 4% less crops",2,0,!house.evening&&!d->picks);
             add_button(UILEFT+346,514,116,30,money,3,0,0);add_button(UILEFT+470,514,116,30,pump,4,0,0);add_button(UILEFT+594,514,130,30,bird,5,0,0);
             gfx_draw_raw(UILEFT,552,"Timber holds up everything you've dug. The pump empties it. A canary finds bad air first.",GRAY);
         }

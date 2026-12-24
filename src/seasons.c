@@ -6,7 +6,7 @@ void money_menu(struct game* g,int* ans) {
     gui_basic_utils(g->money,g->year);
     book_rest("Everything else");
     print_books(&this_year);
-    if (gfx_present()) {
+    if (gfx_ready()) {
         ui_screen("Income & costs",GOLD);
         gui_books(&this_year,g->money,UITOP);
         add_button(UILEFT,530,180,32,"Back",1,0,0);
@@ -24,14 +24,14 @@ void outing(struct game* g,int* ans,int fish) {
     house.evening=4;
     if (fish) { earn(g,bigger(rand_range(1,life.season==1?9:5)*(50+world.wild.now[WILDFISH]/10)/100,1),"Fish sold");return; }
     gui_basic_utils(g->money,g->year);
-    if (gfx_present()) {
+    if (gfx_ready()) {
         ui_screen("Market day",GOLD);
         gfx_draw_big_string(30,75,"Market day",2,GOLD);
-        gfx_draw_raw(30,112,"One stop this season. The day away has already cost 4% of the harvest.",WHITE);
+        gfx_draw_raw(30,112,"You have time for one stop. You're here and not in your field, so 4% less grows this year.",WHITE);
         for (i=0;i<3;i++) {
             struct person seller=life.self;
             seller.side[0]=234578+i*1152911;seller.side[1]=4015331+i*993301;
-            seller.style=33+i*53;seller.born=g->year-35-i*7;seller.female=i==2;
+            seller.style=33+i*53;seller.born=g->year-35-i*7;seller.female=0;
             gfx_rect_fill(30+i*250,144,230,146,NAVY);
             portrait_stand(145+i*250,290,5,125,&seller,g->year,2);
             gfx_rect_fill(30+i*250,144,230,15,i==1?GREEN:BROWN);
@@ -39,8 +39,8 @@ void outing(struct game* g,int* ans,int fish) {
             add_button(30+i*250,292,230,32,(char*)choices[i+1],i+2,0,0);
         }
         add_button(30,398,230,32,"Head home",1,0,0);
-        gfx_draw_raw(30,450,"The drover brings animals to your farm. Buy them under Animals at the Farmhouse.",WHITE);
-        gfx_draw_raw(30,470,"Fertilizer restores one unit of each mineral on the first farm.",WHITE);
+        gfx_draw_raw(30,450,"Want an animal? Go to Animals at the Farmhouse. They get walked to your farm.",WHITE);
+        gfx_draw_raw(30,470,"Fertilizer puts a little of every mineral back in the ground at Farm A.",WHITE);
     }
     p=wait_for_pick("1 Home 2 Equipment 3 Fertilizer 4 Workers ",4,ans);
     if (p==2) {

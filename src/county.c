@@ -40,7 +40,7 @@ out about even. Then you show up with your farms and mess it all up.
 #define FOLKCLASSES 3
 #define NOGOOD -1
 #define TOWNNEWS 6
-#define NEWSLEN 100
+#define NEWSLEN 200
 #define CURVEPOINTS 12
 #define PASTYEARS 60
 
@@ -562,7 +562,9 @@ void county_news(struct county* county,const char* part_1,const char* part_2,con
     text_add(whole,tr(part_1));
     text_add(whole,tr(part_2));
     text_add(whole,tr(part_3));
-    text_add(whole,tr(part_4));
+    /* "Mudge & Co." already ends in a dot */
+    n=(int)my_strlen(whole);
+    text_add(whole,tr(part_4)+(n>0&&whole[n-1]=='.'&&part_4[0]=='.'));
     /* the business names are different every game, so anything too long gets cut off */
     for (n=0;whole[n]!='\0'&&n<NEWSLEN-1;n++) { line[n]=whole[n]; }
     line[n]='\0';

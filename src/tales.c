@@ -318,6 +318,7 @@ int tale_does(struct game* g,struct tale* t,const char* p,int cost,int* ans) {
     else if (is_word(p,"learn")) { if (you) { mind_learn(keep_between(n,0,SKILLS-1),80); } }
     else if (is_word(p,"hurtyou")) { if (you) { world.mind.hurt=keep_between(world.mind.hurt+bigger(n,10),0,100); } }
     else if (is_word(p,"fightyou")) { if (you) { brawl(TOWNYOU,i); } }
+    else if (is_word(p,"horse")) { if (you) { horses_add(n); } }
     else if (is_word(p,"divorce")) { if (you&&house.married) { outcome_more();divorce_talk(g,1,ans); } }
     else if (is_word(p,"near")) { for (n=0;n<NEARS;n++) { if (n!=NEARHOME&&world.near[n].used) { world.near[n].feel[NEARHOME]=keep_between(world.near[n].feel[NEARHOME]+word_number(p),-100,100); } } }
     else if (is_word(p,"ab")) { feel_add(i,j,n);feel_add(j,i,n); }
@@ -422,6 +423,17 @@ void tale_notes(const struct tale* t,const char* p,int on) {
     if (has_word(p,"did",0)) { outcome_note("It's in the town's book now.",CYAN); }
     if (on) { outcome_note("This isn't over.",YELLOW); }
 }
+/* what happened the last time, for when it's been a few years. how is the pick times 3 plus how it went, and one more, or 0 when you weren't in it */
+void tale_before(const struct tale* t) {
+    const struct tale_step* s;
+    int how=t->how-1;
+    event_before[0]='\0';
+    if (!t->last) { return; }
+    s=tale_step_at(t->last-1);
+    copy_string(event_before,"Before this, \"");names_said=3;tale_story(event_before,s->title,t);text_add(event_before,"\": ");names_said=0;
+    if (how<0) { tale_story(event_before,s->text,t); }
+    else { tale_story(event_before,tale_field(s->pick[how/3],how%3==2?1:how%3?2:4),t); }
+}
 /* one step, with you in it. Returns 1 when it goes on */
 int tale_ask(struct game* g,struct tale* t,int* ans) {
     const struct tale_step *s=tale_step_at(t->used-1);
@@ -430,33 +442,42 @@ int tale_ask(struct game* g,struct tale* t,int* ans) {
     const char* options[TALEPICKS];
     struct tale was;
     int cost[TALEPICKS],count,n,pick,win=2,skill,on,i=spot_of(t->a),j=spot_of(t->b);
-    text[0]=title[0]='\0';names_said=0;tale_story(text,s->text,t);names_said=3;tale_story(title,s->title,t);
+    tale_before(t);text[0]=title[0]='\0';names_said=0;tale_story(text,s->text,t);names_said=3;tale_story(title,s->title,t);
     for (count=0;count<TALEPICKS&&s->pick[count]!=NULL;count++) { label[count][0]='\0';cost[count]=tale_label(label[count],s->pick[count],t);options[count]=label[count]; }
     if (!count) { mem_set(t,0,sizeof(*t));return 0; }
     town_event(&e,title,count==1?CYAN:GOLD);scene_now=s->scene;
     if (name_part(s->text,'@')&&i!=NOBODY) { event_faces[0]=&town.who[i].person;event_names[0]=first_name(i);if (name_part(s->text,'#')&&j!=NOBODY) { event_faces[1]=&town.who[j].person;event_names[1]=first_name(j); } }
     pick=show_event(&e,text,count==1?option_ok:options,count,ans)-1;
-    event_faces[0]=event_faces[1]=NULL;scene_now=NULL;
+    event_faces[0]=event_faces[1]=NULL;scene_now=NULL;event_before[0]='\0';
     if (cost[pick]&&cant_pay(g,cost[pick])) { mem_set(t,0,sizeof(*t));return 0; }
     n=tale_fields(s->pick[pick]);line[0]='\0';
     if (n>=6) { win=rand_range(1,100)<=tale_odds(tale_field(s->pick[pick],1),&skill);if (tale_luck>=0) { win=tale_luck; } if (skill>=0) { mind_learn(skill,40); } }
     tale_story(line,tale_field(s->pick[pick],win==2?1:win?2:4),t);
-    if (line[0]) { remember_home(line,win==1?GREEN:win==0?ORANGE:CYAN); }
+    if (line[0]) {
+        /* the History and the news say what it's about too */
+        history_tell(line);
+        if (my_strlen(title)+my_strlen(line)<HISTORYLEN-4) { char whole[HISTORYLEN];copy_string(whole,title);text_add(whole,": ");text_add(whole,line);history_add_year(history_year,win==1?GREEN:win==0?ORANGE:CYAN,whole); }
+        else { history_add_year(history_year,win==1?GREEN:win==0?ORANGE:CYAN,line); }
+    }
     was=*t;on=tale_effects(g,t,tale_field(s->pick[pick],win==2?2:win?3:5),cost[pick],ans);
+    if (on) { t->last=was.used;t->how=pick*3+win+1; }
     tale_notes(&was,tale_field(s->pick[pick],win==2?2:win?3:5),on);
     return on;
 }
 /* one step without you. They pick for themselves, and nobody asks who paid */
 int tale_alone(struct tale* t) {
     const struct tale_step *s=tale_step_at(t->used-1);
-    int count=0,pick,win,ans=1;
+    int count=0,pick,win,ans=1,n;
     while (count<TALEPICKS&&s->pick[count]!=NULL) { count++; }
     if (!count) { mem_set(t,0,sizeof(*t));return 0; }
     /* it's something to talk about, and that helps */
     if (spot_of(t->a)!=NOBODY) { world.soul[spot_of(t->a)].stress=bigger(world.soul[spot_of(t->a)].stress-15,0); }
     if (spot_of(t->b)!=NOBODY) { world.soul[spot_of(t->b)].stress=bigger(world.soul[spot_of(t->b)].stress-15,0); }
     pick=rand_range(0,count-1);win=tale_luck>=0?tale_luck:rand_range(0,1);
-    return tale_effects(NULL,t,tale_field(s->pick[pick],tale_fields(s->pick[pick])<6?2:win?3:5),0,&ans);
+    n=t->used;
+    if (!tale_effects(NULL,t,tale_field(s->pick[pick],tale_fields(s->pick[pick])<6?2:win?3:5),0,&ans)) { return 0; }
+    t->last=n;t->how=0;
+    return 1;
 }
 void tale_begins(struct tale* t,const struct tale* made,int step,int wait) { *t=*made;t->used=step+1;t->began=world.now;t->due=world.now+wait;world.told[step]=world.now; }
 /* finds one that fits how things are now, one that hasn't been told for the longest time. most is WHENFARM for town ones only */
@@ -482,6 +503,8 @@ void tale_hook(int kind,int a,int b,int thing) {
     if (kind>=DEEDIDEA&&(a==0||kind==DEEDFOUNDOUT)) { n=i;i=pick_resident(world.now,0,spot_of(b));if (i==n) { i=NOBODY; } }
     if (kind==DEEDWORD&&i==NOBODY) { for (n=0;n<TOWNSPOTS;n++) { if (town.who[n].used&&town.who[n].family==world.rec[a].family&&resident_age(n,world.now)>=18) { i=n; } } }
     if (kind>=DEEDIDEA&&i!=NOBODY) { a=rec_of(i); }
+    /* while you live here there are only a few going at a time, so you can keep up */
+    if (!watching&&history_year>=1800&&farmer_age(history_year)>=18) { for (n=0;n<TALES;n++) { if (world.tale[n].used) { count++; } } if (count>=3) { return; } count=0; }
     if (kind==DEEDTALE||t==NULL||i==NOBODY||resident_age(i,world.now)<18||world.soul[i].jail||rand_range(1,100)>35) { return; }
     for (n=0;n<tale_count()&&count<16;n++) { if (tale_step_at(n)->when==WHENDEED+kind&&(!world.told[n]||world.now-world.told[n]>=15)) { list[count++]=n; } }
     if (!count) { return; }
@@ -507,29 +530,44 @@ void tales_alone(int year,int rest) {
     n=tale_new(NULL,&made,WHENFARM);
     if (n>=0) { tale_begins(t,&made,n,0); }
 }
-/* the ones that are due, and then maybe a new one. Returns how many you had to decide about */
+/* what kind of thing gets to ask you something this year. A story you're in the middle of comes first */
+void turn_roll() {
+    int n,roll=rand_range(1,100);
+    turn_events=0;
+    turn_kind=roll<=35?TURNTOWN:roll<=60?TURNTALE:roll<=82?TURNFAMILY:TURNFARM;
+    for (n=0;n<TALES;n++) { if (world.tale[n].used&&world.tale[n].due<=history_year) { turn_kind=TURNTALE; } }
+}
+/* one step of a story, and any more of it that happens right away */
+void tale_run(struct game* g,struct tale* t,int* ans) {
+    int n;
+    for (n=0;n<6&&t->used&&t->due<=g->year;n++) {
+        if (n) { outcome_more(); }
+        if (!tale_ask(g,t,ans)) { break; }
+        if (t->used&&t->due<=g->year&&!tale_goes_on(t)) { mem_set(t,0,sizeof(*t)); }
+    }
+    outcome_show(ans);
+}
+/* the one that's been waiting longest, or a new one when none are going. One a year. Returns how many you had to decide about */
 int tales_year(struct game* g,int* ans) {
     struct tale made,*t;
-    int n,k,asked=0,start=rand_range(0,TALES-1);
+    int n,at=-1,going=0;
     if (farmer_age(g->year)<18) { tales_alone(g->year,0);return 0; }
     world.now=g->year;
-    for (k=0;k<TALES&&asked<2;k++) {
-        t=&world.tale[(start+k)%TALES];
-        if (!t->used||t->due>g->year) { continue; }
-        if (!tale_goes_on(t)) { mem_set(t,0,sizeof(*t));continue; }
-        for (n=0;n<6&&t->used&&t->due<=g->year;n++) { if (n) { outcome_more(); } if (!tale_ask(g,t,ans)) { break; } if (t->used&&t->due<=g->year&&!tale_goes_on(t)) { mem_set(t,0,sizeof(*t)); } }
-        asked++;outcome_show(ans);if (life.line_ended) { return asked; }
+    for (n=0;n<TALES;n++) {
+        t=&world.tale[n];
+        if (!t->used) { continue; }
+        if (t->due<=g->year&&!tale_goes_on(t)) { mem_set(t,0,sizeof(*t));continue; }
+        going++;
+        if (t->due<=g->year&&(at<0||t->due<world.tale[at].due)) { at=n; }
     }
-    if (asked<2&&rand_range(1,100)<=(asked?40:75)&&(t=free_tale())!=NULL) {
-        n=tale_new(g,&made,WHENDEED);
-        if (n>=0) {
-            tale_begins(t,&made,n,0);
-            for (n=0;n<6&&t->used&&t->due<=g->year;n++) { if (n) { outcome_more(); } if (!tale_ask(g,t,ans)) { break; } if (t->used&&t->due<=g->year&&!tale_goes_on(t)) { mem_set(t,0,sizeof(*t)); } }
-            asked++;outcome_show(ans);
-        }
+    if (at>=0) {
+        if (!turn_open(TURNTALE)) { tales_alone(g->year,6);return 0; }
+        tale_run(g,&world.tale[at],ans);return 1;
     }
-    tales_alone(g->year,2);
-    return asked;
+    if (going>=2||!turn_open(TURNTALE)||(t=free_tale())==NULL) { return 0; }
+    n=tale_new(g,&made,WHENDEED);if (n<0) { return 0; }
+    tale_begins(t,&made,n,0);tale_run(g,t,ans);
+    return 1;
 }
 int tales_fine() {
     int n;

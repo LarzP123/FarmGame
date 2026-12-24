@@ -45,7 +45,7 @@ const char* high_names[5][HIGHNAMES]={
     { "the hill","the hill","the hill","the hill","the hill","the hill" },
     { "Biscuit Hill","the Lump","Sore Foot Hill","Hat Hill","Goat Hill","Uphill" },
     { "Mount Maybe","Mount Aunt Ruth","the Big Tooth","Mount Disappointment","Turnaround Mountain","Mount No" },
-    { "Lake Perhaps","Soup Lake","Lake Goose","Lost Ladder Lake","Cold Lake","Lake Lake" },
+    { "Lake Perhaps","Soup Lake","Lake Goose","Lost Ladder Lake","Cold Lake","Lake Agnes" },
     { "the Squelch","Boot Swamp","the Long Wet","Frog Church","Mosquito Hall","the Bad Pasture" }
 };
 const struct span_info span_table[SPANS]={ { "No bridge",0,0 }, { "Log bridge",4,170 }, { "Covered bridge",2,90 }, { "Stone bridge",1,25 }, { "Iron bridge",2,75 }, { "Concrete bridge",1,30 } };

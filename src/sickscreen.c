@@ -19,7 +19,7 @@ void sick_menu(struct game* g,int* ans) {
     gui_basic_utils(g->money,g->year);
     print_text("\n=== Sickness ===\n");
     for (n=0;n<SICKWEEKS;n++) { if (sick.weeks[n]>most) { most=sick.weeks[n];most_week=n; } if (sick.weeks[n]) { weeks=n+1; } }
-    if (gfx_present()) {
+    if (gfx_ready()) {
         ui_screen("Sickness",GOLD);
         t[0]='\0';
         if (sick.year) { text_add(t,info->name);text_add(t,", ");text_add_int(t,sick.year); } else { text_add(t,"Nothing yet"); }
@@ -51,7 +51,7 @@ void sick_menu(struct game* g,int* ans) {
         for (n=0,times=0,died=0;n<sick.count;n++) { if (sick.log[n].kind==k) { times++;died+=sick.log[n].dead; } }
         safe=info->once?safe_share(k):0;need=safe_enough(k);
         print_text(info->name);print_text(" safe ");print_int(safe);print_text("% needs ");print_int(need);print_text("%\n");
-        if (!gfx_present()) { continue; }
+        if (!gfx_ready()) { continue; }
         y=UITOP+206+k*14;
         gfx_draw_raw(UILEFT,y,info->name,info->color);
         t[0]='\0';text_add_tenths(t,info->gives);text_add(t," others");gfx_draw_raw(150,y,t,WHITE);
@@ -64,7 +64,7 @@ void sick_menu(struct game* g,int* ans) {
         t[0]='\0';text_add_int(t,times);gfx_draw_raw(646,y,t,times?WHITE:GRAY);
         t[0]='\0';text_add_int(t,died);gfx_draw_raw(714,y,t,died?ORANGE:GRAY);
     }
-    if (gfx_present()) {
+    if (gfx_ready()) {
         gfx_draw_raw(UILEFT,UITOP+328,"What came to town",GOLD);
         for (n=0;n<18&&n<sick.count;n++) {
             const struct outbreak *o=&sick.log[sick.count-1-n];

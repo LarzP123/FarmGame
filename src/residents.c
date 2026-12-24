@@ -4,13 +4,12 @@
 /*
 About 35 people in town with names. Where their families are from follows peoples.c. They're a sample of the county: they get born, marry, take jobs, feud, make up and
 die whether you're watching or not, starting 50 years before you came. The men at the tavern, the people running for
-mayor and the council all come from this list. townlife.c runs their years and townhall.c is the politics.
+mayor all come from this list. townlife.c runs their years and mayor.c is who runs the town.
 */
 
 #define TOWNSPOTS 44
 #define NOBODY -1
 #define TOWNYOU -2            /* you, where a spot in the list would go */
-#define COUNCIL 5
 #define TOWNLOG 160
 #define TOWNLOGLEN 124
 #define TOWNNAMES 30
@@ -63,7 +62,7 @@ const char* kind_women[FAMILIES][KINDNAMES]={
 };
 /* End comma spacing override */
 const char* family_words[FAMILIES]={ "English","German","Irish","French","Ojibwe","Lakota","Swedish","Polish","Black" };
-const char* family_hello[FAMILIES]={ "Good day to you.","Guten Tag!","Top of the morning!","Bonjour, mon ami !","Boozhoo!","Hau!","God dag!","Dzien dobry!","Good morning, neighbor." };
+const char* family_hello[FAMILIES]={ "Good day to you.","Guten Tag!","Top of the morning!","Bonjour, mon ami !","Boozhoo!","H\202u!","God dag!","Dzien dobry!","Good morning, neighbor." };
 
 #define WORKHOME 0
 #define WORKFARMER 1
@@ -84,43 +83,37 @@ const char* family_hello[FAMILIES]={ "Good day to you.","Guten Tag!","Top of the
 #define WORKEDITOR 16
 #define WORKCOUNT 17
 
-#define PARTIES 3
-const char* party_names[PARTIES]={ "Plow Party","Main Street Party","Sunday Party" };
-const char* party_about[PARTIES]={ "Farmers. Low taxes, good roads and no bankers.","Shopkeepers. Railroads, roads and more customers.","Churchgoers. Schools, doctors and quiet Sundays." };
-const unsigned int party_colors[PARTIES]={ COLRGB(110,220,120),COLRGB(90,160,250),COLRGB(240,200,90) };
-
 struct work_info {
     const char* name;
     int one;          /* 1: the town only has one */
     int pay;          /* what they put away or lose in a year, in dollars */
-    int women;        /* 1: women did this too back then */
-    int party;
+    int women;        /* 1: a woman can get it. That's teaching and tending bar */
 };
 const struct work_info work_table[WORKCOUNT]={
-    { "At home",0,0,1,2 },
-    { "Farmer",0,2,1,0 },
-    { "Smith",1,4,0,0 },
-    { "Banker",1,9,0,1 },
-    { "Preacher",1,1,0,2 },
-    { "Sheriff",1,3,0,2 },
-    { "Doctor",1,6,0,1 },
-    { "Teacher",1,2,1,2 },
-    { "Storekeeper",1,6,1,1 },
-    { "Miller",1,4,0,0 },
-    { "Judge",1,7,0,1 },
-    { "Barkeep",1,4,1,1 },
-    { "Carpenter",0,3,0,0 },
-    { "Gambler",0,0,0,1 },
-    { "Hunter",0,1,0,0 },
-    { "Undertaker",1,4,0,2 },
-    { "Newspaper editor",1,3,1,1 }
+    { "At home",0,0,1 },
+    { "Farmer",0,2,0 },
+    { "Smith",1,4,0 },
+    { "Banker",1,9,0 },
+    { "Preacher",1,1,0 },
+    { "Sheriff",1,3,0 },
+    { "Doctor",1,6,0 },
+    { "Teacher",1,2,1 },
+    { "Storekeeper",1,6,0 },
+    { "Miller",1,4,0 },
+    { "Judge",1,7,0 },
+    { "Barkeep",1,4,1 },
+    { "Carpenter",0,3,0 },
+    { "Gambler",0,0,0 },
+    { "Hunter",0,1,0 },
+    { "Undertaker",1,4,0 },
+    { "Newspaper editor",1,3,0 }
 };
 
 struct resident {
     struct person person;
     int used;
     int name,family;       /* spots in the name lists */
-    int job,party;
+    int job;
     int spouse,father,mother,foe,pal; /* spots in the town, or NOBODY */
     int bond;              /* how much they like you, 0 to 5 */
     int money;             /* in dollars at 1800 prices */
@@ -129,7 +122,7 @@ struct resident {
 
 struct town_line { int year;unsigned int color;char text[TOWNLOGLEN]; };
 
-/* ─── what the town can vote in ─────────────────────────────────── */
+/* ─── the laws a mayor can make ─────────────────────────────────── */
 
 #define LAWROADS 0
 #define LAWSCHOOL 1
@@ -139,11 +132,10 @@ struct town_line { int year;unsigned int color;char text[TOWNLOGLEN]; };
 #define LAWGRANARY 5
 #define LAWTENHOURS 6
 #define LAWRAILROAD 7
-#define LAWWOMEN 8
-#define LAWCROWS 9
-#define LAWSPIT 10
-#define LAWWATCH 11
-#define LAWCOUNT 12
+#define LAWCROWS 8
+#define LAWSPIT 9
+#define LAWWATCH 10
+#define LAWCOUNT 11
 
 struct law_info {
     const char* name;
@@ -153,33 +145,31 @@ struct law_info {
     int morale;
     int land;         /* percent more or less for land */
     int first_year;
-    int likes[PARTIES]; /* percent of every party that's for it */
+    int like;         /* how much a mayor usually wants it, in percent */
 };
 /* Begin comma spacing override so lots of rows fit on a line */
 const struct law_info law_table[LAWCOUNT]={
-    { "Road crew","Six men with shovels fill the holes. Wagons stop losing half the corn.",3,2,0,5,0, { 65,85,40 } },
-    { "Schoolhouse","One room, one stove, one teacher. People pay more to live near it.",0,1,2,8,0, { 40,65,80 } },
-    { "Town doctor","The doctor charges half as much and people get sick less.",0,1,1,0,0, { 50,60,75 } },
-    { "Dry Sundays","No drinks on Sunday. More gets done on Monday, and everybody's cranky.",1,0,-4,0,0, { 35,25,95 } },
-    { "Fence law","Whoever owns the cow pays for the fence. Fewer cows in the corn.",2,1,0,0,0, { 75,45,50 } },
-    { "Town granary","A stone barn for everybody. Crops you store there don't rot and there's no fee.",0,1,0,2,0, { 85,50,50 } },
-    { "Ten-hour day","Nobody has to work past ten hours. The workers love it.",-3,0,8,0,1835, { 30,45,60 } },
-    { "Railroad bonds","The town borrows money so the tracks come here and not to the next town.",0,2,0,20,1845, { 45,90,40 } },
-    { "Votes for women","Women vote in town elections and sit on the council.",0,0,2,0,1868, { 40,50,60 } },
-    { "Crow bounty","A penny for every crow. Somebody is raising crows.",2,1,0,0,0, { 85,30,40 } },
-    { "No spitting","Not in church, not in the store, not on Judge's porch.",0,0,-1,1,0, { 15,55,85 } },
-    { "Night watch","Two men and a lantern. Fewer burned haystacks.",0,1,1,3,0, { 45,85,60 } }
+    { "Road crew","Six men with shovels fill the holes. Wagons stop losing half the corn.",3,2,0,5,0,63 },
+    { "Schoolhouse","One room, one stove, one teacher. People pay more to live near it.",0,1,2,8,0,62 },
+    { "Town doctor","The doctor charges half as much and people get sick less.",0,1,1,0,0,62 },
+    { "Dry Sundays","No drinks on Sunday. More gets done on Monday, and everybody's cranky.",1,0,-4,0,0,52 },
+    { "Fence law","Whoever owns the cow pays for the fence. Fewer cows in the corn.",2,1,0,0,0,57 },
+    { "Town granary","A stone barn for everybody. Crops you store there don't rot and there's no fee.",0,1,0,2,0,62 },
+    { "Ten-hour day","Nobody has to work past ten hours. The workers love it.",-3,0,8,0,1835,45 },
+    { "Railroad bonds","The town borrows money so the tracks come here and not to the next town.",0,2,0,20,1845,58 },
+    { "Crow bounty","A penny for every crow. Somebody is raising crows.",2,1,0,0,0,52 },
+    { "No spitting","Not in church, not in the store, not on the judge's porch.",0,0,-1,1,0,52 },
+    { "Night watch","Two men and a lantern. Fewer burned haystacks.",0,1,1,3,0,63 }
 };
 /* End comma spacing override */
 
 struct town {
     struct resident who[TOWNSPOTS];
-    int mayor,council[COUNCIL]; /* spots in who, TOWNYOU or NOBODY */
-    int laws[LAWCOUNT];         /* the year it passed, or 0 */
+    int mayor;                  /* a spot in who, TOWNYOU or NOBODY */
+    int laws[LAWCOUNT];         /* the year it started, or 0 */
     int standing;               /* what the town thinks of you, 0 to 100 */
-    int running,party;          /* 1: you're running for mayor, and for which party */
-    int spent;                  /* votes you've worked for */
-    int terms;                  /* times you've been elected */
+    int asked;                  /* the last year they asked you to be the mayor */
+    int law_year;               /* and the last year you changed a law */
     int log_first,log_count;
     struct town_line log[TOWNLOG];
 };
@@ -207,6 +197,12 @@ int home_foreign(void);
 /* what they do all day */
 const char* resident_work(int i) {
     const struct resident *r=&town.who[i];
+    int n,kids=0;
+    if (r->person.female&&r->job==WORKBARKEEP) { return "Barmaid"; }
+    if (r->person.female&&r->job==WORKHOME) {
+        for (n=0;n<TOWNSPOTS;n++) { kids+=town.who[n].used&&town.who[n].mother==i; }
+        return !kids?"At home":r->spouse==NOBODY?"Widow":"Mom at home";
+    }
     return r->job==WORKHOME&&!r->person.female?"Retired":r->job==WORKSHERIFF&&home_foreign()?"Constable":work_table[r->job].name;
 }
 int native_origin(void);
