@@ -1,18 +1,6 @@
-#include "tabs.c"
-#include "farmhouse.c"
-#include "kintree.c"
-#include "familytree.c"
-#include "kinscreen.c"
-#include "seasons.c"
-#include "socials.c"
-#include "deepscreen.c"
-#include "barnscreen.c"
-#include "sickscreen.c"
-#include "soulscreen.c"
-#include "townhall.c"
+#include "townscreens.c"
 
 extern unsigned long get_time();
-extern void set_rand(unsigned long seed);
 
 /* plays from game->year until the game is over */
 /* Returns 1 if they played to the end, 0 if they quit to the menu */
@@ -38,7 +26,7 @@ int plan_season(struct game* game,int* ans,int first_year) {
         before=game->money;
         gui_basic_utils(game->money,game->year);
         {
-            pick=purchase_items(&game->farms,&game->money,ans,&game->effects,game->crops,first_year);
+            pick=purchase_items(&game->farms,&game->money,ans,&game->effects,first_year);
             book_rest("Land");
             switch (pick) {
                 case 1: family_menu(game,ans);book_rest("Family");continue;
@@ -141,7 +129,7 @@ int play_game(struct game* game,int* ans) {
         soil_weather(game);
         ship_season(game,ans);
         book_rest("Shipping");outcome_show(ans);
-        game->money-=expenses_effects(game->farms,game->effects,game->crops,&game->items);
+        game->money-=expenses_effects(game->farms,game->effects,&game->items);
         game->money-=nation_taxes(game);
         book_rest("Federal taxes");
         pay_town_tax(game);mortgage_year(game);

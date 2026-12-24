@@ -1,7 +1,863 @@
 #ifndef SAVE
 #define SAVE
 
-#include "datafile.c"
+#include "trade.c"
+
+/* The menus before and after a game, and saving it */
+
+/* ═══ the menus before and after a game ═════════════════════════════════ */
+
+extern void print_bytes(const char* buf,int size);
+
+/*
+The title screen, setting up a new game, How to Play, and the end of the game.
+*/
+
+#define MENUNEWGAME 1
+#define MENULOAD 2
+#define MENUHOWTO 3
+#define MENUSETTINGS 4
+#define MENUQUIT 5
+#define MENUCOUNT 5
+
+#define HOWTOPAGES 5
+#define HOWTOPARTS 4        /* C only promises 509 letters in one string, so long pages come in parts */
+#define RANKCOUNT 7
+
+/* clears the terminal. The log just gets a blank line, so it reads top to bottom when it's printed back out */
+void clear_screen() {
+    print_bytes("\033[2J\033[H",7);
+    log_bytes("\n",1);
+}
+
+/* waits for them to pick 1 to option_count from the terminal or a button. Draw the buttons first */
+int wait_for_pick(const char* prompt,int option_count,int* ans) {
+    say(prompt);
+    *ans=0;
+    while (*ans==0) {
+        ui_wait(ans);
+        if (*ans>option_count||*ans<0) {
+            feedback_update("That number isn't one of the choices.\n");
+            *ans=0;
+            say(prompt);
+        }
+    }
+    free_buttons();
+    return *ans;
+}
+
+/* ─── the title screen ──────────────────────────────────────────── */
+
+const char* title_art[]={
+    "  _____                        ____",
+    " |  ___|_ _ _ __ _ __ ___     / ___| __ _ _ __ ___   ___",
+    " | |_ / _` | '__| '_ ` _ \\   | |  _ / _` | '_ ` _ \\ / _ \\",
+    " |  _| (_| | |  | | | | | |  | |_| | (_| | | | | | |  __/",
+    " |_|  \\__,_|_|  |_| |_| |_|   \\____|\\__,_|_| |_| |_|\\___|",
+    ""
+};
+
+void gui_barn(int left_x,int top_y) {
+    int row,half;
+    /* the roof is a triangle drawn one line at a time */
+    for (row=0;row<70;row+=2) {
+        half=row*110/70;
+        gfx_hline(left_x+90-half,left_x+90+half,top_y+row,BROWN);
+    }
+    gfx_line(left_x+90,top_y,left_x-20,top_y+70,WHITE);
+    gfx_line(left_x+90,top_y,left_x+200,top_y+70,WHITE);
+    /* walls, hay loft, and the big door with an X on it */
+    gfx_rect_hatch(left_x,top_y+70,180,130,RED,4);
+    gfx_rect(left_x,top_y+70,180,130,RED);
+    gfx_rect_hatch(left_x+75,top_y+80,30,25,YELLOW,3);
+    gfx_rect(left_x+75,top_y+80,30,25,WHITE);
+    gfx_rect_fill(left_x+60,top_y+120,60,80,BLACK);
+    gfx_rect(left_x+60,top_y+120,60,80,WHITE);
+    gfx_line(left_x+60,top_y+120,left_x+120,top_y+199,WHITE);
+    gfx_line(left_x+120,top_y+120,left_x+60,top_y+199,WHITE);
+}
+
+void gui_title_screen(const char** options,int option_count) {
+    int n,x;
+    int one_slice[1]={ 1 };
+    const unsigned int sun_color[1]={ YELLOW };
+    const unsigned int silo_color[1]={ GRAY };
+
+    if (!gfx_ready()) { return; }
+    gfx_clear(0);
+
+    /* sun with rays */
+    gfx_pie(700,90,40,one_slice,1,sun_color);
+    gfx_line(700,30,700,16,YELLOW);gfx_line(700,150,700,170,YELLOW);
+    gfx_line(640,90,620,90,YELLOW);gfx_line(760,90,780,90,YELLOW);
+    gfx_line(658,48,644,34,YELLOW);gfx_line(742,48,756,34,YELLOW);
+    gfx_line(658,132,644,146,YELLOW);gfx_line(742,132,756,146,YELLOW);
+
+    /* the name with a shadow */
+    gfx_draw_big_string(188,44,"FARM GAME",6,RED);
+    gfx_draw_big_string(184,40,"FARM GAME",6,YELLOW);
+    gfx_draw_string(224,104,"Grow crops. Get rich. Watch out for locusts.",GREEN);
+
+    /* silo, then the barn in front of it */
+    gfx_pie(300,230,25,one_slice,1,silo_color);
+    gfx_rect_fill(275,230,50,200,BLACK);
+    gfx_rect_hatch(275,230,50,200,GRAY,4);
+    gfx_rect(275,230,50,200,WHITE);
+    gui_barn(70,230);
+
+    /* fence */
+    gfx_hline(0,799,412,WHITE);
+    gfx_hline(0,799,424,WHITE);
+    for (x=10;x<800;x+=40) { gfx_vline(x,404,436,WHITE); }
+
+    /* rows of crops */
+    for (n=0;n<5;n++) {
+        gfx_rect_hatch(0,440+n*32,800,28,(n%2==0)?GREEN:YELLOW,6);
+    }
+
+    full_button();gfx_draw_string(FULLX-176,4,"Full screen (F11)  >",GRAY);
+    for (n=0;n<option_count;n++) {
+        add_button(480,180+n*UIROW,UIBUTTONW,UIBUTTONH,(char*)options[n],n+1,0,0);
+    }
+}
+
+const char* title_options[MENUCOUNT]={ "New Game","Load Game","How to Play","Settings","Quit" };
+
+int main_menu(int* ans) {
+    char prompt[300];
+    int n;
+    clear_screen();
+    for (n=0;title_art[n][0]!='\0';n++) { print_text(title_art[n]);print_text("\n"); }
+    say("\nGrow crops. Get rich. Watch out for locusts.\n\n");
+    options_prompt(prompt,title_options,MENUCOUNT);
+    gui_title_screen(title_options,MENUCOUNT);
+    ui_back=0;
+    return wait_for_pick(prompt,MENUCOUNT,ans);
+}
+
+/* ─── a plain menu screen ───────────────────────────────────────── */
+
+/* big title, some words, then buttons with a note next to each one */
+void gui_menu(const char* title,const char* text,const char** options,const char** abouts,int option_count) {
+    int n,text_bottom;
+
+    if (!gfx_ready()) { return; }
+    ui_screen(title,YELLOW);
+    text_bottom=(text[0]!='\0')?gfx_draw_wrapped(UILEFT,UITOP,92,text,WHITE)+8:UITOP;
+    for (n=0;n<option_count;n++) { ui_button(text_bottom,n,options[n],(abouts!=NULL)?abouts[n]:NULL,0); }
+}
+
+int menu_screen(const char* title,const char* text,const char** options,const char** abouts,int option_count,int* ans) {
+    char prompt[400];
+    int n;
+    say("\n=== ");say(title);say(" ===\n");
+    if (text[0]!='\0') { say(text);say("\n"); }
+    if (abouts!=NULL) {
+        for (n=0;n<option_count;n++) {
+            print_int(n+1);say("-");say(options[n]);
+            if (abouts[n][0]!='\0') { say(": ");say(abouts[n]); }
+            say("\n");
+        }
+    }
+    options_prompt(prompt,options,option_count);
+    gui_menu(title,text,options,abouts,option_count);
+    if (same_text(options[0],"Back")||same_text(options[0],"Main Menu")) { ui_back=1; }
+    return wait_for_pick(prompt,option_count,ans);
+}
+
+/* ─── how to play ───────────────────────────────────────────────── */
+
+const char* howto_titles[HOWTOPAGES]={ "The Basics","Crops and Minerals","The Market","Random Events","The General Store" };
+const char* howto_pages[HOWTOPAGES][HOWTOPARTS]={
+    {
+        "It's 1800 and you have one farm. A farm is four jobs, and you can only do about two of them yourself. Every year goes like this:\n"
+        "1. Something might happen. Bandits, droughts, rich uncles, who knows.\n"
+        "2. Your farms harvest and you get paid for whatever they grew.\n"
+        "3. You pay to run your farms. Income & costs at the Farmhouse shows every dollar in and out.\n"
+        "4. At the Farmhouse, compare your harvest with costs and see how prices changed.\n",
+        "5. You get four seasons. Hire somebody with a flier in Workers, go to Town, fish, go to Market or sit in the Tavern.\n"
+        "6. You pick what every farm plants next year, or hit Plant for Me and it picks the best crop for you.\n\n"
+        "There's room for 12 kids and hired workers. Click one to visit them, or to pick school or work for a kid. "
+        "You can buy up to seven farms. A reaper and a tractor save a job each on every farm. "
+        "You can look at any tab while somebody waits for an answer. ",
+        "F11, or the little square in the top corner, makes the game fill your screen. "
+        "Esc closes More or takes you back. In planting, it undoes a pick until the last farm starts the next harvest. "
+        "When the game is over you get a rank for how rich you are.\n\n"
+        "The game saves itself at the start of every year. Load Game on the main menu picks up where you left off "
+        "and prints everything that happened back out in the terminal."
+    },
+    {
+        "Every farm has 5 minerals: N, K, Mo, P and C. Every crop adds 10% of one and uses up 10% of another. "
+        "You can't plant a crop on a farm that is out of what it uses up.\n\n"
+        "Beans, Corn, Squash and Potatoes go in a circle, so if you rotate them a farm can go forever. Tobacco wears the soil out. "
+        "Corn pays the best but eats Nitrogen, and only Beans put it back.\n\n"
+        "Minerals let you plant. Each crop has a preferred soil moisture. Rest restores water. "
+        "If nothing will grow, let the farm rest for a year."
+    },
+    {
+        "Crop prices come from supply and demand. Everybody in town eats, and rival farmers grow crops too. "
+        "Your farms count, so if every farm you have grows Corn you will crash the Corn price yourself.\n\n"
+        "Rival farmers chase last year's prices. Whatever paid great this year will have lots of farmers next year, "
+        "and then the price drops. Check Crop Land in the Year Report to see what they're planting.\n\n"
+        "Every farm you own makes the next one cost more, and so does running them."
+    },
+    {
+        "Lots of things can happen: droughts, locusts, card games, snake oil, new crops showing up, "
+        "and real history like the Gold Rush. Some events ask you what to do, and then a screen shows what came of it. The rest wait for you as News in the Year Report.\n\n"
+        "Some things stick around for a while. They show up as Ongoing in the Year Report. "
+        "A few stay until you do something about them, like a Dry Creek that needs an Aqueduct."
+    },
+    {
+        "Pick Equipment & supplies at the Farmhouse. New things show up as the years go by, "
+        "and every game gets a different set.\n\n"
+        "Tools make harvests bigger. Fertilizer keeps minerals up. Mills and kitchens make one crop sell for more. "
+        "A Guard Dog keeps the bandits away.\n\n"
+        "Traveling salesmen sometimes come by with a deal on something the store doesn't have."
+    }
+};
+
+/* the same pages in Spanish, French and German. Pig Latin and Pirate just change the English ones */
+const char* howto_translated[TABLELANGS][HOWTOPAGES][HOWTOPARTS]={
+    {
+        {
+            "Es 1800 y acabas de conseguir tu primera granja. Cada temporada va asi:\n"
+            "1. Puede pasar algo. Bandidos, sequias, tios ricos, quien sabe.\n"
+            "2. Tus granjas cosechan y te pagan por lo que crecio.\n"
+            "3. Pagas para mantener tus granjas.\n"
+            "4. El Informe Anual muestra lo que ganaron tus granjas, las noticias y lo que pasa en el pueblo.\n"
+            "5. En el Pueblo puedes comprar una granja, vender una, ir a la Tienda General o guardar.\n",
+            "6. Eliges lo que cada granja planta la proxima temporada, o tocas Planta por Mi y elige el mejor cultivo.\n\n"
+            "Escribe el numero de lo que quieres en la terminal, o haz clic en un boton. "
+            "Las pestanas de arriba te dejan ver Esta Temporada, tus Granjas, el Mercado y tu Historia desde cualquier pantalla. "
+            "La primera pestana te devuelve a lo que estabas haciendo. "
+            "Al final del juego te dan un rango segun lo rico que seas.\n\n",
+            "El juego se guarda solo al inicio de cada temporada. Cargar Juego en el menu principal sigue donde lo dejaste "
+            "y vuelve a imprimir todo lo que paso en la terminal."
+        },
+        {
+            "Cada granja tiene 5 minerales: N, K, Mo, P y C. Cada cultivo agrega 10% de uno y gasta 10% de otro. "
+            "No puedes plantar un cultivo en una granja que no tiene lo que gasta.\n\n"
+            "Frijoles, Maiz, Calabacin y Papas van en circulo, asi que si los rotas una granja puede durar para siempre. "
+            "El Maiz paga mejor pero se come el Nitrogeno, y solo los Frijoles lo devuelven.\n\n"
+            "Los cultivos crecen mejor cuando hay mucho de lo que gastan, de 90% hasta 120%. "
+            "Si nada crece, deja descansar la granja una temporada."
+        },
+        {
+            "Los precios vienen de la oferta y la demanda. Todo el pueblo come, y los granjeros rivales tambien cultivan. "
+            "Tus granjas cuentan, asi que si todas tus granjas plantan Maiz tu mismo vas a hundir el precio del Maiz.\n\n"
+            "Los rivales persiguen los precios de la temporada pasada. Lo que pago bien esta temporada tendra muchos granjeros la proxima, "
+            "y luego el precio baja. Mira Planes Rivales en el Informe Anual para ver que van a plantar.\n\n"
+            "Cada granja que tienes hace que la siguiente cueste $10 mas."
+        },
+        {
+            "Pueden pasar muchas cosas: sequias, langostas, partidas de cartas, remedios milagrosos, cultivos nuevos, "
+            "e historia de verdad como la Fiebre del Oro. Algunos eventos te preguntan que hacer. Los demas te esperan como Noticias en el Informe Anual.\n\n"
+            "Algunas cosas duran un tiempo. Salen como En curso en el Informe Anual. "
+            "Unas pocas se quedan hasta que hagas algo, como un Arroyo Seco que necesita un Acueducto."
+        },
+        {
+            "Elige Tienda General en el Pueblo. Llegan cosas nuevas con el tiempo, "
+            "y cada juego tiene cosas distintas.\n\n"
+            "Las herramientas agrandan las cosechas. El abono mantiene los minerales. Los molinos y cocinas hacen que un cultivo "
+            "se venda por mas. Un Perro Guardian espanta a los bandidos.\n\n"
+            "A veces pasan vendedores ambulantes con una oferta de algo que la tienda no tiene."
+        }
+    },
+    {
+        {
+            "C'est 1800 et vous venez d'avoir votre premiere ferme. Chaque annee se passe comme ca:\n"
+            "1. Il peut arriver quelque chose. Bandits, secheresses, oncles riches, qui sait.\n"
+            "2. Vos fermes recoltent et on vous paie pour ce qui a pousse.\n"
+            "3. Vous payez pour faire tourner vos fermes.\n"
+            "4. Le Bilan de l'Annee montre ce que vos fermes ont gagne, les nouvelles et ce qui se passe en ville.\n"
+            "5. En Ville vous pouvez acheter une ferme, en vendre une, aller au Bazar ou sauvegarder.\n",
+            "6. Vous choisissez ce que chaque ferme plante l'annee prochaine, ou Plantez pour Moi choisit la meilleure culture.\n\n"
+            "Tapez le numero de ce que vous voulez dans le terminal, ou cliquez sur un bouton. "
+            "Les onglets en haut montrent Cette Annee, vos Fermes, le Marche et votre Historique depuis n'importe quel ecran. "
+            "Le premier onglet vous ramene a ce que vous faisiez. "
+            "A la fin de la partie vous recevez un rang selon votre richesse.\n\n",
+            "La partie se sauvegarde toute seule au debut de chaque annee. Charger dans le menu principal reprend ou vous en etiez "
+            "et reaffiche tout ce qui s'est passe dans le terminal."
+        },
+        {
+            "Chaque ferme a 5 mineraux: N, K, Mo, P et C. Chaque culture ajoute 10% de l'un et consomme 10% d'un autre. "
+            "Vous ne pouvez pas planter une culture sur une ferme qui n'a plus ce qu'elle consomme.\n\n"
+            "Haricots, Mais, Courge et Patates tournent en cercle, donc si vous les alternez une ferme peut durer toujours. "
+            "Le Mais rapporte le plus mais mange l'Azote, et seuls les Haricots le remettent.\n\n"
+            "Les cultures poussent mieux avec beaucoup de ce qu'elles consomment, de 90% a 120%. ",
+            "Si rien ne pousse, laissez la ferme se reposer un an."
+        },
+        {
+            "Les prix viennent de l'offre et de la demande. Toute la ville mange, et les fermiers rivaux cultivent aussi. "
+            "Vos fermes comptent, donc si toutes vos fermes font du Mais vous ferez vous-meme chuter le prix du Mais.\n\n"
+            "Les rivaux courent apres les prix de l'an dernier. Ce qui a bien paye cette annee aura plein de fermiers l'an prochain, "
+            "et puis le prix baisse. Regardez Plans Rivaux dans le Bilan de l'Annee pour voir ce qu'ils plantent.\n\n",
+            "Chaque ferme que vous avez rend la suivante $10 plus chere."
+        },
+        {
+            "Plein de choses peuvent arriver: secheresses, sauterelles, parties de cartes, remedes miracles, nouvelles cultures, "
+            "et de la vraie histoire comme la Ruee vers l'Or. Certains evenements vous demandent quoi faire. Les autres vous attendent dans les Nouvelles du Bilan de l'Annee.\n\n"
+            "Certaines choses durent un moment. Elles apparaissent comme En cours dans le Bilan de l'Annee. "
+            "Quelques-unes restent jusqu'a ce que vous agissiez, comme un Ruisseau a Sec qui a besoin d'un Aqueduc."
+        },
+        {
+            "Choisissez Bazar en Ville. De nouvelles choses arrivent au fil des ans, "
+            "et chaque partie en a des differentes.\n\n"
+            "Les outils agrandissent les recoltes. L'engrais garde les mineraux. Les moulins et cuisines font mieux vendre "
+            "une culture. Un Chien de Garde eloigne les bandits.\n\n"
+            "Des colporteurs passent parfois avec une affaire sur quelque chose que le bazar n'a pas."
+        }
+    },
+    {
+        {
+            "Es ist 1800 und du hast gerade deinen ersten Hof bekommen. Jedes Jahr laeuft so ab:\n"
+            "1. Vielleicht passiert etwas. Banditen, Duerren, reiche Onkel, wer weiss.\n"
+            "2. Deine Hoefe ernten und du bekommst Geld fuer alles, was gewachsen ist.\n"
+            "3. Du bezahlst, um deine Hoefe zu betreiben.\n"
+            "4. Der Jahresbericht zeigt, was deine Hoefe verdient haben, die Neuigkeiten und was in der Stadt los ist.\n"
+            "5. In der Stadt kannst du einen Hof kaufen, einen verkaufen, in den Gemischtwarenladen gehen oder speichern.\n",
+            "6. Du waehlst, was jeder Hof naechstes Jahr anpflanzt, oder Pflanz fuer Mich nimmt die beste Pflanze.\n\n"
+            "Tipp die Nummer von dem, was du willst, ins Terminal, oder klick auf einen Knopf. "
+            "Mit den Reitern oben siehst du von jedem Bildschirm aus Dieses Jahr, deine Hoefe, den Markt und deine Chronik. "
+            "Der erste Reiter bringt dich zurueck zu dem, was du gerade gemacht hast. "
+            "Am Ende bekommst du einen Rang, je nachdem wie reich du bist.\n\n",
+            "Das Spiel speichert sich am Anfang jedes Jahres selbst. Spiel Laden im Hauptmenu macht da weiter, wo du aufgehoert hast, "
+            "und gibt alles, was passiert ist, wieder im Terminal aus."
+        },
+        {
+            "Jeder Hof hat 5 Mineralien: N, K, Mo, P und C. Jede Pflanze gibt 10% von einem und verbraucht 10% von einem anderen. "
+            "Du kannst nichts auf einem Hof anpflanzen, dem fehlt, was die Pflanze verbraucht.\n\n"
+            "Bohnen, Mais, Zucchini und Kartoffeln gehen im Kreis, also kann ein Hof ewig laufen, wenn du sie abwechselst. "
+            "Mais bringt am meisten, frisst aber Stickstoff, und nur Bohnen bringen ihn zurueck.\n\n"
+            "Pflanzen wachsen besser, wenn viel von dem da ist, was sie verbrauchen, von 90% bis 120%. ",
+            "Wenn nichts waechst, lass den Hof ein Jahr ruhen."
+        },
+        {
+            "Preise kommen von Angebot und Nachfrage. Die ganze Stadt isst, und rivalisierende Bauern pflanzen auch. "
+            "Deine Hoefe zaehlen mit, also wenn alle deine Hoefe Mais anbauen, ruinierst du den Maispreis selbst.\n\n"
+            "Die Rivalen jagen den Preisen vom letzten Jahr hinterher. Was dieses Jahr gut bezahlt hat, hat naechstes Jahr viele Bauern, "
+            "und dann faellt der Preis. Schau dir Rivalenplaene im Jahresbericht an, um zu sehen, was sie pflanzen.\n\n"
+            "Jeder Hof, den du hast, macht den naechsten $10 teurer."
+        },
+        {
+            "Vieles kann passieren: Duerren, Heuschrecken, Kartenspiele, Wundermittel, neue Pflanzen, "
+            "und echte Geschichte wie der Goldrausch. Manche Ereignisse fragen dich, was du tun willst. Der Rest wartet als Neuigkeiten im Jahresbericht.\n\n"
+            "Manches bleibt eine Weile. Es steht als Laufend im Jahresbericht. "
+            "Ein paar Sachen bleiben, bis du etwas dagegen tust, wie ein Ausgetrockneter Bach, der ein Aquaedukt braucht."
+        },
+        {
+            "Waehle Gemischtwarenladen in der Stadt. Mit den Jahren kommen neue Sachen, "
+            "und jedes Spiel hat andere.\n\n"
+            "Werkzeuge machen die Ernte groesser. Duenger haelt die Mineralien oben. Muehlen und Kuechen lassen eine Pflanze "
+            "teurer verkaufen. Ein Wachhund haelt die Banditen fern.\n\n"
+            "Manchmal kommen Hausierer mit einem Angebot fuer etwas, das der Laden nicht hat."
+        }
+    }
+};
+
+/* the page in the current language */
+const char* howto_text(int page) {
+    static char text[HOWTOPARTS*510];
+    const char* const* parts=howto_pages[page];
+    int n;
+    if (language>=LANGSPANISH&&language<=LANGGERMAN) { parts=howto_translated[language-LANGSPANISH][page]; }
+    text[0]='\0';
+    for (n=0;n<HOWTOPARTS&&parts[n]!=NULL;n++) { text_add(text,parts[n]); }
+    return text;
+}
+
+const char* howto_options[]={ "Main Menu","Next Page","Previous Page" };
+
+void how_to_play(int* ans) {
+    char title[120];
+    int page=0,pick;
+    while (1) {
+        title[0]='\0';
+        text_add(title,tr("How to Play"));text_add(title," ");text_add_int(title,page+1);text_add(title,"/");text_add_int(title,HOWTOPAGES);
+        text_add(title,": ");text_add(title,tr(howto_titles[page]));
+        pick=menu_screen(title,howto_text(page),howto_options,NULL,3,ans);
+        if (pick==1) { return; }
+        page=(pick==2)?(page+1)%HOWTOPAGES:(page+HOWTOPAGES-1)%HOWTOPAGES;
+    }
+}
+
+/* ─── starting a game ───────────────────────────────────────────── */
+
+const char* play_options[]={ "Play","Just Watch" };
+const char* play_abouts[]={ "You make every choice","Watch the town, the country and the prices go by. No farm, no family." };
+
+/* everybody starts about the same: around $50 and a farm with a little of every mineral. Every game goes from 1800 to 1922 */
+/* ─── before you came ───────────────────────────────────────────── */
+
+#define WARMYEARS 50        /* the town gets along without you for this many years before 1800 */
+#define WARMPOPULATION 430  /* and starts out this small, so it's about its usual 1000 by the time you get there */
+#define BEFOREOPTIONS 4
+
+const char* before_labels[BEFOREOPTIONS]={ "Start Watching","Crop Prices","Food Prices","Town Population" };
+
+/* the town runs on its own the way it will once you're there: the weather, the harvests, the prices, people moving in
+and out. That way the graphs have the years from before you came in them */
+void warm_up(struct game* game) {
+    struct market *market=game->market;
+    int year;
+    market->population=WARMPOPULATION;
+    market_settle(market,game->crops);
+    barn_start();mem_set(&money_past,0,sizeof(money_past));
+    town_start(1800-WARMYEARS);sick_start();
+    for (year=1800-WARMYEARS;year<1800;year++) {
+        weather_turn(year);
+        market_harvest(market,NULL,game->crops,NULL,year);
+        market_plan_next_year(market,game->crops);
+        market_record_year(market,game->money,year);
+        town_turn(NULL,year,NULL);land_year(market,year);
+    }
+    barn.land=keep_between(barn.land,85,120);
+    market->news_count=0;market->county.news_count=0;
+}
+
+/* "Fifty years of the town before you came. People then: 700. People now: 1012. Food cost the most in 1791." */
+void before_text(struct game* game,char* text) {
+    struct market_year *year_iter;
+    int first=0,worst=0,worst_year=1800;
+    for (year_iter=game->market->history;year_iter!=NULL;year_iter=year_iter->next_year) {
+        first=year_iter->population;
+        if (year_iter->food_index>worst) { worst=year_iter->food_index;worst_year=year_iter->year; }
+    }
+    text[0]='\0';
+    text_add(text,"Fifty years of the town before you came, back to 1750.");text_add(text," ");
+    text_add(text,tr("People then"));text_add(text,": ");text_add_int(text,first);text_add(text,". ");
+    text_add(text,tr("People now"));text_add(text,": ");text_add_int(text,game->market->population);text_add(text,". ");
+    text_add(text,tr("Food cost the most in"));text_add(text," ");text_add_int(text,worst_year);text_add(text,".");
+}
+
+void gui_before(struct game* game,int view) {
+    int values[MAXCROPS*GRAPHYEARS],count,series=0,n;
+    unsigned int colors[MAXCROPS],line_color[1];
+    struct crop *crop_iter;
+    char text[400];
+    if (!gfx_ready()) { return; }
+    ui_screen("Before You Came",GOLD);
+    watch_next_button();
+    for (n=0;n<BEFOREOPTIONS;n++) { ui_button(UITOP,n,before_labels[n],NULL,view==n); }
+    switch (view) {
+        case 2: {
+            count=market_history(game->market,FIELDFOOD,values);line_color[0]=RED;
+            gui_line_graph(values,1,count,line_color,"Food Price Index (100 is normal)","",first_graph_year(game->market,count));
+            break;
+        }
+        case 3: {
+            count=market_history(game->market,FIELDPOPULATION,values);line_color[0]=CYAN;
+            gui_line_graph(values,1,count,line_color,"Town Population","",first_graph_year(game->market,count));
+            break;
+        }
+        default: {
+            count=all_crop_history(game->crops,FIELDPRICE,values,&series);
+            for (crop_iter=game->crops,n=0;crop_iter!=NULL&&n<MAXCROPS;crop_iter=crop_iter->next_crop) { colors[n++]=crop_iter->color; }
+            gui_line_graph(values,series,count,colors,"Crop Prices","$",first_graph_year(game->market,count));
+            gui_crop_legend(game->crops,GRAPHTOP+GRAPHH+20);
+            break;
+        }
+    }
+    before_text(game,text);
+    gfx_draw_wrapped(GRAPHLEFT,GRAPHTOP+GRAPHH+40,52,text,WHITE);
+    ui_hint("The town was here before you were. The Market's graphs go back to then too.");
+}
+
+/* Keep the selected historical chart as the observer enters 1800. */
+void before_you_came(struct game* game,int* ans) {
+    char prompt[300],text[400];
+    int view=1;
+    const int report_view[BEFOREOPTIONS]={ VIEWTHISYEAR,3,8,6 };
+    const int graphs[BEFOREOPTIONS]={ 2,2,1,5 }; /* print_market_graph's numbers for the terminal */
+    say("\n=== ");say(tr("Before You Came"));say(" ===\n");
+    before_text(game,text);say(text);say("\n");
+    print_market_graph(game->market,game->crops,graphs[view]);
+    options_prompt(prompt,before_labels,BEFOREOPTIONS);
+    gui_before(game,view);
+    say(prompt);
+    *ans=0;
+    while (*ans!=1) {
+        ui_wait(ans);
+        if (*ans==1) { break; }
+        if (*ans==ANSEND) { watch_to_end=watching;break; }
+        if (*ans==ANSMENU) { watch_quit=watching;break; }
+        if (*ans<1||*ans>BEFOREOPTIONS) {
+            feedback_update("That number isn't one of the choices.\n");
+        } else {
+            view=*ans-1;
+            print_market_graph(game->market,game->crops,graphs[view]);
+            free_buttons();
+            gui_before(game,view);
+        }
+        *ans=0;
+        say(prompt);
+    }
+    watch_report_view=report_view[view];
+    free_buttons();
+}
+
+void new_game_setup(struct game* game,int* ans) {
+    int pick,n;
+    home_pick=roll_home();
+    nation_start();
+    nation_prices(1799);
+    labor_start();
+    freight_start();
+    exchange_start();
+    new_game(game);
+    game->last_year=LASTYEAR;
+    pick=menu_screen("How do you want to play?",
+        "Run a farm and a family, or sit back and watch the years go by.",
+        play_options,play_abouts,2,ans);
+    watching=(pick==2);
+    game->money=rand_range(35,65);
+    for (n=0;n<MINERALCOUNT;n++) { game->farms->minerals[n]=rand_range(1,3); }
+    warm_up(game);
+    coin=watching?COINDOLLARS:home_coin(1800);
+    /* Interactive games go straight to the first season. Market keeps the history. */
+    if (watching) { before_you_came(game,ans); }
+}
+
+/* ─── the end of the game ───────────────────────────────────────── */
+
+const char* rank_names[RANKCOUNT]={ "Flat Broke","Dirt Farmer","Homesteader","Gentleman Farmer","Land Baron","Crop Tycoon","Emperor of Agriculture" };
+const char* rank_jokes[RANKCOUNT]={
+    "The bank owns the cows now.",
+    "At least you have dirt.",
+    "A nice little spread. The neighbors wave.",
+    "You own a top hat now.",
+    "People take their hats off when you walk by.",
+    "They named a town after you.",
+    "There's a statue of you in the square. A pigeon lives on it."
+};
+const int rank_worth[RANKCOUNT]={ 0,300,1500,6000,20000,50000,0 }; /* for a whole century. Shorter games need less */
+
+/* war bonds the government hasn't paid back yet count too */
+int net_worth(struct game* game) {
+    int parts[WORTHPARTS];
+    return worth_parts(game,parts);
+}
+
+int game_rank(struct game* game) {
+    int rank,years=game->last_year-1799,worth=net_worth(game);
+    if (worth<0) { return 0; }
+    for (rank=1;rank<RANKCOUNT-1;rank++) {
+        if (worth<rank_worth[rank]*years/100) { return rank; }
+    }
+    return RANKCOUNT-1;
+}
+
+int best_money(struct market* market,int* best_year) {
+    struct market_year *year_iter=market->history;
+    int best=0;
+    *best_year=1800;
+    for (;year_iter!=NULL;year_iter=year_iter->next_year) {
+        if (year_iter->year>=1800&&year_iter->money>best) { best=year_iter->money;*best_year=year_iter->year; }
+    }
+    return best;
+}
+
+/* builds the list of how the game went */
+void game_stats(char* text,struct game* game) {
+    int n,count=0,best,best_year;
+    text[0]='\0';
+    text_add(text,tr("Money"));text_add(text,game->money<0?": -$":": $");text_add_int(text,abs_val(game->money));
+    text_add(text,"\n");text_add(text,tr("Farms"));text_add(text,": ");text_add_int(text,count_farms(game->farms));
+    text_add(text," (");text_add(text,tr("worth about $50 each"));text_add(text,")");
+    text_add(text,"\n");text_add(text,tr("Net worth"));text_add(text,": $");text_add_int(text,net_worth(game));
+    best=best_money(game->market,&best_year);
+    text_add(text,"\n");text_add(text,tr("Most money"));text_add(text,": $");text_add_int(text,best);
+    text_add(text," ");text_add(text,tr("in"));text_add(text," ");text_add_int(text,best_year);
+    for (n=0;n<EVENTCOUNT;n++) { count+=game->event_counts[n]; }
+    text_add(text,"\n");text_add(text,tr("Things that happened"));text_add(text,": ");text_add_int(text,count);
+    count=0;
+    for (n=0;n<ITEMCOUNT;n++) { count+=has_item(&game->items,game->farms,n); }
+    text_add(text,"\n");text_add(text,tr("Things from the store"));text_add(text,": ");text_add_int(text,count);
+    text_add(text,"\n");text_add(text,tr("Crops in the county"));text_add(text,": ");text_add_int(text,count_crops(game->crops));
+    text_add(text,"\n");text_add(text,tr("Population"));text_add(text,": ");text_add_int(text,game->market->population);
+}
+
+const char* over_options[]={ "Main Menu","Quit" };
+
+/* Returns 1 to go back to the main menu, 2 to quit */
+int game_over(struct game* game,int* ans) {
+    char stats[800],prompt[200],year_text[100];
+    int values[GRAPHYEARS],count,rank=game_rank(game);
+    const unsigned int money_color[1]={ GREEN };
+
+    year_text[0]='\0';
+    if (life.line_ended) {
+        text_add(year_text,"No son to inherit  /  ");text_add_int(year_text,game->year);
+    } else {
+        text_add(year_text,tr("It's"));text_add(year_text," ");text_add_int(year_text,game->last_year+1);
+        text_add(year_text,". ");text_add(year_text,tr("Time to retire"));text_add(year_text,"!");
+    }
+    game_stats(stats,game);
+    if (life.line_ended) {
+        text_add(stats,"\n\nYou died at age ");text_add_int(stats,farmer_age(game->year));
+        text_add(stats,".\nGenerations played  ");text_add_int(stats,life.generation+1);
+    }
+
+    clear_screen();
+    say("\n=== ");say(year_text);say(" ===\n");
+    say(stats);say("\n\nYou are a... ");say(rank_names[rank]);say("!\n");
+    say(rank_jokes[rank]);say("\n");
+    print_market_graph(game->market,game->crops,6);
+    options_prompt(prompt,over_options,2);
+
+    gui_basic_utils(game->money,game->last_year+!life.line_ended);
+    if (gfx_ready()) {
+        ui_screen(year_text,YELLOW);
+        gfx_draw_wrapped(UILEFT,UITOP,30,stats,WHITE);
+        count=market_history(game->market,FIELDMONEY,values);
+        if (count>1) { gui_line_graph(values,1,count,money_color,"Your Money","$",first_graph_year(game->market,count)); }
+        gfx_draw_string(UILEFT,416,"You are a...",WHITE);
+        gfx_draw_big_string(UILEFT,430,rank_names[rank],3,GOLD);
+        gfx_draw_wrapped(UILEFT,460,92,rank_jokes[rank],WHITE);
+        ui_button(482,0,over_options[0],NULL,0);
+        ui_button(482,1,over_options[1],NULL,0);
+    }
+    return wait_for_pick(prompt,2,ans);
+}
+
+/* gives back all the memory a game used, so the next game starts clean */
+void end_game(struct game* game) {
+    struct farm *farm_next;
+    struct crop *crop_iter,*crop_next;
+    struct crop_year *crop_year_next;
+    struct market_year *market_year_next;
+    struct effect *effect_next;
+    int crop_n=0;
+
+    while (game->farms!=NULL) { farm_next=game->farms->next_farm;mem_free(game->farms);game->farms=farm_next; }
+    while (game->effects!=NULL) { effect_next=game->effects->next_effect;mem_free(game->effects);game->effects=effect_next; }
+    while (game->market->history!=NULL) {
+        market_year_next=game->market->history->next_year;mem_free(game->market->history);game->market->history=market_year_next;
+    }
+    mem_free(game->market);
+    /* the first crops were made together in one block. New crops from events were made one at a time */
+    for (crop_iter=game->crops;crop_iter!=NULL;crop_iter=crop_next) {
+        crop_next=crop_iter->next_crop;
+        while (crop_iter->history!=NULL) { crop_year_next=crop_iter->history->next_year;mem_free(crop_iter->history);crop_iter->history=crop_year_next; }
+        if (crop_n>=FIRSTCROPS) { mem_free(crop_iter); }
+        crop_n++;
+    }
+    mem_free(game->crops);
+    game->crops=NULL;
+}
+
+/* ═══ the data file ═════════════════════════════════════════════════════ */
+
+extern void* file_open(const char* path,int mode);
+extern int file_read(void* file,char* buf,int size);
+extern int file_write(void* file,const char* buf,int size);
+extern void file_close(void* file);
+
+/*
+The data file. Every year of a game goes into farmgame_data.csv as one row, with a column for just about everything:
+your money and farms, the town, every crop, every good and job, the bank and the machine makers. Open it in a
+spreadsheet or have a program read it. It works like the log: every save gets a copy of it, and loading a game
+brings that copy back, so the rows always go with the game you're playing.
+Money is in dollars, prices are $ a load like the Goods table, amounts are bushels and rates are percents.
+*/
+
+#define FILEREAD 0
+#define FILEWRITE 1
+#define FILEAPPEND 2
+#define DATALINE 16000
+
+#define DATAINT 0
+#define DATATENTHS 1     /* 25 is 2.5 */
+#define DATAHUNDREDTHS 2 /* 1234 cents is 12.34 dollars */
+
+const char* data_path="farmgame_data.csv";
+
+/* one cell, with a comma in front of it unless it's the first one */
+void data_cell(char* line,const char* text) {
+    if (line[0]!='\0') { text_add(line,","); }
+    text_add(line,text);
+}
+
+/* a number cut into its whole part and its tenths or hundredths */
+void data_number(char* line,int value,int kind) {
+    int one=(kind==DATAHUNDREDTHS)?100:10;
+    data_cell(line,"");
+    if (kind==DATAINT) { text_add_int(line,value);return; }
+    if (value<0) { text_add(line,"-");value=-value; }
+    text_add_int(line,value/one);text_add(line,".");
+    if (kind==DATAHUNDREDTHS&&value%100<10) { text_add(line,"0"); }
+    text_add_int(line,value%one);
+}
+
+/* one column. The header gets "Wheat Price", every row after it gets the number */
+void data_column(char* line,int names,const char* name,const char* what,int kind,int value) {
+    if (!names) { data_number(line,value,kind);return; }
+    data_cell(line,name);
+    if (what[0]!='\0') { text_add(line," ");text_add(line,what); }
+}
+
+/* the header when names is 1, otherwise this year's row. Both go through the same list so they always line up */
+void data_columns(char* line,struct game* game,int names) {
+    struct county *county=&game->market->county;
+    struct bank *bank=&county->bank;
+    struct crop *crop;
+    struct farm *farm;
+    int n,good,job,crop_n,mine,newest=(bank->past_count>0),index,shipped;
+    char maker_label[8]="Maker 1";
+
+    line[0]='\0';
+    data_column(line,names,"Year","",DATAINT,game->year);
+    data_column(line,names,"Money","",DATAINT,game->money);
+    data_column(line,names,"Net Worth","",DATAINT,net_worth(game));
+    data_column(line,names,"Farms","",DATAINT,count_farms(game->farms));
+    data_column(line,names,"You Owe the Bank","",DATAHUNDREDTHS,bank->player_debt);
+    data_column(line,names,"Made This Year","",DATAINT,this_year.income);
+    data_column(line,names,"Spent This Year","",DATAINT,this_year.expenses);
+    data_column(line,names,"Town Population","",DATAINT,game->market->population);
+    data_column(line,names,"Rival Farms","",DATAINT,game->market->rival_total);
+    data_column(line,names,"Weather","",DATAINT,game->market->weather);
+    data_column(line,names,"Food Prices","",DATAINT,game->market->food_index);
+    data_column(line,names,"Price Level","",DATATENTHS,bank->level);
+    data_column(line,names,"Prices Back East","",DATATENTHS,bank->world);
+    data_column(line,names,"Inflation","",DATATENTHS,bank->inflation);
+    data_column(line,names,"Bank Rate","",DATATENTHS,bank->rate);
+    data_column(line,names,"Deposit Rate","",DATATENTHS,bank->deposit_rate);
+    data_column(line,names,"M0","",DATAINT,newest?bank->past_m0[0]:0);
+    data_column(line,names,"M1","",DATAINT,newest?bank->past_m1[0]:0);
+    data_column(line,names,"M2","",DATAINT,newest?bank->past_m2[0]:0);
+    data_column(line,names,"M3","",DATAINT,newest?bank->past_money[0]:0);
+    data_column(line,names,"Velocity","",DATAHUNDREDTHS,bank->velocity);
+    data_column(line,names,"Spending","",DATAHUNDREDTHS,bank->spending);
+    data_column(line,names,"Output at 1800 Prices","",DATAINT,newest?bank->past_output[0]:0);
+    data_column(line,names,"New Loans","",DATAHUNDREDTHS,bank->new_loans);
+    data_column(line,names,"All Loans","",DATAHUNDREDTHS,bank->loans);
+    data_column(line,names,"Bank Capital","",DATAHUNDREDTHS,bank->capital);
+    data_column(line,names,"Loans Gone Bad","",DATATENTHS,bank->defaults);
+    data_column(line,names,"Bank Failures","",DATAINT,bank->failures);
+    data_column(line,names,"Confidence","",DATAINT,bank->confidence);
+    data_column(line,names,"Long Rate","",DATATENTHS,newest?bank->eco.long_rate[0]:0);
+    data_column(line,names,"Cost of Living","",DATAHUNDREDTHS,newest?bank->eco.living[0]/100:0);
+    data_column(line,names,"Worker Pay","",DATAHUNDREDTHS,newest?bank->eco.pay[0]/100:0);
+    data_column(line,names,"Gini Pay","",DATATENTHS,newest?bank->eco.gini[0]:0);
+    data_column(line,names,"Gini Savings","",DATATENTHS,newest?bank->eco.gini_cash[0]:0);
+    data_column(line,names,"Machines","",DATAINT,newest?bank->eco.machines[0]:0);
+    data_column(line,names,"Cobweb Years Left","",DATAINT,bank->eco.cob_left);
+    data_column(line,names,"Tension","",DATAINT,nation.tension);
+    data_column(line,names,"Free States","",DATAINT,count_states(0));
+    data_column(line,names,"Slave States","",DATAINT,count_states(1));
+    data_column(line,names,"Territories","",DATAINT,count_frontier());
+    data_column(line,names,"Seceded States","",DATAINT,count_owned(OWNERSOUTH)+count_owned(OWNERNORTH)+count_owned(OWNERPACIFIC));
+    data_column(line,names,"Wars Going","",DATAINT,wars_going());
+    data_column(line,names,"War Prices","",DATATENTHS,nation.war_extra);
+    data_column(line,names,"Tariff","",DATAINT,nation.tariff);
+    data_column(line,names,"Taxes a Farm","",DATATENTHS,nation.tax);
+    data_column(line,names,"Going Wage","",DATAHUNDREDTHS,labor.going);
+    data_column(line,names,"Your Pay","",DATAINT,pay_steps[labor.pay]);
+    data_column(line,names,"Morale","",DATAINT,labor.morale);
+    data_column(line,names,"Workers Hired","",DATATENTHS,labor.hired);
+    data_column(line,names,"Family Workers","",DATATENTHS,family_tenths(game->year));
+    data_column(line,names,"Crew Work","",DATAINT,labor.work);
+    data_column(line,names,"Kids at Home","",DATAINT,kids_at_home());
+    data_column(line,names,"Town Farm Workers","",DATATENTHS,game->market->county.people[JOBFARMHANDS]);
+    data_column(line,names,"Farm Worker Wealth","",DATAINT,game->market->county.wealth[JOBFARMHANDS]);
+    /* what shipping a harvest cost every way, at 1800 prices. 0 when it wasn't running */
+    index=keep_between(game->year-1800,0,FREIGHTYEARS-1);
+    for (n=0;n<ROUTES;n++) { data_column(line,names,route_table[n].name,"Freight",DATAHUNDREDTHS,freight.past_cost[n][index]); }
+    data_column(line,names,"Ship How","",DATAINT,freight.how);
+    data_column(line,names,"Team","",DATAINT,freight.team);
+    data_column(line,names,"Ship In Percent","",DATAINT,ship_in_pct);
+    data_column(line,names,"Ship Out Percent","",DATAINT,ship_out_pct);
+    shipped=0;
+    for (n=0;n<ROUTES;n++) { shipped+=freight.shipped[n]; }
+    data_column(line,names,"Shipped","",DATAINT,shipped);
+    data_column(line,names,"Lost Shipping","",DATAINT,freight.lost);
+
+    /* every crop there could be, so the columns stay put when a new one shows up. One nobody has found yet is all 0 */
+    for (good=0;good<GOODCOUNT;good++) {
+        if (!good_table[good].is_crop) { continue; }
+        for (crop=game->crops,crop_n=0;crop!=NULL&&!same_text(crop->name,good_table[good].name);crop=crop->next_crop) { crop_n++; }
+        mine=0;
+        for (farm=game->farms;farm!=NULL&&crop!=NULL;farm=farm->next_farm) {
+            if (farm->current_crop==crop_n) { mine++; }
+        }
+        data_column(line,names,good_table[good].name,"Price",DATAINT,(crop!=NULL)?crop->price:0);
+        data_column(line,names,good_table[good].name,"Supply",DATAINT,(crop!=NULL)?crop->supply:0);
+        data_column(line,names,good_table[good].name,"Demand",DATAINT,(crop!=NULL)?crop->demand:0);
+        data_column(line,names,good_table[good].name,"Rival Farms",DATAINT,(crop!=NULL)?crop->rival_farms:0);
+        data_column(line,names,good_table[good].name,"Your Farms",DATAINT,mine);
+    }
+    for (n=0;n<GOODCOUNT;n++) {
+        good=good_order[n];
+        data_column(line,names,good_table[good].name,"Price",DATAINT,county->price[good]);
+        data_column(line,names,good_table[good].name,"Made",DATAINT,county->made[good]);
+        data_column(line,names,good_table[good].name,"Wanted",DATAINT,county->wanted[good]);
+        data_column(line,names,good_table[good].name,"Shipped In",DATAINT,county->shipped[good]);
+    }
+    for (n=0;n<JOBCOUNT;n++) {
+        job=job_order[n];
+        data_column(line,names,job_table[job].name,"People",DATATENTHS,county->people[job]);
+        data_column(line,names,job_table[job].name,"Pay",DATAINT,county->pay[job]);
+        data_column(line,names,job_table[job].name,"Wealth",DATAINT,county->wealth[job]);
+    }
+    /* the makers are different every game, so they go by number: 1 usually uses cheap stuff, 2 regular and 3 the best */
+    for (n=0;n<MAKERCOUNT;n++) {
+        maker_label[6]=(char)('1'+n);
+        data_column(line,names,maker_label,"Reputation",DATAINT,game->items.rep[n]);
+        data_column(line,names,maker_label,"Materials",DATAINT,game->items.grade[n]);
+        data_column(line,names,maker_label,"Profit",DATAINT,maker_profit(&game->items,n));
+    }
+    /* the weather around the country. El Nino is above 0, La Nina under. Rain is percent of a usual year */
+    data_column(line,names,"El Nino","",DATAINT,weather.enso);
+    data_column(line,names,"Money","Law",DATAINT,mint.law);
+    data_column(line,names,"Money","Price Change From It",DATAINT,mint_extra);
+    data_column(line,names,"Money","Gold Backing",DATAINT,mint.backing);
+    data_column(line,names,"Money","Pound",DATAHUNDREDTHS,mint.pound);
+    data_column(line,names,"Trade","Sold Abroad",DATAINT,mint.sold);
+    data_column(line,names,"Trade","Bought Abroad",DATAINT,mint.bought);
+    data_column(line,names,"Trade","Tax On Our Crops",DATAINT,duty_total());
+    data_column(line,names,"Land","Price",DATAINT,barn.land);
+    data_column(line,names,"Land","Worth",DATAINT,barn.worth);
+    data_column(line,names,"Land","Speculators",DATAINT,barn.crowd);
+    data_column(line,names,"Sickness","Cases",DATAINT,sick.count&&sick.log[sick.count-1].year==game->year?sick.log[sick.count-1].cases:0);
+    data_column(line,names,"Sickness","Died",DATAINT,sick.count&&sick.log[sick.count-1].year==game->year?sick.log[sick.count-1].dead:0);
+    data_column(line,names,"Family","Alive",DATAINT,kin.alive[keep_between(game->year-KINSTART,0,KINYEARS-1)]);
+    data_column(line,names,"Family","Not Speaking",DATAINT,kin_feuds());
+    data_column(line,names,"Family","Secrets Out",DATAINT,kin.secrets_told);
+    for (n=0;n<AREAS;n++) { data_column(line,names,area_names[n],"Rain",DATAINT,weather.rain[n]); }
+    data_column(line,names,"Plains Plowed","",DATAINT,weather.plowed);
+    data_column(line,names,"Dust Storms","",DATAINT,weather.dust>0);
+    /* the exchange. Companies go by what they are, since their names are different every game. 0 before it opens */
+    for (n=0;n<STOCKCOUNT;n++) {
+        data_column(line,names,stock_table[n].kind,"Share Price",DATAHUNDREDTHS,exchange.price[n]);
+        data_column(line,names,stock_table[n].kind,"Dividend",DATAHUNDREDTHS,exchange.dividend[n]);
+        data_column(line,names,stock_table[n].kind,"Your Shares",DATAINT,exchange.owned[n]);
+    }
+    data_column(line,names,"Shares Worth","",DATAINT,shares_worth());
+    data_column(line,names,"Futures Loads","",DATAINT,futures_loads());
+    data_column(line,names,"Exchange Crash","",DATAINT,exchange.crash_year==game->year);
+    text_add(line,"\n");
+}
+
+void data_write(struct game* game,int names,int mode) {
+    char line[DATALINE];
+    void *file=file_open(data_path,mode);
+    if (file==0) { return; }
+    data_columns(line,game,names);
+    file_write(file,line,(int)my_strlen(line));
+    file_close(file);
+}
+
+/* a new data file with just the header, for a new game */
+void data_start(struct game* game) {
+    data_write(game,1,FILEWRITE);
+}
+
+/* this year's row, after the harvest */
+void data_add_year(struct game* game) {
+    data_write(game,0,FILEAPPEND);
+}
+
+/* ═══ saving and loading ════════════════════════════════════════════════ */
 
 extern void set_log_file(void* file);
 
@@ -12,31 +868,23 @@ so loading a game always starts at the beginning of a year.
 Everything printed in the terminal also goes into a log. Every save gets a copy of the log,
 and loading a game prints the whole thing back out so you can scroll up and see what happened.
 Saves are plain text with one thing per line, so you can open them up and look (or cheat).
-The data file (datafile.c) goes along with every save the same way the log does.
+The data file (save.c) goes along with every save the same way the log does.
 */
 
-#define OLDESTSAVE 23 /* saves from before the genes, the town's people and what's on their faces don't load anymore */
-#define SAVEVERSION 23 /* 2 added the History, 3 the County, 4 the Bank, 5 Steel and the machine makers, 6 the businesses, 7 the
-country, 8 the workers and your kids, 9 shipping, 10 it all went in one .csv with the data, 11 the game goes to 1922, 12 the
-weather, 13 the exchange, 14 where your farm is, 15 the borders that can change and Canada, 16 household choices, 17 crew and bonds, 18 family history, 19 seasons and event details, 20 quirks, the worker
-supply curves and trading any good on the exchange */
+#define SAVEVERSION 23 /* goes up when what's in a save changes. Only saves with this number load */
 #define LABORNUMS 24
 #define FREIGHTNUMS 29
-#define OLDGOODS 26   /* goods before version 5 */
 #define BANKNUMBERS 35
 #define ECONOMYINTS ((int)(sizeof(struct economy)/sizeof(int)))
 #define ECONOMYLINE 50
 #define SAVESLOTS 3
-#define SAVELINELEN 1024
+#define SAVELINELEN 2048
 /* a save is one .csv: every year so far, one row a year like farmgame_data.csv, and the game itself under it on lines
    that start with SAVEMARK. A spreadsheet can graph the rows on top, and loading reads the lines underneath */
 #define SAVEMARK '#'
 const char* save_paths[SAVESLOTS+1]={ "farmgame_autosave.csv","farmgame_save1.csv","farmgame_save2.csv","farmgame_save3.csv" };
 const char* log_paths[SAVESLOTS+1]={ "farmgame_autosave_log.txt","farmgame_save1_log.txt","farmgame_save2_log.txt","farmgame_save3_log.txt" };
 const char* current_log_path="farmgame_log.txt";
-/* saves from before version 10 were a .txt with the game and a _data.csv next to it */
-const char* old_save_paths[SAVESLOTS+1]={ "farmgame_autosave.txt","farmgame_save1.txt","farmgame_save2.txt","farmgame_save3.txt" };
-const char* old_data_paths[SAVESLOTS+1]={ "farmgame_autosave_data.csv","farmgame_save1_data.csv","farmgame_save2_data.csv","farmgame_save3_data.csv" };
 int save_marking=0; /* 1 while a save is being written, so every line gets SAVEMARK in front */
 void* current_log=0;
 
@@ -96,8 +944,6 @@ char* read_whole_file(const char* path) {
     return text;
 }
 
-#define DATACOLS 600
-
 /* where the game starts in a .csv save: the first line that starts with SAVEMARK. NULL if there isn't one */
 char* save_start(char* text) {
     char *at=text;
@@ -109,8 +955,7 @@ char* save_start(char* text) {
     return NULL;
 }
 
-/* turns the game part of a .csv save back into a plain save, in place, by taking the SAVEMARK off every line. An old .txt
-   save has no SAVEMARK, so it comes back the way it was */
+/* turns the game part of a .csv save back into a plain save, in place, by taking the SAVEMARK off every line */
 char* save_part(char* text) {
     char *start=save_start(text),*at,*out;
     int line_start=1;
@@ -125,80 +970,17 @@ char* save_part(char* text) {
     return start;
 }
 
-/* cuts one line of the data file at its commas, in place. Returns where the next line starts */
-char* data_split(char* text,char** cells,int* count) {
-    int n=0;
-    cells[n++]=text;
-    while (*text!='\0'&&*text!='\n') {
-        if (*text==','&&n<DATACOLS) { *text='\0';cells[n++]=text+1; }
-        if (*text=='\r') { *text='\0'; }
-        text++;
-    }
-    if (*text=='\n') { *text='\0';text++; }
-    *count=n;
-    return text;
-}
-
-/* the column in the old header with this name. When a name is in the header more than once, like Wheat Price for the crop
-   and the good, the second one here goes with the second one there */
-int data_old_column(char** names,int count,char** now,int column) {
-    int n,seen=0,before=0;
-    for (n=0;n<column;n++) { if (same_text(now[n],now[column])) { before++; } }
-    for (n=0;n<count;n++) {
-        if (!same_text(names[n],now[column])) { continue; }
-        if (seen==before) { return n; }
-        seen++;
-    }
-    return -1;
-}
-
-/* brings back a save's data file. A save from an older Farm Game has other columns, so its rows get moved under
-   today's header by name, and the new columns are left blank */
-int restore_data(struct game* game,const char* from_path) {
-    char header[DATALINE],line[DATALINE];
-    char *old=read_whole_file(from_path),*next,*names[DATACOLS],*cells[DATACOLS],*now[DATACOLS];
-    int where[DATACOLS],old_count,now_count,count,n,size;
+/* the rows on top of a save become the data file again */
+int restore_data(const char* from_path) {
+    char *rows=read_whole_file(from_path),*end;
     void *file;
-    if (old==NULL) { return 0; }
-    /* in a .csv save the rows stop where the game starts */
-    next=save_start(old);
-    if (next!=NULL) { *next='\0'; }
-    if (old[0]=='\0') { mem_free(old);return 0; }
-    header[0]='\0';
-    data_columns(header,game,1);
-    size=(int)my_strlen(header);
-    for (n=0;n<size&&old[n]==header[n];n++) { }
-    file=file_open(data_path,FILEWRITE);
-    if (file==0) { mem_free(old);return 0; }
-    if (n==size) { write_text(file,old);file_close(file);mem_free(old);return 1; }
-    file_write(file,header,size);
-    data_split(header,now,&now_count);
-    next=data_split(old,names,&old_count);
-    /* Translate earlier column names before matching the saved history. */
-    for (n=0;n<old_count;n++) {
-        if (same_text(names[n],"Hands Hired")) { names[n]="Workers Hired"; }
-        else if (same_text(names[n],"Family Hands")) { names[n]="Family Workers"; }
-        else if (same_text(names[n],"Town Farmhands")) { names[n]="Town Farm Workers"; }
-        else if (same_text(names[n],"Farmhand Wealth")) { names[n]="Farm Worker Wealth"; }
-        else if (same_text(names[n],"Farmhands People")) { names[n]="Farm workers People"; }
-        else if (same_text(names[n],"Farmhands Pay")) { names[n]="Farm workers Pay"; }
-        else if (same_text(names[n],"Farmhands Wealth")) { names[n]="Farm workers Wealth"; }
-    }
-    for (n=0;n<now_count;n++) { where[n]=data_old_column(names,old_count,now,n); }
-    while (*next!='\0') {
-        next=data_split(next,cells,&count);
-        if (count==1&&cells[0][0]=='\0') { continue; }
-        line[0]='\0';
-        for (n=0;n<now_count;n++) {
-            if (n>0) { text_add(line,","); }
-            if (where[n]>=0&&where[n]<count) { text_add(line,cells[where[n]]); }
-        }
-        text_add(line,"\n");
-        file_write(file,line,(int)my_strlen(line));
-    }
-    file_close(file);
-    mem_free(old);
-    return 1;
+    if (rows==NULL) { return 0; }
+    end=save_start(rows);
+    if (end!=NULL) { *end='\0'; }
+    file=rows[0]?file_open(data_path,FILEWRITE):0;
+    if (file!=0) { write_text(file,rows);file_close(file); }
+    mem_free(rows);
+    return file!=0;
 }
 
 /* prints a whole file in the terminal, a chunk at a time */
@@ -254,7 +1036,7 @@ void write_ints(void* file,char* line,const char* tag,const int* nums,int count)
     write_line(file,line);
 }
 
-/* everybody in town and what they've been up to. The lists of goods and jobs can get longer in a newer version */
+/* everybody in town and what they've been up to. */
 void write_county(void* file,char* line,struct county* county) {
     int n;
     text_add(line,"COUNTY");line_int(line,county->settled);line_int(line,county->farmhands_per_farm);
@@ -542,12 +1324,15 @@ void write_friend(char* line,struct friendship* f) {
     line_int(line,f->bond);line_int(line,f->memory);line_int(line,f->year);
 }
 
+void write_more(char* line,const struct person* p) { int n;for (n=0;n<MOREWORDS*2;n++) { line_int(line,p->more[n/MOREWORDS][n%MOREWORDS]); } }
 void write_person(char* line,const struct person* p) {
     line_int(line,p->born);line_int(line,p->female);line_int(line,p->side[0]);line_int(line,p->side[1]);
     line_int(line,p->style);line_int(line,p->scar);line_int(line,p->sensitized);
     line_int(line,p->origin);line_int(line,p->quirks[0]);line_int(line,p->quirks[1]);
     line_int(line,p->illness);line_int(line,p->sick_until);line_int(line,p->mood);line_int(line,p->gene[0]);line_int(line,p->gene[1]);
     line_int(line,p->hidden[0]);line_int(line,p->hidden[1]);line_int(line,p->mark);line_int(line,p->immune);line_int(line,p->lead);line_int(line,p->dull);
+    line_int(line,p->rare[0]);line_int(line,p->rare[1]);line_int(line,p->dads);line_int(line,p->moms);line_int(line,p->line);
+    write_more(line,p);
 }
 
 #define BARNNUMBERS 17
@@ -709,6 +1494,22 @@ void write_kin(void* file,char* line) {
     }
 }
 
+/* the old families come back from the seed. Everybody after them is a line each */
+#define LINENUMBERS 20
+void line_numbers(struct line* l,int** at) {
+    struct person *p=&l->person;
+    at[0]=&p->born;at[1]=&p->female;at[2]=&p->origin;at[3]=&p->style;at[4]=&p->mark;at[5]=&p->side[0];at[6]=&p->side[1];at[7]=&p->gene[0];at[8]=&p->gene[1];
+    at[9]=&p->hidden[0];at[10]=&p->hidden[1];at[11]=&p->rare[0];at[12]=&p->rare[1];at[13]=&l->father;at[14]=&l->mother;at[15]=&l->died;at[16]=&l->last;at[17]=&l->took[0];at[18]=&l->took[1];at[19]=&p->dads;
+}
+void write_lines(void* file,char* line) {
+    int n,i,*at[LINENUMBERS];
+    text_add(line,"LINES");line_int(line,lines.seed);line_int(line,lines.count-lines.old);write_line(file,line);
+    for (n=lines.old;n<lines.count;n++) {
+        text_add(line,"L ");text_add(line,lines.who[n].name[0]?lines.who[n].name:"-");
+        line_numbers(&lines.who[n],at);for (i=0;i<LINENUMBERS;i++) { line_int(line,*at[i]); }
+        line_int(line,lines.who[n].person.moms);write_more(line,&lines.who[n].person);write_line(file,line);
+    }
+}
 int write_save(struct game* game,const char* path) {
     char line[SAVELINELEN];
     struct market_year *market_year;
@@ -852,10 +1653,9 @@ int write_save(struct game* game,const char* path) {
     text_add(line,"GROUND");for(n=0;n<26;n++) { line_int(line,wetness[n]); } write_line(file,line);
     text_add(line,"LIFE");line_int(line,life.pending);line_int(line,life.trust);line_int(line,life.widowed);
     line_int(line,life.last_outing);line_int(line,life.last_supper);line_int(line,life.generation);line_int(line,life.heir);
-    line_int(line,life.other_parent[0]);line_int(line,life.other_parent[1]);line_int(line,roster.pass_year);
-    line_int(line,life.other_gene[0]);line_int(line,life.other_gene[1]);
-    line_int(line,life.other_hidden[0]);line_int(line,life.other_hidden[1]);line_int(line,life.other_man);line_int(line,life.farm_from);line_int(line,life.roomers);line_int(line,life.asked_in);line_int(line,life.dad_hand);line_int(line,life.social_year);
+    line_int(line,roster.pass_year);line_int(line,life.other_man);line_int(line,life.farm_from);line_int(line,life.roomers);line_int(line,life.asked_in);line_int(line,life.dad_hand);line_int(line,life.social_year);
     write_person(line,&life.self);write_person(line,&life.applicant);write_line(file,line);
+    text_add(line,"CARRYING");line_int(line,life.other.born!=0);if (life.other.born) { write_person(line,&life.other); } write_line(file,line);
     text_add(line,"ELDERS");write_person(line,&life.parent[0]);write_person(line,&life.parent[1]);
     write_person(line,&life.uncle);write_person(line,&life.wife);write_line(file,line);
     for (n=0;n<LOCALS;n++) {
@@ -866,7 +1666,7 @@ int write_save(struct game* game,const char* path) {
         write_line(file,line);
     }
     write_town(file,line);
-    write_kin(file,line);write_sick(file,line);write_mint(file,line);
+    write_lines(file,line);write_kin(file,line);write_sick(file,line);write_mint(file,line);
     text_add(line,"END");
     write_line(file,line);
     save_marking=0;
@@ -928,7 +1728,7 @@ void expect(struct reader* reader,const char* tag) {
     if (!same_text(word,tag)) { reader->broken=1; }
 }
 
-/* a list of numbers that starts with how many there are, once its tag has been read. Extras from a newer version are
+/* a list of numbers that starts with how many there are, once its tag has been read. Any past max get
 skipped */
 void read_numbers(struct reader* reader,int* nums,int max) {
     int n,count;
@@ -940,12 +1740,8 @@ void read_numbers(struct reader* reader,int* nums,int max) {
 
 /* and a list that starts with its tag */
 void read_ints(struct reader* reader,const char* tag,int* nums,int max) {
-    int n,count;
     expect(reader,tag);
-    count=read_int(reader);
-    for (n=0;n<count;n++) {
-        if (n<max) { nums[n]=read_int(reader); } else { read_int(reader); }
-    }
+    read_numbers(reader,nums,max);
 }
 
 /* after the MAKERS tag */
@@ -986,9 +1782,6 @@ void read_businesses(struct reader* reader,struct game* game) {
 /* after the NATION tag */
 void read_nation(struct reader* reader) {
     int n,nums[24];
-    /* saves from before version 15 have the borders where they really are, and Canada British */
-    nums[14]=REGMI;nums[15]=REGVA;nums[16]=CANADABRITISH;nums[17]=0;nums[18]=0;nums[19]=REGWY;nums[20]=0;nums[21]=0;
-    nums[22]=nums[23]=-1;
     read_ints(reader,"NATIONNUMS",nums,24);
     nation.tension=nums[0];nation.britain=nums[1];nation.mexico=nums[2];nation.tariff=nums[3];
     nation.war_extra=nums[4];nation.war_slow=nums[5];nation.debt=nums[6];nation.tax=nums[7];
@@ -1030,22 +1823,19 @@ void read_nation(struct reader* reader) {
         nation.part_of[n]=keep_between(nation.part_of[n],NOREGION,REGIONS-1);
     }
     for (n=0;n<MAXCONFLICTS;n++) { nation.conflict_kind[n]=keep_between(nation.conflict_kind[n],0,CONFLICTKINDS-1); }
-    nation.cuba=nums[22]<0?(war_won(CSPAIN)?CUBAFREE:CUBASPAIN):keep_between(nums[22],CUBASPAIN,CUBACSA);
-    nation.settlement_route=nums[23]<0?((nation.slip[REGMN]==2&&nation.slip[REGMI]>=5)?ROUTEWISCONSIN:ROUTEUTAH)
-        :keep_between(nums[23],ROUTEUTAH,ROUTEMEXICO);
-    south_california_follows(); /* saves from before there was a South California */
+    nation.cuba=keep_between(nums[22],CUBASPAIN,CUBACSA);
+    nation.settlement_route=keep_between(nums[23],ROUTEUTAH,ROUTEMEXICO);
 }
 
-void read_labor(struct reader* reader,int version) {
+void read_labor(struct reader* reader) {
     int nums[LABORNUMS],kid_nums[MAXKIDS],n;
     mem_set(nums,0,sizeof(nums));
     read_ints(reader,"LABORNUMS",nums,LABORNUMS);
     labor_nums(nums,0);
-    if (version<17) { labor.farm_age=labor.farm_age||labor.school_year?14:8; }
     if (!valid_farm_age(labor.farm_age)) { reader->broken=1; }
     for (n=0;n<8;n++) {
         mem_set(kid_nums,0,sizeof(kid_nums));
-        read_ints(reader,kid_tags[n],kid_nums,version>=17?MAXKIDS:10);
+        read_ints(reader,kid_tags[n],kid_nums,MAXKIDS);
         kid_fields(n,kid_nums,0);
     }
     read_ints(reader,"PULLS",labor.pull,LABORPULLS);
@@ -1147,9 +1937,8 @@ void read_exchange(struct reader* reader) {
     }
 }
 
-/* version is the save's. Before version 5 there were fewer goods */
-void read_county(struct reader* reader,struct county* county,int version) {
-    int n,goods=(version>=5)?GOODCOUNT:OLDGOODS;
+void read_county(struct reader* reader,struct county* county) {
+    int n;
     county->settled=read_int(reader);
     county->farmhands_per_farm=read_int(reader);
     county->base_food_cost=read_int(reader);
@@ -1172,7 +1961,7 @@ void read_county(struct reader* reader,struct county* county,int version) {
     read_ints(reader,"MONOPOLY",county->monopoly,JOBCOUNT);
     read_ints(reader,"HOLD",county->hold,JOBCOUNT);
     read_ints(reader,"PASTYEAR",county->past_year,PASTYEARS);
-    for (n=0;n<goods;n++) {
+    for (n=0;n<GOODCOUNT;n++) {
         read_ints(reader,"CURVEBUY",county->curve_buy[n],CURVEPOINTS);
         read_ints(reader,"CURVESELL",county->curve_sell[n],CURVEPOINTS);
         read_ints(reader,"TRIED",county->round_price[n],CLEARROUNDS);
@@ -1186,7 +1975,7 @@ void read_county(struct reader* reader,struct county* county,int version) {
     county->past_count=keep_between(county->past_count,0,PASTYEARS);
 }
 
-/* after the BANK tag. What's missing from an older save keeps what bank_settle gave it */
+/* after the BANK tag */
 void read_bank(struct reader* reader,struct bank* bank) {
     int *at[BANKNUMBERS],nums[BANKNUMBERS],n;
     bank_numbers(bank,at);
@@ -1221,18 +2010,6 @@ void read_bank(struct reader* reader,struct bank* bank) {
 
 /* the year, money and farms from the first line, for the slot list.
 Returns 0 if there's no save there, and -1 if a different Farm Game made it */
-int file_there(const char* path) {
-    void *file=file_open(path,FILEREAD);
-    if (file==0) { return 0; }
-    file_close(file);
-    return 1;
-}
-
-/* the slot's .csv, or the .txt an older Farm Game saved there */
-const char* slot_path(int slot) {
-    return (file_there(save_paths[slot])||!file_there(old_save_paths[slot]))?save_paths[slot]:old_save_paths[slot];
-}
-
 int save_summary(const char* path,int* year,int* money,int* farms) {
     struct reader reader;
     int version;
@@ -1246,7 +2023,7 @@ int save_summary(const char* path,int* year,int* money,int* farms) {
     *farms=read_int(&reader);
     mem_free(text);
     if (reader.broken) { return 0; }
-    return (version>SAVEVERSION||version<OLDESTSAVE)?-1:1;
+    return version==SAVEVERSION?1:-1;
 }
 
 void read_friend(struct reader* r,struct friendship* f,int year) {
@@ -1255,12 +2032,19 @@ void read_friend(struct reader* r,struct friendship* f,int year) {
 }
 
 int read_under(struct reader* r,int most);
+void read_more(struct reader* r,struct person* p) {
+    int n,*at;
+    for (n=0;n<MOREWORDS*2;n++) { at=&p->more[n/MOREWORDS][n%MOREWORDS];*at=read_int(r);if (*at<0||*at>MASKGENE) { r->broken=1;*at=0; } }
+}
 void read_person(struct reader* r,struct person* p,int year) {
     p->born=read_int(r);p->female=read_int(r);p->side[0]=read_int(r);p->side[1]=read_int(r);
     p->style=read_int(r);p->scar=read_int(r);p->sensitized=read_int(r);
     p->origin=read_int(r);p->quirks[0]=read_int(r);p->quirks[1]=read_int(r);
     p->illness=read_int(r);p->sick_until=read_int(r);p->mood=read_int(r);p->gene[0]=read_int(r);p->gene[1]=read_int(r);
     p->hidden[0]=read_int(r);p->hidden[1]=read_int(r);p->mark=read_int(r);p->immune=read_int(r);p->lead=read_under(r,101);p->dull=read_under(r,6);
+    p->rare[0]=read_int(r);p->rare[1]=read_int(r);p->dads=read_under(r,LINEKINDS);p->moms=read_under(r,LINEKINDS);p->line=read_under(r,LINEOLD+LINENEW);
+    read_more(r,p);
+    if (p->rare[0]<0||p->rare[1]<0) { r->broken=1; }
     if (p->hidden[0]<0||p->hidden[0]>MASKGENE||p->hidden[1]<0||p->hidden[1]>MASKGENE) { r->broken=1; }
     if (p->mark<0||p->mark>=MARKS) { r->broken=1;p->mark=0; }
     if (p->gene[0]<0||p->gene[0]>MASKGENE||p->gene[1]<0||p->gene[1]>MASKGENE) { r->broken=1; }
@@ -1272,46 +2056,34 @@ void read_person(struct reader* r,struct person* p,int year) {
         p->scar<0||p->scar>1||p->sensitized<0||p->sensitized>1) { r->broken=1; }
 }
 
-int next_tag(struct reader* r,const char* tag) {
-    struct reader copy=*r;
-    char word[30];
-    read_word(&copy,word,sizeof(word));
-    return same_text(word,tag);
-}
-void read_story(struct reader* r,int year,int version) {
+void read_story(struct reader* r,int year) {
     int i;
-    if (version>=19||next_tag(r,"OUTINGS")) {
-        expect(r,"OUTINGS");
-        life.ad=read_int(r);life.gear=read_int(r);life.sold=read_int(r);
-        life.meat=read_int(r);life.orchard=read_int(r);life.clubs=read_int(r);life.dad=read_int(r);life.carry=read_int(r);
-        for (i=0;i<PENS;i++) {
-            life.animal[i]=read_int(r);life.age[i]=read_int(r);life.pen_name[i]=read_under(r,PENNAMES);life.pen_female[i]=read_under(r,2);life.pen_due[i]=read_under(r,5);
-            life.pen_seed[i].side[0]=read_under(r,SEEDMASK+1);life.pen_seed[i].side[1]=read_under(r,SEEDMASK+1);life.pen_mate[i].side[0]=read_under(r,SEEDMASK+1);life.pen_mate[i].side[1]=read_under(r,SEEDMASK+1);
-            if (life.animal[i]<0||life.animal[i]>ANIMALMOST||life.age[i]<0||life.age[i]>500) { r->broken=1;life.animal[i]=0; }
-        }
-        life.ribbons=read_int(r);life.fair_year=read_int(r);
-        if (life.meat<0||life.meat>100||life.sold<0||life.sold>100000||life.carry<-60||life.carry>30) { r->broken=1; }
-        for (i=0;i<COUSINS;i++) {
-            struct cousin* c=&life.cousins[i];
-            expect(r,"COUSIN");c->id=read_int(r);c->bond=read_int(r);c->here=read_int(r);c->wrote=read_int(r);c->book=read_int(r);
-            read_person(r,&c->person,year);
-            if (c->id<0||c->id>=HANDIDS||c->bond<0||c->bond>5) { r->broken=1;c->id=0; }
-        }
-        expect(r,"GROUND");for(i=0;i<26;i++) { wetness[i]=keep_between(read_int(r),0,100); }
-    } else {
-        for(i=0;i<26;i++) { wetness[i]=60; }
+    expect(r,"OUTINGS");
+    life.ad=read_int(r);life.gear=read_int(r);life.sold=read_int(r);
+    life.meat=read_int(r);life.orchard=read_int(r);life.clubs=read_int(r);life.dad=read_int(r);life.carry=read_int(r);
+    for (i=0;i<PENS;i++) {
+        life.animal[i]=read_int(r);life.age[i]=read_int(r);life.pen_name[i]=read_under(r,PENNAMES);life.pen_female[i]=read_under(r,2);life.pen_due[i]=read_under(r,5);
+        life.pen_seed[i].side[0]=read_under(r,SEEDMASK+1);life.pen_seed[i].side[1]=read_under(r,SEEDMASK+1);life.pen_mate[i].side[0]=read_under(r,SEEDMASK+1);life.pen_mate[i].side[1]=read_under(r,SEEDMASK+1);
+        if (life.animal[i]<0||life.animal[i]>ANIMALMOST||life.age[i]<0||life.age[i]>500) { r->broken=1;life.animal[i]=0; }
     }
+    life.ribbons=read_int(r);life.fair_year=read_int(r);
+    if (life.meat<0||life.meat>100||life.sold<0||life.sold>100000||life.carry<-60||life.carry>30) { r->broken=1; }
+    for (i=0;i<COUSINS;i++) {
+        struct cousin* c=&life.cousins[i];
+        expect(r,"COUSIN");c->id=read_int(r);c->bond=read_int(r);c->here=read_int(r);c->wrote=read_int(r);c->book=read_int(r);
+        read_person(r,&c->person,year);
+        if (c->id<0||c->id>=HANDIDS||c->bond<0||c->bond>5) { r->broken=1;c->id=0; }
+    }
+    expect(r,"GROUND");for(i=0;i<26;i++) { wetness[i]=keep_between(read_int(r),0,100); }
     expect(r,"LIFE");
     life.pending=read_int(r);life.trust=read_int(r);life.widowed=read_int(r);
     life.last_outing=read_int(r);life.last_supper=read_int(r);life.generation=read_int(r);life.heir=read_int(r);
-    life.other_parent[0]=read_int(r);life.other_parent[1]=read_int(r);roster.pass_year=read_int(r);
-    life.other_gene[0]=read_int(r);life.other_gene[1]=read_int(r);
-    life.other_hidden[0]=read_int(r);life.other_hidden[1]=read_int(r);life.other_man=read_int(r);life.farm_from=read_int(r);life.roomers=read_under(r,4);life.asked_in=read_int(r);life.dad_hand=read_int(r);life.social_year=read_int(r);
-    if (life.other_hidden[0]<0||life.other_hidden[0]>MASKGENE||life.other_hidden[1]<0||life.other_hidden[1]>MASKGENE) { r->broken=1; }
+    roster.pass_year=read_int(r);
+    life.other_man=read_int(r);life.farm_from=read_int(r);life.roomers=read_under(r,4);life.asked_in=read_int(r);life.dad_hand=read_int(r);life.social_year=read_int(r);
     if (life.pending<NOPERSON||life.pending>=LOCALS||life.trust<0||life.trust>5||
-        life.heir<NOPERSON||life.heir>=KIDNAMES||life.generation<0||life.generation>10||life.other_gene[0]<0||life.other_gene[0]>MASKGENE||life.other_gene[1]<0||life.other_gene[1]>MASKGENE||
-        life.other_parent[0]<0||life.other_parent[0]>MASK23||life.other_parent[1]<0||life.other_parent[1]>MASK23) { r->broken=1; }
+        life.heir<NOPERSON||life.heir>=KIDNAMES||life.generation<0||life.generation>10) { r->broken=1; }
     read_person(r,&life.self,year);read_person(r,&life.applicant,year);
+    expect(r,"CARRYING");life.other.born=0;if (read_under(r,2)) { read_person(r,&life.other,year); }
     if (life.self.female||year-life.applicant.born<17) { r->broken=1; }
     expect(r,"ELDERS");read_person(r,&life.parent[0],year);read_person(r,&life.parent[1],year);
     read_person(r,&life.uncle,year);read_person(r,&life.wife,year);
@@ -1430,6 +2202,24 @@ int read_kin_spot(struct reader* r) {
     if (n<0||n>=RELATIVES) { r->broken=1;return 0; }
     return n;
 }
+/* after the LINES tag */
+void read_lines(struct reader* r) {
+    int n,i,seed=read_int(r),count=read_int(r),*at[LINENUMBERS];
+    if (seed<1||count<0||count>LINENEW) { r->broken=1;return; }
+    lines_start(seed);
+    for (n=lines.old;count>0&&!r->broken;n++,count--) {
+        struct line *l=&lines.who[n];
+        struct person *p=&l->person;
+        if (n>=LINEOLD+LINENEW) { r->broken=1;return; }
+        expect(r,"L");read_word(r,l->name,LINENAME);if (same_text(l->name,"-")) { l->name[0]='\0'; }
+        line_numbers(l,at);for (i=0;i<LINENUMBERS;i++) { *at[i]=read_int(r); }
+        p->moms=read_under(r,LINEKINDS);read_more(r,p);p->line=n;p->mood=60;
+        if (p->female<0||p->female>1||p->origin<0||p->origin>=FAMILIES||p->style<0||p->style>255||p->mark<0||p->mark>=MARKS||l->last<0||l->last>=SURNAMES||
+            l->father<0||l->father>=n||l->mother<0||l->mother>=n||p->dads<0||p->dads>=LINEKINDS) { r->broken=1;mem_set(l,0,sizeof(*l)); }
+        lines.count=n+1;
+    }
+}
+
 /* after the KINBOOK tag */
 void read_kin(struct reader* r,int year) {
     int n,i,count,logs,*at[KINNUMBERS];
@@ -1466,6 +2256,7 @@ void read_mint(struct reader* r) {
     mint_numbers(at);for (n=0;n<MINTNUMBERS;n++) { *at[n]=read_int(r); }
     if (mint.law<0||mint.law>2||mint.pound<1||mint.silver<1||mint_extra<-900||propane.step<0||propane.step>5) { r->broken=1;mint_start(); }
     read_ints(r,"DUTIES",mint.duty,PARTNERS);read_ints(r,"MADAT",mint.mad,PARTNERS);
+    for (n=0;n<PARTNERS;n++) { if (mint.duty[n]<0||mint.duty[n]>1000) { r->broken=1;mint.duty[n]=12; } }
     mint_pasts(at);for (n=0;n<MINTPASTS;n++) { read_ints(r,mint_tags[n],at[n],NATIONYEARS); }
     for (n=0;n<NATIONYEARS;n++) { if (mint.past_law[n]<0||mint.past_law[n]>2) { r->broken=1;mint.past_law[n]=0; } }
 }
@@ -1483,28 +2274,51 @@ void read_sick(struct reader* r) {
     }
 }
 
-void older_people(int year) {
-    int i;
-    story_start(year,roster.next);
-    life.applicant.origin=LOCALFAMILY;
-    life.ad=0;for(i=0;i<26;i++) { wetness[i]=60; }
-    /* Older saves can be late in the campaign. Give an existing family
-       a mature farmer rather than immediately ending it on load. */
-    life.self.born=bigger(1782,year-52);
-    if (house.bond) {
-        life.town[house.partner].name=house.partner;
-        life.town[house.partner].person.origin=LOCALFAMILY;
-        life.town[house.partner].bond=house.bond;
-        life.town[house.partner].person.born=bigger(1782,year-42);
+/* after the HOUSE tag */
+void read_house(struct reader* r) {
+    mem_set(&house,0,sizeof(house));
+    house.partner=read_int(r);
+    house.bond=read_int(r);
+    house.married=read_int(r);
+    house.evening=read_int(r);
+    house.helper=read_int(r);
+    house.lead=read_int(r);
+    house.request=read_int(r);
+    if (house.partner<0||house.partner>2||house.bond<0||house.bond>5||
+        house.married<0||house.married>1||house.evening<0||house.evening>5||
+        house.helper<0||house.helper>1||house.lead<0||house.lead>2||
+        house.request<0||house.request>=PAYSTEPS) { r->broken=1; }
+}
+
+/* after the ROSTER tag: the kids, the crew and everything about your life */
+void read_roster(struct reader* r,int year) {
+    int n,count;
+    roster.next=read_int(r);
+    count=read_int(r);
+    roster.visit_year=read_int(r);roster.hire_year=read_int(r);roster.visit_bonus=read_int(r);
+    if (count<0||count>crew_space()||roster.next<0||roster.next>=HANDIDS||
+        roster.visit_year>year||roster.hire_year>year||
+        (roster.visit_bonus!=0&&roster.visit_bonus!=3)) { r->broken=1;count=0; }
+    for (n=0;n<labor.kid_count;n++) {
+        struct kid *k=&labor.kids[n];
+        expect(r,"KIN");read_friend(r,&k->friend,year);
+        k->farm_age=read_int(r);
+        k->kin=read_int(r);k->suitor=read_int(r);k->asked=read_int(r);
+        read_person(r,&k->person,year);k->book=read_int(r);
+        if (k->person.born!=k->born||k->suitor<-1||k->suitor>24||k->kin<0||k->kin>1) { r->broken=1; }
+        if (k->farm_age&&!valid_farm_age(k->farm_age)) { r->broken=1; }
     }
-    for (i=0;i<labor.kid_count;i++) {
-        struct kid* k=&labor.kids[i];
-        inherit_person(&k->person,&life.self,&life.town[house.partner].person,k->born,k->name%2);
+    for (n=0;n<count;n++) {
+        struct hand *hand=&roster.people[n];
+        expect(r,"WORKER");
+        hand->id=read_int(r);hand->since=read_int(r);hand->away=read_int(r);
+        read_friend(r,&hand->friend,year);
+        read_person(r,&hand->person,year);
+        if (hand->id<0||hand->id>=HANDIDS||hand_index(hand->id)>=0||hand->id==roster.next||
+            hand->since<1800||hand->since>year||hand->away<0||hand->away>1) { r->broken=1;break; }
+        roster.count++;
     }
-    for (i=0;i<roster.count;i++) {
-        struct hand* h=&roster.people[i];
-        new_person(&h->person,bigger(year-62,h->since-rand_range(18,38)),worker_female(h->id));
-    }
+    read_story(r,year);
 }
 
 /* fills in a new game from a save. Returns 0 if the save was broken */
@@ -1516,14 +2330,14 @@ int read_save(struct game* game,const char* path) {
     struct farm *farm,*last_farm=NULL;
     struct effect *effect,*last_effect=NULL;
     char *text,word[20],history_text[HISTORYLEN];
-    int count,n,years,crop_n,version;
+    int count,n,years,crop_n;
 
     /* make a new game first, even if there's no save, so there's always something for end_game to clean up */
     home_pick=0;
     nation_start();
     nation_prices(1799);
-    labor_defaults(0);
-    freight_history();
+    labor_defaults();
+    freight_defaults();
     exchange_start();
     new_game(game);
     text=read_whole_file(path);
@@ -1531,14 +2345,11 @@ int read_save(struct game* game,const char* path) {
     reader.at=save_part(text);reader.broken=0;
 
     expect(&reader,"FARMGAME");
-    version=read_int(&reader);
-    if (version>SAVEVERSION||version<OLDESTSAVE) { reader.broken=1; }
+    if (read_int(&reader)!=SAVEVERSION) { reader.broken=1; }
     read_int(&reader);read_int(&reader);read_int(&reader);
     expect(&reader,"GAME");
     game->year=read_int(&reader);
-    game->last_year=read_int(&reader);
-    /* games used to be shorter if you picked it. Now every game goes on to 1922 */
-    game->last_year=LASTYEAR;
+    read_int(&reader);game->last_year=LASTYEAR; /* every game goes on to 1922 */
     game->money=read_int(&reader);
     read_ints(&reader,"EVENTS",game->event_counts,EVENTCOUNT);
 
@@ -1617,7 +2428,7 @@ int read_save(struct game* game,const char* path) {
     while (game->farms!=NULL) { farm=game->farms->next_farm;mem_free(game->farms);game->farms=farm; }
     expect(&reader,"FARMS");
     count=read_int(&reader);
-    if (count<1||count>LEGACYFARMS) { reader.broken=1; }
+    if (count<1||count>MAXFARMS) { reader.broken=1; }
     for (n=0;n<count&&!reader.broken;n++) {
         expect(&reader,"FARM");
         farm=(struct farm*)mem_alloc(sizeof(struct farm));
@@ -1648,176 +2459,43 @@ int read_save(struct game* game,const char* path) {
         last_effect=effect;
     }
 
-    /* saves from before version 2 don't have a History */
-    read_word(&reader,word,sizeof(word));
-    if (same_text(word,"HISTORY")) {
-        count=read_int(&reader);
-        for (n=0;n<count&&!reader.broken;n++) {
-            expect(&reader,"H");
-            years=read_int(&reader);
-            crop_n=read_int(&reader);
-            read_rest(&reader,history_text,HISTORYLEN);
-            history_add_year(years,palette[(crop_n>=0&&crop_n<PALETTECOUNT)?crop_n:0],history_text);
-            if (version>=19||(version==18&&next_tag(&reader,"DETAIL"))) { expect(&reader,"DETAIL");read_rest(&reader,history_at(history_count-1)->detail,400); }
-        }
-        read_word(&reader,word,sizeof(word));
+    expect(&reader,"HISTORY");
+    count=read_int(&reader);
+    for (n=0;n<count&&!reader.broken;n++) {
+        expect(&reader,"H");
+        years=read_int(&reader);
+        crop_n=read_int(&reader);
+        read_rest(&reader,history_text,HISTORYLEN);
+        history_add_year(years,palette[(crop_n>=0&&crop_n<PALETTECOUNT)?crop_n:0],history_text);
+        expect(&reader,"DETAIL");read_rest(&reader,history_at(history_count-1)->detail,400);
     }
-    /* saves from before version 3 don't have a County, so the town gets worked out from scratch. The rival farms
-    change to fit it, since the old ones were picked for a much simpler market */
-    if (same_text(word,"COUNTY")) {
-        read_county(&reader,&game->market->county,version);
-        read_word(&reader,word,sizeof(word));
-        county_refresh(&game->market->county,game->crops);
-        /* saves from before version 4 don't have a Bank, so everybody starts out with about what they spend in a few
-        months, at the prices in the year it was saved */
-        bank_settle(&game->market->county,game->year);
-        if (same_text(word,"BANK")) {
-            read_bank(&reader,&game->market->county.bank);
-            read_word(&reader,word,sizeof(word));
-        }
-        /* saves from before version 5 don't have Steel. It starts out at its normal price */
-        if (version<5) {
-            bank_levels(&game->market->county);
-            game->market->county.price[GOODSTEEL]=normal_price(GOODSTEEL);
-            game->market->county.last_price[GOODSTEEL]=normal_price(GOODSTEEL);
-        }
-    } else {
-        market_settle(game->market,game->crops);
-    }
+    expect(&reader,"COUNTY");read_county(&reader,&game->market->county);
+    county_refresh(&game->market->county,game->crops);
+    /* the parts of the bank that aren't in the save get worked out */
+    bank_settle(&game->market->county,game->year);
+    expect(&reader,"BANK");read_bank(&reader,&game->market->county.bank);
     bank_levels(&game->market->county);
-    /* or who makes the machines, so the makers start out new */
-    if (same_text(word,"MAKERS")) {
-        read_makers(&reader,&game->items);
-        read_word(&reader,word,sizeof(word));
-    }
-    /* saves from before version 6 had the same businesses every game */
-    if (same_text(word,"BUSINESS")) {
-        read_businesses(&reader,game);
-        read_word(&reader,word,sizeof(word));
-    } else {
-        makers_classic(&game->items);
-        trusts_classic(&game->market->county);
-        bank_classic(&game->market->county);
-    }
-    /* saves from before version 14 are all in Ohio */
-    if (same_text(word,"HOME")) {
-        home_pick=keep_between(read_int(&reader),0,HOMES-1);
-        read_word(&reader,word,sizeof(word));
-    }
-    /* saves from before version 7 didn't have the country, so it goes the way it really did up to now */
-    if (same_text(word,"NATION")) {
-        read_nation(&reader);
-        read_word(&reader,word,sizeof(word));
-        nation_prices(game->year-1);
-    } else {
-        nation_catch_up(game->year);
-    }
-    /* saves from before version 8 didn't have workers, so there are no kids and the crew gets the going wage */
-    if (same_text(word,"LABOR")) {
-        read_labor(&reader,version);
-        read_word(&reader,word,sizeof(word));
-    }
-    /* saves from before version 9 didn't have shipping, so it goes the way it really did */
-    if (same_text(word,"FREIGHT")) {
-        read_freight(&reader);
-        read_word(&reader,word,sizeof(word));
-    } else {
-        freight_catch_up(game->year);
-    }
+    expect(&reader,"MAKERS");read_makers(&reader,&game->items);
+    expect(&reader,"BUSINESS");read_businesses(&reader,game);
+    expect(&reader,"HOME");home_pick=keep_between(read_int(&reader),0,HOMES-1);
+    expect(&reader,"NATION");read_nation(&reader);
+    nation_prices(game->year-1);
+    expect(&reader,"LABOR");read_labor(&reader);
+    expect(&reader,"FREIGHT");read_freight(&reader);
     freight_loaded(&game->market->county,game->year);
-    /* saves from before version 12 didn't have the weather, so it starts out normal, with the Plains plowed as far as they're settled */
-    if (same_text(word,"WEATHER")) {
-        read_weather(&reader);
-        read_word(&reader,word,sizeof(word));
-    } else {
-        weather_defaults();
-        weather_plan();
-        weather.plowed=plains_settled()*8;
-    }
-    /* saves from before version 13 didn't have the exchange, so you start out with no shares */
-    if (same_text(word,"EXCHANGE")) {
-        read_exchange(&reader);
-        read_word(&reader,word,sizeof(word));
-    }
-    mem_set(&house,0,sizeof(house));
-    if (version>=16) {
-        if (!same_text(word,"HOUSE")) { reader.broken=1; }
-        house.partner=read_int(&reader);
-        house.bond=read_int(&reader);
-        house.married=read_int(&reader);
-        house.evening=read_int(&reader);
-        house.helper=read_int(&reader);
-        house.lead=read_int(&reader);
-        house.request=read_int(&reader);
-        if (house.partner<0||house.partner>2||house.bond<0||house.bond>5||
-            house.married<0||house.married>1||house.evening<0||house.evening>5||
-            house.helper<0||house.helper>1||house.lead<0||house.lead>2||
-            house.request<0||house.request>=PAYSTEPS) { reader.broken=1; }
-        read_word(&reader,word,sizeof(word));
-    } else {
-        /* Preserve the family and birth settings of legacy farms. */
-        house.married=1;house.bond=3;
-    }
-    if (version>=17) {
-        if (!same_text(word,"ROSTER")) { reader.broken=1; }
-        roster.next=read_int(&reader);
-        count=read_int(&reader);
-        roster.visit_year=read_int(&reader);roster.hire_year=read_int(&reader);roster.visit_bonus=read_int(&reader);
-        if (count<0||count>crew_space()||roster.next<0||roster.next>=HANDIDS||
-            roster.visit_year>game->year||roster.hire_year>game->year||
-            (roster.visit_bonus!=0&&roster.visit_bonus!=3)) { reader.broken=1;count=0; }
-        for (n=0;n<labor.kid_count;n++) {
-            expect(&reader,"KIN");read_friend(&reader,&labor.kids[n].friend,game->year);
-            labor.kids[n].farm_age=read_int(&reader);
-            if (version>=18) {
-                struct kid* k=&labor.kids[n];
-                k->kin=read_int(&reader);k->suitor=read_int(&reader);k->asked=read_int(&reader);
-                read_person(&reader,&k->person,game->year);k->book=read_int(&reader);
-                if (k->person.born!=k->born||k->suitor<-1||k->suitor>24||k->kin<0||k->kin>1) { reader.broken=1; }
-            }
-            if (labor.kids[n].farm_age&&!valid_farm_age(labor.kids[n].farm_age)) { reader.broken=1; }
-        }
-        for (n=0;n<count;n++) {
-            struct hand *hand=&roster.people[n];
-            expect(&reader,"WORKER");
-            hand->id=read_int(&reader);hand->since=read_int(&reader);hand->away=read_int(&reader);
-            read_friend(&reader,&hand->friend,game->year);
-            if (version>=18) { read_person(&reader,&hand->person,game->year); }
-            if (hand->id<0||hand->id>=HANDIDS||hand_index(hand->id)>=0||hand->id==roster.next||
-                hand->since<1800||hand->since>game->year||hand->away<0||hand->away>1) { reader.broken=1;break; }
-            roster.count++;
-        }
-        if (version>=18) { read_story(&reader,game->year,version); }
-        read_word(&reader,word,sizeof(word));
-    } else {
-        /* Earlier saves only have tenths of labor. Reserve family places first. */
-        int away=keep_between(labor.drafted/10,0,3);
-        count=(keep_between(labor.hired,0,CREWCAP*10)+5)/10;
-        for (n=0;n<labor.kid_count;n++) { labor.kids[n].friend.bond=1; }
-        roster.next=house.lead;
-        for (n=0;n<count+away;n++) {
-            if (!hire_hand(game->year)) { break; }
-            if (n>=count) { roster.people[n].away=1; }
-        }
-        roster.hire_year=0;
-        for (n=ITEMREAPER;n<=ITEMTRACTOR;n++) {
-            if (!game->items.in_stock[n]) { game->items.arrive_year[n]=items_table[n].first_year; }
-        }
-    }
-    if (version<18&&!reader.broken) { older_people(game->year); }
-    if (version>=22&&!reader.broken) {
-        if (!same_text(word,"BARN")) { reader.broken=1; }
-        else { read_town(&reader,game->year);read_word(&reader,word,sizeof(word)); }
-        if (!same_text(word,"KINBOOK")) { reader.broken=1; }
-        else { read_kin(&reader,game->year);read_word(&reader,word,sizeof(word)); }
-        if (!same_text(word,"SICKNESS")) { reader.broken=1; }
-        else { read_sick(&reader);read_word(&reader,word,sizeof(word)); }
-        if (!same_text(word,"MINT")) { reader.broken=1; }
-        else { read_mint(&reader);read_word(&reader,word,sizeof(word)); }
+    expect(&reader,"WEATHER");read_weather(&reader);
+    expect(&reader,"EXCHANGE");read_exchange(&reader);
+    expect(&reader,"HOUSE");read_house(&reader);
+    expect(&reader,"ROSTER");read_roster(&reader,game->year);
+    if (!reader.broken) {
+        expect(&reader,"BARN");read_town(&reader,game->year);
+        expect(&reader,"LINES");read_lines(&reader);expect(&reader,"KINBOOK");read_kin(&reader,game->year);
+        expect(&reader,"SICKNESS");read_sick(&reader);
+        expect(&reader,"MINT");read_mint(&reader);
     }
     sync_hands();
     nation_prices(game->year-1);
-    if (!same_text(word,"END")) { reader.broken=1; }
+    expect(&reader,"END");
 
     mem_free(text);
     if (game->farms==NULL) { game->farms=add_farm(NULL);reader.broken=1; } /* so end_game has something to clean up */
@@ -1830,10 +2508,10 @@ int read_save(struct game* game,const char* path) {
 void slot_about(char* text,int slot) {
     int year,money,farms,found;
     text[0]='\0';
-    found=save_summary(slot_path(slot),&year,&money,&farms);
+    found=save_summary(save_paths[slot],&year,&money,&farms);
     if (found==0) { text_add(text,tr("Empty"));return; }
     if (found<0) { text_add(text,"From a different version of Farm Game. Can't load it");return; }
-    text_add(text,tr("Start of"));text_add(text," ");text_add_int(text,year);text_add(text,", $");text_add_int(text,money);
+    text_add(text,tr("Start of"));text_add(text," ");text_add_int(text,year);text_add(text,money<0?", -$":", $");text_add_int(text,abs_val(money));
     text_add(text,", ");text_add_int(text,farms);text_add(text," ");text_add(text,tr((farms==1)?"farm":"farms"));
 }
 
@@ -1884,7 +2562,7 @@ int load_menu(struct game* game,int* ans) {
         slot_names,abouts,SAVESLOTS+2,ans);
     if (pick==1) { return 0; }
     slot=pick-2;
-    if (!read_save(game,slot_path(slot))) {
+    if (!read_save(game,save_paths[slot])) {
         end_game(game);
         message[0]='\0';
         text_add(message,tr("There's no game in"));text_add(message," ");text_add(message,tr(slot_names[pick-1]));
@@ -1895,8 +2573,7 @@ int load_menu(struct game* game,int* ans) {
     /* the slot's log becomes the log for this game, and gets printed back out */
     stop_log();
     copy_file(log_paths[slot],current_log_path);
-    /* the rows on top of the save become farmgame_data.csv again. Saves from before the data file start a new one */
-    if (!restore_data(game,file_there(save_paths[slot])?save_paths[slot]:old_data_paths[slot])) { data_start(game); }
+    if (!restore_data(save_paths[slot])) { data_start(game); }
     clear_screen();
     print_file(current_log_path);
     start_log(0);
