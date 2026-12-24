@@ -11,6 +11,7 @@ global copy_string
 global mem_set
 global get_rand
 global set_rand
+global swap_rand
 global text_to_int
 global has_newline
 global int_to_str
@@ -62,6 +63,7 @@ section .bss
 ; ─────────────────────────────────────────────────────────────────
 section .data
     seed    dq 6364136223846793005
+    seed_kept dq 6364136223846793005
     lcg_inc dq 1442695040888963407
 
 ; ─────────────────────────────────────────────────────────────────
@@ -428,6 +430,15 @@ mem_set:
 ; Linux: rdi = seed_val
 set_rand:
     mov     [rel seed], rdi
+    ret
+
+; swap_rand()
+; trades the dice for a second set of them, so something can roll without changing what the game rolls next
+swap_rand:
+    mov     rax, [rel seed]
+    mov     rcx, [rel seed_kept]
+    mov     [rel seed], rcx
+    mov     [rel seed_kept], rax
     ret
 
 ; get_rand() -> rax

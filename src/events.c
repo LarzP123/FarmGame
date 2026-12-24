@@ -1,7 +1,741 @@
 #ifndef EVENTS
 #define EVENTS
 
-#include "adjustfarmsetup.c"
+#include "people.c"
+
+/* Planting, and everything that can happen to a farm in a year */
+
+/* ═══ planting and buying ═══════════════════════════════════════════════ */
+
+extern void read_text(char* buf,int size);
+extern int text_to_int(char* buf,int* out);
+extern int has_newline(char *buf,int size);
+extern void log_bytes(const char* buf,int size);
+
+/* prints spaces until a column that started str_len chars ago is width wide. Always at least one, so words never run together */
+void pad_column(int str_len,int width) {
+    do { say(" "); } while (++str_len<width);
+}
+
+/* the labels down the side of the crop table */
+const char* crop_table_labels[]={ "Crop ID:","Crop Names:","","Adds:","Depletes:","Rivals:","Demand:" };
+#define CROPTABLEROWS 7
+
+void print_crop_prices(struct crop* crops) {
+    struct crop *crop_iter=crops;
+    int str_len,i,label_width=11,column_width=9;
+
+    /* the columns get wider when the labels or crop names are longer in another language. In English they're 11 and 9 */
+    for (i=0;i<CROPTABLEROWS;i++) {
+        if ((int)my_strlen(tr(crop_table_labels[i]))+1>label_width) { label_width=my_strlen(tr(crop_table_labels[i]))+1; }
+    }
+    for (crop_iter=crops;crop_iter!=NULL;crop_iter=crop_iter->next_crop) {
+        if ((int)my_strlen(tr(crop_iter->name))+1>column_width) { column_width=my_strlen(tr(crop_iter->name))+1; }
+    }
+
+    /* --- PRINT PRICE TABLE --- */
+    /* print crop names */
+    pad_column(say(crop_table_labels[0]),label_width);
+    crop_iter=crops;
+    i=1;
+    while (crop_iter!=NULL) {
+        pad_column(print_int(i),column_width-1);
+        crop_iter=crop_iter->next_crop;
+        i++;
+    }
+
+    say("\n");
+    str_len=say(crop_table_labels[1]);
+    if (str_len<label_width) { pad_column(str_len,label_width); }
+    crop_iter=crops;
+    while (crop_iter!=NULL) {
+        pad_column(say(crop_iter->name),column_width);
+        crop_iter=crop_iter->next_crop;
+    }
+    say("\n");
+    pad_column(0,label_width);
+    /* print crop prices */
+    crop_iter=crops;
+    while (crop_iter!=NULL) {
+        str_len=say("$");
+        str_len+=print_int(crop_iter->price);
+        pad_column(str_len,column_width);
+        crop_iter=crop_iter->next_crop;
+    }
+    say("\n");
+    pad_column(say(crop_table_labels[3]),label_width);
+    /* print mineral adds */
+    crop_iter=crops;
+    while (crop_iter!=NULL) {
+        say("^");
+        str_len=print_text(mineral_names[crop_iter->mineral_add]);
+        pad_column(str_len,column_width-1);
+        crop_iter=crop_iter->next_crop;
+    }
+    say("\n");
+    pad_column(say(crop_table_labels[4]),label_width);
+    /* print mineral removals */
+    crop_iter=crops;
+    while (crop_iter!=NULL) {
+        say("v");
+        str_len=print_text(mineral_names[crop_iter->mineral_del]);
+        pad_column(str_len,column_width-1);
+        crop_iter=crop_iter->next_crop;
+    }
+    say("\n");
+    pad_column(say(crop_table_labels[5]),label_width);
+    /* print how many rival farms will grow it next year */
+    crop_iter=crops;
+    while (crop_iter!=NULL) {
+        pad_column(print_int(crop_iter->rival_farms),column_width);
+        crop_iter=crop_iter->next_crop;
+    }
+    say("\n");
+    pad_column(say(crop_table_labels[6]),label_width);
+    /* print how much the town ate this year */
+    crop_iter=crops;
+    while (crop_iter!=NULL) {
+        pad_column(print_int(crop_iter->demand),column_width);
+        crop_iter=crop_iter->next_crop;
+    }
+    say("\n\n");
+}
+
+int farm_growth_effects(int growing,struct farm* farms,struct crop* crops,struct effect* effects,struct items* items) {
+    int i,money_increase,profit,soil,ruined,shipped_of[MAXCROPS],full,kept=0;
+    char text[120];
+    struct farm *farm_iter=farms;
+    struct crop *crop_iter;
+
+    money_increase=0;
+    for (i=0;i<MAXCROPS;i++) { shipped_of[i]=0; }
+    while(farm_iter!=NULL) {
+        if (farm_has(farm_iter,ITEMDERRICK)) {
+            year_oil_add(east_dollars(DERRICKOIL));
+            money_increase+=east_dollars(DERRICKOIL);
+        }
+        if (farm_iter->current_crop==FARMRESTING) {
+            rest_farm(farm_iter);
+            feed_soil(items,farm_iter);
+            year_harvest_add(farm_iter->name,NULL,0,100,0);
+            farm_iter=farm_iter->next_farm;
+            continue;
+        }
+        crop_iter=crops;
+        for(i=0;i<farm_iter->current_crop;i++) {
+            crop_iter=crop_iter->next_crop;
+        }
+        soil=soil_percent(farm_iter,crop_iter);
+        /* the more of one crop goes to the city, the less the city pays for each one */
+        ships_before=(farm_iter->current_crop<MAXCROPS)?shipped_of[farm_iter->current_crop]:0;
+        profit=farm_profit(items,effects,farm_iter,crop_iter,growing,work_percent);
+        ships_before=0;
+        ruined=effect_active(effects,EFFECTDROUGHT,farm_iter->name)||effect_active(effects,EFFECTNOWATER,farm_iter->name)||effect_active(effects,EFFECTBLIGHT,farm_iter->current_crop);
+        /* tough seeds bring in something even then, unless there's no water at all */
+        if (ruined) { profit=(crop_seed(crop_iter)!=NULL&&effect_active(effects,EFFECTBLIGHT,farm_iter->current_crop))?part_of(profit,seed_tough(crop_seed(crop_iter)),100):0; }
+        full=profit;profit=barn_fill(crop_iter,profit);kept+=full-profit;
+        if (sold_by!=NOROUTE&&profit>0) {
+            freight.shipped[sold_by]+=profit;
+            if (farm_iter->current_crop<MAXCROPS) { shipped_of[farm_iter->current_crop]++; }
+        }
+        year_harvest_add(farm_iter->name,crop_iter,profit,soil,ruined);
+        money_increase+=profit;
+        add_mineral(farm_iter,crop_iter->mineral_add,1);
+        add_mineral(farm_iter,crop_iter->mineral_del,-1);
+        feed_soil(items,farm_iter);
+        farm_iter=farm_iter->next_farm;
+    }
+    if (kept>0) { text[0]='\0';text_add(text,"You put $");text_add_int(text,kept);text_add(text," worth of crops in the barn.");history_add(CYAN,text); }
+    return money_increase;
+}
+
+/* 1 if they typed word (any case) and nothing else */
+int typed_word(const char* buf,const char* word) {
+    int n;
+    for (n=0;word[n]!='\0';n++) {
+        if (buf[n]!=word[n]&&buf[n]!=word[n]-'a'+'A') { return 0; }
+    }
+    return buf[n]=='\n'||buf[n]=='\r'||buf[n]==' '||buf[n]=='\0';
+}
+
+#ifdef _WIN32
+static unsigned long __stdcall prompt_num_async(void* arg) {
+#else
+static long prompt_num_async(void* arg) {
+#endif
+    int *verified_ans=(int *)arg;
+    int num_ans,text_filled_buffer;
+    char buf[10];
+    while (1) {
+        while (*verified_ans!=0) { }
+        read_text(buf,sizeof(buf));
+        /* More validation should be done in the receiving function, based on variable specific inputs.
+        Basic validation is done here though, to make sure we are returning a valid unsigned int and that it's the one the user entered. */
+        text_filled_buffer=has_newline(buf,sizeof(buf));
+
+        if(!text_filled_buffer) {
+            /* If user input overflowed the buffer, subsequent ReadConsoleAs will contain the rest of the text, so we have to drain it */
+            do { read_text(buf,sizeof(buf)); } while(!has_newline(buf,sizeof(buf)));
+            say("Input too many chars. Try again\n");
+            continue;
+        }
+
+        /* in a Just Watch game, Enter is the next year and end skips to the end */
+        if (watching&&(buf[0]=='\n'||buf[0]=='\r')) { log_bytes("\n",1);*verified_ans=1;continue; }
+        if (watching&&typed_word(buf,"end")) { log_bytes("end\n",4);*verified_ans=ANSEND;continue; }
+        if (watching&&typed_word(buf,"menu")) { log_bytes("menu\n",5);*verified_ans=ANSMENU;continue; }
+        if (text_to_int(buf,&num_ans)!=1) {
+            say("Not a number. Try again.\n");
+            continue;
+        }
+        if (num_ans==0) {
+            say("Num is 0, not valid.\n");
+            continue;
+        }
+        if (num_ans<0) {
+            say("Num less than 0, not valid.\n");
+            continue;
+        }
+        /* the terminal shows what they typed but it doesn't go through print_text, so put it in the log here */
+        for (text_filled_buffer=0;buf[text_filled_buffer]>='0'&&buf[text_filled_buffer]<='9';text_filled_buffer++) { }
+        log_bytes(buf,text_filled_buffer);
+        log_bytes("\n",1);
+        *verified_ans=num_ans;
+    }
+    return 0;
+}
+
+/* ─── planting ──────────────────────────────────────────────────── */
+
+/* 1 if the farm can plant the crop at spot crop_n this year */
+int can_plant(struct items* items,struct effect* effects,struct farm* farm,struct crop* crop,int crop_n) {
+    if (effect_active(effects,EFFECTBUGS,crop_n)&&!items->owned[ITEMPESTICIDE]) { return 0; }
+    return farm->minerals[crop->mineral_del]>0;
+}
+
+/* about what the crop sells for next year, going by what rivals plan to plant and how many of your farms grow it.
+It reads it off the town's demand curve for this year, just without the weather */
+int next_price(struct crop* crop,int my_farms) {
+    int supply=crop->rival_farms+my_farms,price;
+    if (supply<1) { supply=1; }
+    price=market_guess(crop,supply);
+    if (price<0) { price=crop->base_price*crop->demand/supply; }
+    if (price>crop->base_price*3) { price=crop->base_price*3; }
+    if (price<crop->base_price/5) { price=crop->base_price/5; }
+    if (crop->price>0) { price=(crop->price*3+price+2)/4; }
+    return price;
+}
+
+/* how many farms before this one are already down for the crop. Farms get planted in order, so the ones after it haven't picked yet */
+int planted_before(struct farm* farms,struct farm* farm,int crop_n) {
+    int count=0;
+    for (;farms!=NULL&&farms!=farm;farms=farms->next_farm) {
+        if (farms->current_crop==crop_n) { count++; }
+    }
+    return count;
+}
+
+/* about what the crop would make on this farm next year. Every farm you put on a crop makes it sell for less.
+farm_count is all the farms your crew has to get to. farms is where to start counting who already picked the crop,
+so passing the farm itself is what it'd make if this was the only farm growing it */
+int crop_estimate(struct items* items,struct effect* effects,int farm_count,struct farm* farms,struct farm* farm,struct crop* crop,int crop_n) {
+    int profit,price_now=crop->price,old_route=sold_by,old_ships=ships_before;
+    crop->price=next_price(crop,planted_before(farms,farm,crop_n)+1);
+    ships_before=planted_before(farms,farm,crop_n);
+    /* Replace last season's one-off bonuses with the ones booked for next year. */
+    profit=farm_profit(items,effects,farm,crop,100,forecast_work(items,farm_count,history_year+1,0));
+    ships_before=old_ships;
+    sold_by=old_route;
+    crop->price=price_now;
+    return profit;
+}
+
+/* what Plant for Me picks: whatever should make the most on this farm. It stays away from using up the last of a
+mineral when there's something else that pays. Returns the crop's spot in the list, or FARMRESTING */
+int best_crop(struct items* items,struct effect* effects,int farm_count,struct farm* farms,struct farm* farm,struct crop* crops) {
+    int n,score,best=FARMRESTING,best_score=0;
+    for (n=0;crops!=NULL;crops=crops->next_crop,n++) {
+        if (!can_plant(items,effects,farm,crops,n)) { continue; }
+        score=crop_estimate(items,effects,farm_count,farms,farm,crops,n)+1;
+        if (score>best_score) { best_score=score;best=n; }
+    }
+    return best;
+}
+
+struct farm* find_farm(struct farm* farms,char name) {
+    while (farms!=NULL&&farms->name!=name) { farms=farms->next_farm; }
+    return farms;
+}
+
+#define PLANTTABY 56 /* the farm letters, right under the tabs */
+#define PLANTTOP 108 /* the first crop */
+
+struct farm* ui_planting=NULL; /* the farm that's picking right now. Farms before it already picked. The Farms tab shows that */
+
+/* the farm tabs, the crops with what they'd make on the farm you're looking at, and its minerals */
+void gui_plant(struct farm* farms,struct crop* crops,struct effect* effects,struct items* items,char farm_select,char farm_view) {
+    char full_farm_name[40],num_buf[12];
+    int tab_x=UILEFT,tab_width,n,y,best,bar_height,column,row_h,button_h;
+    struct farm *farm_iter,*view=find_farm(farms,farm_view);
+    struct crop *crop_iter;
+    int planting=(farm_select==farm_view);
+
+    if (!gfx_ready()||view==NULL) { return; }
+    ui_screen("What to Plant",YELLOW);
+    ui_back=count_crops(crops)+3;
+
+    /* a tab for every farm. With lots of farms they get skinny and only show the letter */
+    tab_width=(SCREENW-2*UILEFT)/count_farms(farms);
+    if (tab_width>100) { tab_width=100; }
+    for (farm_iter=farms;farm_iter!=NULL;farm_iter=farm_iter->next_farm) {
+        copy_string(full_farm_name,(char*)tr("Farm"));
+        full_farm_name[my_strlen(full_farm_name)+2]='\0';
+        full_farm_name[my_strlen(full_farm_name)+1]=farm_iter->name;
+        full_farm_name[my_strlen(full_farm_name)]=' ';
+        add_button(tab_x,PLANTTABY,tab_width-2,26,(tab_width==100)?full_farm_name:"",farm_iter->name,1,farm_iter->name==farm_view);
+        /* a yellow line under the farm you're looking at */
+        if (farm_iter->name==farm_view) { gfx_rect_fill(tab_x,PLANTTABY+28,tab_width-2,2,YELLOW); }
+        tab_x+=tab_width;
+    }
+
+    /* the crops. The one Plant for Me would pick is green. With lots of crops the rows get a little shorter so they all fit */
+    column=UINOTEX;
+    gfx_draw_string(UILEFT,PLANTTOP-14,planting?"Pick a crop":"Crop",WHITE);
+    gfx_draw_string(column,PLANTTOP-14,"Next year",WHITE);
+    gfx_draw_string(column+115,PLANTTOP-14,"Adds",WHITE);
+    gfx_draw_string(column+175,PLANTTOP-14,"Uses",WHITE);
+    gfx_draw_string(column+235,PLANTTOP-14,"Yield",WHITE);
+    row_h=(UIHINTY-8-PLANTTOP)/(count_crops(crops)+(planting?2:0));
+    if (row_h>UIROW) { row_h=UIROW; }
+    button_h=row_h-8;
+    best=best_crop(items,effects,count_farms(farms),farms,view,crops);
+    for (crop_iter=crops,n=0;crop_iter!=NULL;crop_iter=crop_iter->next_crop,n++) {
+        y=PLANTTOP+n*row_h;
+        if (planting) {
+            char label[64];
+            label[0]='\0';text_add(label,crop_iter->name);text_add(label,"  $");
+            text_add_int(label,next_price(crop_iter,planted_before(farms,view,n)+1));
+            add_button(UILEFT,y,UIBUTTONW,button_h,label,n+1,0,0);
+        } else { gfx_draw_string(UILEFT+10,y+10,crop_iter->name,crop_iter->color); }
+        if (!can_plant(items,effects,view,crop_iter,n)) {
+            int_to_str(crop_estimate(items,effects,count_farms(farms),farms,view,crop_iter,n),num_buf);
+            gfx_draw_raw(gfx_draw_raw(column,y+10,"$",RED),y+10,num_buf,RED);
+            if (view->minerals[crop_iter->mineral_del]) { gfx_draw_raw(column+48,y+10,"Bugs",RED); }
+            else { gfx_draw_raw(gfx_draw_raw(column+48,y+10,"No ",RED),y+10,mineral_names[crop_iter->mineral_del],RED); }
+        } else {
+            int_to_str(crop_estimate(items,effects,count_farms(farms),farms,view,crop_iter,n),num_buf);
+            gfx_draw_raw(gfx_draw_raw(column,y+10,"$",(n==best)?GREEN:WHITE),y+10,num_buf,(n==best)?GREEN:WHITE);
+            if (n==best) { gfx_draw_string(column+48,y+10,"best",GREEN); }
+        }
+        gfx_draw_raw(gfx_draw_char(column+115,y+10,'^',WHITE),y+10,mineral_names[crop_iter->mineral_add],mineral_colors[crop_iter->mineral_add]);
+        gfx_draw_raw(gfx_draw_char(column+175,y+10,'v',WHITE),y+10,mineral_names[crop_iter->mineral_del],mineral_colors[crop_iter->mineral_del]);
+        int_to_str(soil_percent(view,crop_iter),num_buf);gfx_draw_raw(gfx_draw_raw(column+235,y+10,num_buf,crop_iter->color),y+10,"%",WHITE);
+    }
+    if (planting&&count_farms(farms)>farms_you_can_plant(items,history_year+1)) {
+        char crew[90];
+        copy_string(crew,"You have the workers to plant ");text_add_int(crew,farms_you_can_plant(items,history_year+1));text_add(crew," of your ");text_add_int(crew,count_farms(farms));text_add(crew," farms. The others stay empty.");
+        gfx_draw_raw(UILEFT,UIHINTY-14,crew,ORANGE);
+    }
+    if (planting) {
+        add_button(UILEFT,PLANTTOP+n*row_h,UIBUTTONW,button_h,"Rest",n+1,0,best==FARMRESTING);
+        gfx_draw_wrapped(column,PLANTTOP+n*row_h+4,34,"Nothing grows. 2 lowest minerals +10%",GRAY);
+        add_button(UILEFT,PLANTTOP+(n+1)*row_h,UIBUTTONW,button_h,"Plant for Me",n+2,0,0);
+        gfx_draw_wrapped(column,PLANTTOP+(n+1)*row_h+4,34,"The best crop here and on every farm after this one",GRAY);
+    }
+
+    /* minerals on the farm you're looking at */
+    gfx_draw_string(600,PLANTTOP-14,"Minerals",WHITE);
+    gfx_rect(600,PLANTTOP,170,130,WHITE);
+    for (n=0;n<MINERALCOUNT;n++) {
+        bar_height=12*view->minerals[n];
+        if (bar_height>120) { bar_height=120; }
+        if (bar_height>0) {
+            gfx_rect_hatch(612+n*32,PLANTTOP+126-bar_height,20,bar_height,mineral_colors[n],4);
+            gfx_rect(612+n*32,PLANTTOP+126-bar_height,20,bar_height,mineral_colors[n]);
+        }
+        gfx_draw_raw(612+n*32,PLANTTOP+134,mineral_names[n],mineral_colors[n]);
+        int_to_str(view->minerals[n]*10,num_buf);
+        gfx_draw_raw(gfx_draw_raw(612+n*32,PLANTTOP+146,num_buf,GRAY),PLANTTOP+146,"%",GRAY);
+    }
+    int_to_str(wetness[view->name-'A'],num_buf);
+    gfx_draw_raw(gfx_draw_raw(600,PLANTTOP+166,"Moisture ",GOLD),PLANTTOP+166,num_buf,WHITE);
+    gfx_draw_wrapped(600,PLANTTOP+186,21,"Yield depends on moisture. Empty means no planting. Red shows potential sales. Rest restores moisture.",GRAY);
+
+    add_button(600,460,170,32,planting?(ui_planting==farms?"Farmhouse":"Undo last pick"):"Back to planting",ui_back,0,0);
+    if (!planting) { ui_hint("Looking at another farm. Back to planting returns to the current farm."); }
+    else if (ui_planting->next_farm) { ui_hint("Pick a crop for the highlighted farm. Plant for Me finishes all remaining farms."); }
+    else { ui_hint("Last farm. Picking a crop, Rest or Plant for Me starts the next harvest."); }
+}
+
+/* "Farm A would make: 1-Corn $57, 2-Beans $41, 3-Squash no minerals. 4-Rest, 5-Plant for Me" */
+void print_plant_options(struct farm* farms,struct farm* farm,struct crop* crops,struct effect* effects,struct items* items) {
+    int n;
+    say("Farm");say(" ");print_char(&farm->name);say(" ");say("would make");say(": ");
+    for (n=0;crops!=NULL;crops=crops->next_crop,n++) {
+        if (n>0) { say(", "); }
+        print_int(n+1);say("-");say(crops->name);say(" ");
+        if (!can_plant(items,effects,farm,crops,n)) {
+            say((farm->minerals[crops->mineral_del]==0)?"no minerals":"bugs");
+        } else {
+            say("$");print_int(crop_estimate(items,effects,count_farms(farms),farms,farm,crops,n));
+        }
+    }
+    say(". ");print_int(n+1);say("-");say("Rest");say(", ");print_int(n+2);say("-");say("Plant for Me");say("\n");
+}
+
+/* "Planted: Corn A C, Beans B, Rest D" in the History. With lots of farms it takes more than one line */
+void history_planting(struct farm* farms,struct crop* crops,int for_me) {
+    char line[HISTORYLEN*2],part[HISTORYLEN];
+    struct crop *crop_iter=crops;
+    struct farm *farm_iter;
+    int crop_n=0,parts=0;
+    line[0]='\0';
+    text_add(line,tr(for_me?"Plant for Me":"Planted"));text_add(line,":");
+    while (1) {
+        /* every crop, and then the farms that rested */
+        part[0]='\0';
+        text_add(part,(crop_iter!=NULL)?crop_iter->name:tr("Rest"));
+        for (farm_iter=farms;farm_iter!=NULL;farm_iter=farm_iter->next_farm) {
+            if (farm_iter->current_crop==((crop_iter!=NULL)?crop_n:FARMRESTING)) { text_add(part," ");text_add_char(part,farm_iter->name); }
+        }
+        if (my_strlen(part)>my_strlen((crop_iter!=NULL)?crop_iter->name:tr("Rest"))) {
+            if ((int)(my_strlen(line)+my_strlen(part))>HISTORYWIDE-4) { history_add(WHITE,line);copy_string(line,"   ");parts=0; }
+            text_add(line,(parts>0)?", ":" ");text_add(line,part);
+            parts++;
+        }
+        if (crop_iter==NULL) { break; }
+        crop_iter=crop_iter->next_crop;crop_n++;
+    }
+    history_add(WHITE,line);
+}
+
+/* how many farms before this one have a crop picked */
+int planted_so_far(struct farm* farms,struct farm* farm) { int n=0;for (;farms!=farm&&farms!=NULL;farms=farms->next_farm) { n+=farms->current_crop!=FARMRESTING; } return n; }
+
+/* Plant for Me: the best crop on this farm and every one after it, until there's nobody left to plant. The farms that
+would make the most go first */
+void plant_the_rest(struct farm* farms,struct farm* start,struct crop* crops,struct effect* effects,struct items* items) {
+    struct farm *farm_iter,*top;
+    struct crop *crop_iter;
+    int n,pick,money,most,left=farms_you_can_plant(items,history_year+1)-planted_so_far(farms,start);
+    for (farm_iter=start;farm_iter!=NULL;farm_iter=farm_iter->next_farm) { farm_iter->current_crop=FARMRESTING; }
+    for (;left>0;left--) {
+        top=NULL;most=0;pick=FARMRESTING;
+        for (farm_iter=start;farm_iter!=NULL;farm_iter=farm_iter->next_farm) {
+            if (farm_iter->current_crop!=FARMRESTING) { continue; }
+            n=best_crop(items,effects,count_farms(farms),farms,farm_iter,crops);
+            if (n==FARMRESTING) { continue; }
+            money=crop_estimate(items,effects,count_farms(farms),farms,farm_iter,crop_at(crops,n),n);
+            if (top==NULL||money>most) { top=farm_iter;most=money;pick=n; }
+        }
+        if (top==NULL) { break; }
+        top->current_crop=pick;
+    }
+    say("Planted for you");say(": ");
+    for (farm_iter=start;farm_iter!=NULL;farm_iter=farm_iter->next_farm) {
+        print_char(&farm_iter->name);say(" ");
+        if (farm_iter->current_crop==FARMRESTING) { say("Rest"); }
+        else { for (crop_iter=crops,n=0;n<farm_iter->current_crop;n++) { crop_iter=crop_iter->next_crop; } say(crop_iter->name); }
+        say((farm_iter->next_farm!=NULL)?", ":"\n");
+    }
+}
+
+/* Back undoes one pick, then returns to town. No effects tick until all farms are planted. */
+int prompt_new_crops(struct farm* farms,struct crop* crops,int* ans,struct effect* effects,struct items* items,int show_tips) {
+    struct farm *farm_iter=farms;
+    int i,rest_id=count_crops(crops)+1,auto_id=count_crops(crops)+2;
+    struct farm *picked[MAXFARMS];
+    int previous[MAXFARMS],done=0,viewing=0;
+    char base_prompt[200];
+
+    struct crop* crop_iter=crops;
+
+    if (show_tips) {
+        say("Crop ID ");print_int(rest_id);say(" lets a farm rest. It makes nothing, but its 2 lowest minerals go up 10%.\n");
+        say("Crops grow better when there's lots of what they use up.\n");
+    }
+    while (farm_iter!=NULL) {
+        if (planted_so_far(farms,farm_iter)>=farms_you_can_plant(items,history_year+1)) {
+            /* everybody who can plant is busy, so the rest stay empty */
+            char crew[120];
+            copy_string(crew,"Nobody left to plant:");
+            for (;farm_iter!=NULL;farm_iter=farm_iter->next_farm) { farm_iter->current_crop=FARMRESTING;text_add(crew," ");text_add_char(crew,farm_iter->name); }
+            text_add(crew,". Hire more workers to use those farms.");
+            history_add(ORANGE,crew);add_early_news(crew);
+            break;
+        }
+        if (done>=MAXFARMS) {
+            plant_the_rest(farms,farm_iter,crops,effects,items);
+            break;
+        }
+        ui_planting=farm_iter;
+        /* "What crop to grow on farm A (Crop ID): " */
+        base_prompt[0]='\0';
+        text_add(base_prompt,tr("What crop to grow on farm"));text_add(base_prompt," ");text_add_char(base_prompt,farm_iter->name);
+        text_add(base_prompt," (");text_add(base_prompt,tr("Crop ID"));text_add(base_prompt,"): ");
+        print_plant_options(farms,farm_iter,crops,effects,items);
+        print_int(auto_id+1);say(done?"-Undo last pick\n":"-Back to farmhouse\n");
+        say(base_prompt);
+
+        gui_plant(farms,crops,effects,items,farm_iter->name,farm_iter->name);
+        *ans=0;
+
+        while (*ans==0) {
+            ui_wait(ans);
+
+            crop_iter=crops;
+            if (*ans==auto_id+1) {
+                if (!viewing) { break; }
+                *ans=-farm_iter->name;
+            }
+            if (*ans<0) { /* GUI Selection to look at other farm info, but no action */
+                viewing=(-*ans!=farm_iter->name);
+                free_buttons();
+                gui_plant(farms,crops,effects,items,farm_iter->name,-*ans);
+                *ans=0;
+                continue;
+            }
+            if (*ans==rest_id||*ans==auto_id) { break; }
+            for (i=1;i<*ans;i++) {
+                crop_iter=crop_iter->next_crop;
+                if (crop_iter==NULL) {
+                    feedback_update("There aren't that many crops.\n");
+                    *ans=0;
+                    say(base_prompt);
+                    break;
+                }
+            }
+            if (crop_iter==NULL) { continue; } /* crop ID was too big, ask again */
+            if (effect_active(effects,EFFECTBUGS,*ans-1)&&!items->owned[ITEMPESTICIDE]) {
+                feedback_update("Bugs are eating all of that crop. Nobody can plant it right now.\n");
+                *ans=0;
+                say(base_prompt);
+                continue;
+            }
+            if (farm_iter->minerals[crop_iter->mineral_del]==0) {
+                feedback_update("That farm is out of the minerals this crop needs.\n");
+                *ans=0;
+                say(base_prompt);
+                continue;
+            }
+        }
+        free_buttons();
+        viewing=0;
+        if (*ans==auto_id+1) {
+            if (done==0) { ui_planting=NULL;return 0; }
+            done--;
+            farm_iter=picked[done];
+            farm_iter->current_crop=previous[done];
+            continue;
+        }
+        if (*ans==auto_id) {
+            plant_the_rest(farms,farm_iter,crops,effects,items);
+            ui_planting=NULL;
+            history_planting(farms,crops,1);
+            return 1;
+        }
+        picked[done]=farm_iter;
+        previous[done++]=farm_iter->current_crop;
+        farm_iter->current_crop=(*ans==rest_id)?FARMRESTING:*ans-1;
+        farm_iter=farm_iter->next_farm;
+    }
+    ui_planting=NULL;
+    history_planting(farms,crops,0);
+    return 1;
+}
+
+void print_farm_minerals(struct farm* farms) {
+    int mineral_n,str_len,label_width=13;
+    struct farm *farm_iter=farms;
+
+    /* "Farm A:" and "Minerals:" are different lengths in other languages, so the first column fits the longest */
+    if ((int)my_strlen(tr("Minerals:"))+1>label_width) { label_width=my_strlen(tr("Minerals:"))+1; }
+    if ((int)my_strlen(tr("Farm"))+6>label_width) { label_width=my_strlen(tr("Farm"))+6; }
+    pad_column(say("Minerals:"),label_width);
+    for (mineral_n=0;mineral_n<MINERALCOUNT;mineral_n++) {
+        str_len=print_text(mineral_names[mineral_n]);
+        while (str_len++<7) say(" ");
+    }
+    say("\n");
+    while (farm_iter!=NULL) {
+        str_len=say("Farm");str_len+=say(" ");str_len+=print_char(&farm_iter->name);str_len+=say(":");
+        pad_column(str_len,label_width-2); /* the numbers have 2 spaces in front of them */
+        for (mineral_n=0;mineral_n<MINERALCOUNT;mineral_n++) {
+            say("  ");
+            if (farm_iter->minerals[mineral_n]==0) { say(" 0%  "); } else { print_int(farm_iter->minerals[mineral_n]);say("0%  "); }
+        }
+        farm_iter=farm_iter->next_farm;
+        say("\n");
+    }
+}
+
+/* Estimate upkeep with the people already on the payroll. */
+int farm_upkeep(struct effect* effects,int farm_count) {
+    return bigger(farm_overhead(effects,farm_count)+wage_bill(labor.hired),0);
+}
+
+/* the wages of the crew you hired this year, the foremen, your kids, and loans and coal */
+int expenses_effects(struct farm* farms,struct effect* effects,struct items* items) {
+    struct effect *effect_iter=effects;
+    int overhead=farm_overhead(effects,count_farms(farms)),wages=wage_bill(labor.hired),cost_acc,family=family_cost();
+    cost_acc=bigger(overhead+wages,0);
+    if (overhead>0) {
+        if (wages) { year_cost_add("Wages",wages); }
+        year_cost_add("Farm upkeep",overhead);
+    } else if (cost_acc) {
+        year_cost_add("Wages",cost_acc);
+    }
+    town_pay(JOBFARMHANDS,cost_acc); /* the hands that work your farms */
+    if (family>0) {
+        year_cost_add("Your family",family);
+        town_pay(JOBSHOPKEEPERS,family);
+        cost_acc+=family;
+    }
+    for (;effect_iter!=NULL;effect_iter=effect_iter->next_effect) {
+        if (effect_iter->category==EFFECTLOAN) {
+            year_cost_add(effect_iter->name,effect_iter->magnitude);
+            cost_acc+=effect_iter->magnitude;
+        }
+    }
+    if (items->owned[ITEMTRACTOR]) {
+        year_cost_add("Tractor coal",town_dollars(TRACTORCOAL));
+        cost_acc+=town_dollars(TRACTORCOAL);
+        town_pay(JOBCOALMINERS,town_dollars(TRACTORCOAL));
+    }
+    return cost_acc;
+}
+
+/* what the next farm costs. Every farm you own makes the next one $10 more, since folks know you can pay.
+Selling one gets you what it would cost to buy it back */
+int farm_price(struct effect* effects,int farm_count) {
+    int price=part_of(town_dollars(40+10*farm_count),barn.land,100)+effect_total(effects,EFFECTLANDPRICE,ALLTARGETS);
+    return (price<10)?10:price;
+}
+
+/* ─── town ──────────────────────────────────────────────────────── */
+
+#define TOWNOPTIONS 15
+const char* town_labels[TOWNOPTIONS]={ "You & family","Workers","Pay & school","Market (-4% harvest)","Next season","Buy Farm","Sell Farm","More","Save Game","Quit to Menu","Tavern (-8% harvest)","Animals","Fish (-4% harvest)","Income & costs","Town" };
+char town_note[400]=""; /* what just happened, like "Bought Farm B". It shows once */
+
+/* "Farm price: $80 ($50 + Land Boom $30)". The part in () only shows when something is changing land prices */
+void farm_price_text(char* text,struct effect* effects,int farm_count) {
+    int changes=0;
+    if (farm_count>=MAXFARMS) { copy_string(text,"Farm limit reached. Look for machinery in Equipment & supplies.");return; }
+    text[0]='\0';
+    text_add(text,tr("Farm price"));text_add(text,": $");text_add_int(text,farm_price(effects,farm_count));
+    for (;effects!=NULL;effects=effects->next_effect) {
+        if (effects->category!=EFFECTLANDPRICE) { continue; }
+        text_add(text,(changes==0)?" ($":" ");
+        if (changes==0) { text_add_int(text,farm_price(NULL,farm_count)); }
+        text_add(text,(effects->magnitude<0)?" - ":" + ");
+        text_add(text,tr(effects->name));text_add(text," $");text_add_int(text,abs_val(effects->magnitude));
+        changes++;
+    }
+    if (changes>0) { text_add(text,")"); }
+    /* "Upkeep with 4 farms: $52 a year". Upkeep goes up fast once you have lots of farms */
+    text_add(text,". ");text_add(text,tr("Upkeep with"));text_add(text," ");text_add_int(text,farm_count+1);text_add(text," ");
+    text_add(text,tr("farms"));text_add(text,": $");text_add_int(text,farm_upkeep(effects,farm_count+1));text_add(text," ");text_add(text,tr("a year"));
+}
+
+void gui_town(int price,int sell_price);
+
+/* Land transactions happen here. The game loop opens the other menus. */
+int purchase_items(struct farm** farms,int* money,int* ans,struct effect** effects,int show_tips) {
+    struct farm *sold_farm,*new_farm;
+    int price=farm_price(*effects,count_farms(*farms)),sell_price=farm_price(*effects,count_farms(*farms)-1);
+    char base_prompt[400],price_text[512];
+
+    town_labels[4]=(history_year==ui_last_year)?"Finish game":life.season<3?"Next season":"Plant crops";
+    town_labels[5]=count_farms(*farms)>=MAXFARMS?"Farm limit reached":"Buy Farm";
+    options_prompt(base_prompt,town_labels,TOWNOPTIONS);
+    say("\n=== ");say("Farmhouse");say(" ===\n");
+    farm_price_text(price_text,*effects,count_farms(*farms));
+    print_text(price_text);say("\n");
+    if (show_tips) { say("More land raises upkeep and the price of the next farm.\n"); }
+    say(*money<0?"Money: -$":"Money: $");print_int(abs_val(*money));say("\n");
+
+    ui_at_town=1;
+    gui_town(price,sell_price);
+    say(base_prompt);
+    *ans=0;
+
+    while (*ans==0) {
+        ui_wait(ans);
+
+        switch (*ans) {
+            case 0: { break; } /* no answer given yet. Keep looping */
+            case 1: { break; }
+            case 4: { break; }
+            case 5: { break; }
+            case 2: { break; }
+            case 3: { break; }
+            case TOWNREPORT: case TOWNBANK: case TOWNNATION: case TOWNSHIP: case TOWNTRADE: case TOWNECONOMY: { break; }
+            case 12: case 13: case 14: case 15: case 11: case 9: { break; }
+            case 10: { break; }
+            case 6: {
+                if(*money<price) {
+                    feedback_update("You can't pay for that.\n");
+                    *ans=0;
+                    say(base_prompt);
+                    continue;
+                }
+                if (count_farms(*farms)>=MAXFARMS) {
+                    feedback_update("Seven farms is the most you can have. Try a machine from the store.\n");
+                    *ans=0;
+                    say(base_prompt);
+                    continue;
+                }
+                new_farm=add_farm(*farms);
+                if (new_farm==*farms) {
+                    feedback_update("Could not add a farm.\n");
+                    *ans=0;
+                    continue;
+                }
+                *farms=new_farm;
+                *money-=price;
+                town_pay(JOBRICHFOLKS,price); /* the rich people who owned the land */
+                say("Farm Purchased -$");print_int(price);say("\n");
+                say("Money after purchase: ");print_int(*money);say("\n");
+                town_note[0]='\0';text_add(town_note,tr("Bought"));text_add(town_note," ");text_add(town_note,tr("Farm"));text_add(town_note," ");text_add_char(town_note,(*farms)->name);
+                text_add(town_note," $");text_add_int(town_note,price);
+                history_add(GREEN,town_note);
+                break;
+            }
+            case 7: {
+                if((*farms)->next_farm==NULL) {
+                    feedback_update("You can't sell your last farm.\n");
+                    *ans=0;
+                    say(base_prompt);
+                    continue;
+                }
+                sold_farm=*farms;
+                town_note[0]='\0';text_add(town_note,tr("Sold"));text_add(town_note," ");text_add(town_note,tr("Farm"));text_add(town_note," ");text_add_char(town_note,sold_farm->name);
+                text_add(town_note," $");text_add_int(town_note,sell_price);
+                history_add(ORANGE,town_note);
+                *farms=(*farms)->next_farm; /* grab the next farm before freeing, the memory is gone after */
+                *effects=forget_farm(*effects,sold_farm->name);
+                mem_free(sold_farm);
+                *money+=sell_price;
+                town_pay(JOBRICHFOLKS,-sell_price);
+                say("Farm Sold +$");print_int(sell_price);say("\n");
+                break;
+            }
+            default: {
+                feedback_update("That number isn't one of the choices.\n");
+                *ans=0;
+                say(base_prompt);
+                continue;
+            }
+        }
+    }
+    free_buttons();
+    ui_at_town=0;
+    ui_farms=count_farms(*farms);
+    return *ans;
+}
+
+/* ═══ everything that can happen ════════════════════════════════════════ */
 
 /*
 Random events. Every year there's a good chance something happens, sometimes two things.
@@ -21,11 +755,11 @@ To add an event: write an event_ function, add a row to the table, and bump EVEN
 #define NEEDCROPROOM 2
 #define NEEDMONEY 3
 #define NEEDOILFARM 4
-#define NEEDPOLITICS 5  /* never on its own. politics.c, labor.c or shipping.c does it now */
+#define NEEDPOLITICS 5  /* never on its own. politics.c, labor.c or trade.c does it now */
 #define NEEDHOMESTEAD 6 /* Congress can pass it once the South isn't there to vote it down */
 #define NEEDRAILROAD 7  /* the railroad is being built through the county */
 #define NEEDDRY 8       /* Prohibition */
-#define NEEDDRYYEAR 9   /* a dry year at home. weather.c has the rain */
+#define NEEDDRYYEAR 9   /* a dry year at home. economy.c has the rain */
 #define NEEDWETYEAR 10
 #define NEEDFAIRYEAR 11
 #define NEEDDUST 12     /* dust storms on the Plains */
@@ -191,10 +925,858 @@ const struct person* event_faces[2]={ NULL,NULL };
 const char* event_names[2]={ "","" };
 const struct person* event_speaker=NULL; /* somebody talking to you in an event, and what they say */
 const char* event_speech=NULL;
-#include "outcome.c"
+
+/* ═══ what came of it ═══════════════════════════════════════════════════ */
+
+void draw_scene(const char* name,int x,int y,int scale);
+const char* scene_now=NULL;     /* what picture goes with this event, when it isn't the one its name would get */
+
+/*
+What came of a choice. When you pick something in an event the farm gets written down, and as soon as the event is done
+with you a screen says what happened and lists everything that's different now: money, the harvest, the crew, the
+family. It compares the farm before and after, so every event gets one without doing anything itself.
+Events call outcome_say when there's something the numbers don't say.
+*/
+
+#define OUTCOMEROWS 19
+#define OUTCOMESTORY 700
+#define OUTCOMEEFFECTS 60
+
+struct outcome {
+    int open;
+    int note;       /* only a long message, so it doesn't say what changed */
+    char scene[60],name[60],choice[90],story[OUTCOMESTORY];
+    unsigned int color;
+    char icon;
+    int now[OUTCOMEROWS];
+    int effect_count;
+    struct effect* effects[OUTCOMEEFFECTS];
+};
+struct outcome outcome;
+int wait_for_pick(const char* prompt,int option_count,int* ans);
+void text_add_cost(char* text,int wage);
+extern struct game* tab_game;
+
+const char* outcome_labels[OUTCOMEROWS]={ "Your money","This harvest","Next harvest","Crew morale","Pay","Workers on the farm","Workers away","Children","Farms","Tools and buildings",
+    "Minerals in your soil","Trust at home","Your mood","Work you can do","Jobs done by people helping","Wedding ring","What the town thinks of you","Your stress","Horses" };
+
+void outcome_count(int* now) {
+    struct game *g=tab_game;
+    struct farm *farm;
+    int n,m;
+    mem_set(now,0,sizeof(int)*OUTCOMEROWS);
+    now[0]=g->money;now[1]=labor.bonus;now[2]=life.carry+evening_work();
+    now[3]=labor.morale;now[4]=pay_steps[labor.pay];
+    for (n=0;n<roster.count;n++) { if (roster.people[n].away) { now[6]++; } else { now[5]++; } }
+    now[7]=labor.kid_count;now[8]=count_farms(g->farms);
+    for (n=0;n<ITEMCOUNT;n++) { now[9]+=g->items.owned[n]!=0; }
+    for (farm=g->farms;farm!=NULL;farm=farm->next_farm) {
+        for (n=0;n<ITEMCOUNT;n++) { now[9]+=(farm->upgrades>>n)&1; }
+        for (m=0;m<MINERALCOUNT;m++) { now[10]+=farm->minerals[m]; }
+    }
+    now[11]=house.married?life.trust:0;now[12]=life.self.mood;now[13]=is_sick(&life.self,g->year+1)?illness_table[life.self.illness].left:100;
+    now[14]=house.helper;now[15]=house.married;
+    now[16]=town.standing;now[17]=world.mind.stress;now[18]=freight.horses;
+}
+
+/* the next question is still the same event, like day two of a trip. It gets one outcome screen, and that one compares
+with how things were before the first question */
+/* things it did that aren't numbers, like who likes you now. tales.c puts them here */
+#define OUTCOMENOTES 6
+char outcome_notes[OUTCOMENOTES][90];
+unsigned int outcome_note_color[OUTCOMENOTES];
+int outcome_note_count=0;
+void outcome_note(const char* text,unsigned int color) {
+    if (!outcome.open||outcome_note_count>=OUTCOMENOTES||my_strlen(text)>88) { return; }
+    copy_string(outcome_notes[outcome_note_count],text);outcome_note_color[outcome_note_count++]=color;
+}
+int outcome_same=0;
+void outcome_more() { if (outcome.open) { outcome.open=0;history_story=NULL;outcome_same=1; } }
+
+void outcome_start(const char* scene,const char* name,char icon,unsigned int color,const char* choice) {
+    struct effect *effect;
+    int n;
+    int same=outcome_same;
+    outcome_same=0;
+    if (watching||tab_game==NULL) { return; }
+    outcome.open=1;outcome.note=0;outcome.story[0]='\0';outcome.color=color;outcome.icon=icon;
+    for (n=0;n<59&&name[n];n++) { outcome.name[n]=name[n]; }
+    outcome.name[n]='\0';
+    copy_string(outcome.scene,scene_now!=NULL?scene_now:scene);
+    for (n=0;n<89&&choice[n];n++) { outcome.choice[n]=choice[n]; }
+    outcome.choice[n]='\0';
+    if (!same) { outcome_note_count=0;outcome.effect_count=0;outcome_count(outcome.now); }
+    for (effect=tab_game->effects;!same&&effect!=NULL&&outcome.effect_count<OUTCOMEEFFECTS;effect=effect->next_effect) { outcome.effects[outcome.effect_count++]=effect; }
+    history_story=outcome.story;history_story_left=OUTCOMESTORY-1;
+}
+
+/* something to tell on the outcome screen. Everything that goes in the History gets told too */
+void outcome_say(const char* text) { history_tell(text); }
+
+/* "Your money   $50 > $45   -$5". Returns 0 when nothing changed */
+int outcome_row(char* label,char* text,int row,int now,int* good) {
+    int was=outcome.now[row],change=now-was;
+    if (change==0) { return 0; }
+    *good=change>0;
+    copy_string(label,outcome_labels[row]);
+    text[0]='\0';
+    switch (row) {
+        case 0: {
+            text_add(text,(was<0)?"-$":"$");text_add_int(text,abs_val(was));text_add(text,(now<0)?" > -$":" > $");text_add_int(text,abs_val(now));
+            text_add(text,"   ");text_add_money(text,change);break;
+        }
+        case 1: case 2: { text_add(text,(change<0)?"-":"+");text_add_int(text,abs_val(change));text_add(text,"% of a full harvest");break; }
+        case 17: { *good=change<0; }
+        /* fall through */
+        case 3: case 12: case 16: { text_add_int(text,was);text_add(text," > ");text_add_int(text,now);text_add(text," out of 100");break; }
+        case 4: { text_add_cost(text,labor.going*was/100);text_add(text," > ");text_add_cost(text,labor.going*now/100);text_add(text," a worker each year");break; }
+        case 6: { *good=change<0;text_add_int(text,was);text_add(text," > ");text_add_int(text,now);break; }
+        case 11: { text_add_int(text,was);text_add(text," > ");text_add_int(text,now);text_add(text," out of 5");break; }
+        case 13: { text_add_int(text,was);text_add(text,"% > ");text_add_int(text,now);text_add(text,"%");break; }
+        case 14: { text_add(text,"Somebody extra is helping out");break; }
+        case 15: { text_add(text,now?"You're married":"You're not married anymore");break; }
+        default: { text_add_int(text,was);text_add(text," > ");text_add_int(text,now); }
+    }
+    return 1;
+}
+
+/* shows the screen if a choice is waiting for one. Every place that runs an event calls this after */
+void outcome_show(int* ans) {
+    struct effect *effect;
+    int now[OUTCOMEROWS],n,y,good,rows=0;
+    char label[60],text[300];
+    if (!outcome.open||tab_game==NULL) { return; }
+    outcome.open=0;history_story=NULL;
+    outcome_count(now);
+    for (n=0;n<OUTCOMEROWS;n++) { rows+=now[n]!=outcome.now[n]; }
+    for (effect=tab_game->effects;effect!=NULL;effect=effect->next_effect) {
+        for (n=0;n<outcome.effect_count&&outcome.effects[n]!=effect;n++) { }
+        rows+=n==outcome.effect_count;
+    }
+    if (outcome.story[0]=='\0') { copy_string(outcome.story,rows?"That's settled then. Here's what it did.":"Life went on like before."); }
+    if (rows||outcome_note_count) { outcome.note=0; }
+    rows=0;
+    gui_basic_utils(tab_game->money,tab_game->year);
+    print_text("\n--- What happened ---\n");print_text(outcome.story);print_text("\n");
+    y=UITOP;
+    if (gfx_ready()) {
+        ui_screen("What happened",outcome.color);
+        gfx_draw_big_string(UILEFT,y,outcome.name,my_strlen(tr(outcome.name))>39?1:2,outcome.color);y+=24;
+        if (outcome.choice[0]) { gfx_draw_raw(UILEFT,y,"You picked:",GRAY);gfx_draw_raw(UILEFT+96,y,outcome.choice,WHITE);y+=20; }
+        gfx_rect(SCREENW-UILEFT-100,UITOP,100,100,outcome.color);draw_scene(outcome.scene,SCREENW-UILEFT-98,UITOP+2,3);
+        y=bigger(gfx_draw_wrapped(UILEFT,y,78,outcome.story,WHITE)+14,UITOP+116);
+        if (!outcome.note) { gfx_hline(UILEFT,770,y-6,NAVY);gfx_draw_string(UILEFT,y,"What's different now",GOLD);y+=20; }
+    }
+    for (n=0;n<OUTCOMEROWS;n++) {
+        if (!outcome_row(label,text,n,now[n],&good)) { continue; }
+        rows++;
+        print_text(label);print_text("  ");print_text(text);print_text("\n");
+        if (gfx_ready()) {
+            gfx_rect_fill(UILEFT,y-4,740,18,NAVY);gfx_rect_fill(UILEFT,y-4,5,18,good?GREEN:RED);
+            gfx_draw_string(UILEFT+14,y,label,WHITE);gfx_draw_raw(UILEFT+260,y,text,good?GREEN:RED);y+=21;
+        }
+    }
+    for (effect=tab_game->effects;effect!=NULL;effect=effect->next_effect) {
+        for (n=0;n<outcome.effect_count&&outcome.effects[n]!=effect;n++) { }
+        if (n<outcome.effect_count) { continue; }
+        rows++;
+        text[0]='\0';effect_description(text,effect,tab_game->crops);
+        print_text(text);print_text("\n");
+        if (gfx_ready()&&y<470) {
+            gfx_rect_fill(UILEFT,y-4,740,18,NAVY);gfx_rect_fill(UILEFT,y-4,5,18,GOLD);
+            gfx_draw_raw(UILEFT+14,y,text,GOLD);y+=21;
+        }
+    }
+    for (n=0;n<outcome_note_count;n++) {
+        rows++;
+        print_text(outcome_notes[n]);print_text("\n");
+        if (gfx_ready()&&y<490) { gfx_rect_fill(UILEFT,y-4,740,18,NAVY);gfx_rect_fill(UILEFT,y-4,5,18,outcome_note_color[n]);gfx_draw_raw(UILEFT+14,y,outcome_notes[n],outcome_note_color[n]);y+=21; }
+    }
+    if (!rows&&!outcome.note) {
+        print_text("Nothing about the farm changed.\n");
+        if (gfx_ready()) { gfx_draw_string(UILEFT+14,y,"Nothing about the farm changed.",GRAY);y+=21; }
+    }
+    if (gfx_ready()) { add_button(UILEFT,smaller(y+12,520),200,UIBUTTONH,"Okay",1,0,1);ui_hint("Okay goes on with the year."); }
+    wait_for_pick("1-Okay: ",1,ans);
+    *ans=0;
+    gui_basic_utils(tab_game->money,tab_game->year);
+}
+
+/* ═══ everything that can happen ════════════════════════════════════════ */
+
 int event_portrait(int x,int y);
 void person_strip(int mid,int y,int scale,int wide,const struct person* p,const char* trait,int year);
-#include "scenes.c"
+
+/* ═══ little pictures for events ════════════════════════════════════════ */
+
+/*
+A little picture for every event. A picture is a background with up to five things on it, and the things are letters:
+K black, W white, G and g gray, R red, r dark pink, P pink, O orange, Y yellow, D gold, L and l green, C and B and b blue,
+M purple, N and n brown, T tan, S skin and o dust. The pictures of goods come from economy.c.
+scene_table goes from top to bottom and stops at the first name that's in the event's name, so the general ones go last.
+*/
+
+#define SCENESIZE 32
+#define SCENETHINGS 5
+#define SCENEGOOD 100 /* SCENEGOOD+GOODCORN is a picture of Corn */
+
+#define SCENEDAY 0
+#define SCENEDRY 1
+#define SCENESNOW 2
+#define SCENERAIN 3
+#define SCENERIVER 4
+#define SCENEROOM 5
+#define SCENENIGHT 6
+#define SCENEROAD 7
+#define SCENERAILS 8
+#define SCENEDUSTY 9
+
+#define SPRNONE 0
+#define SPRMAN 1
+#define SPRBANDIT 2
+#define SPRWOMAN 3
+#define SPRKID 4
+#define SPRSOLDIER 5
+#define SPRSUIT 6
+#define SPRCOW 7
+#define SPRPIG 8
+#define SPRHORSE 9
+#define SPRDOG 10
+#define SPRCROW 11
+#define SPRBUG 12
+#define SPRBEAVER 13
+#define SPRCHICKEN 14
+#define SPRBARN 15
+#define SPRHOUSE 16
+#define SPRCHURCH 17
+#define SPRTENT 18
+#define SPRBANK 19
+#define SPRCAPITOL 20
+#define SPRTREE 21
+#define SPRPINE 22
+#define SPRSCARECROW 23
+#define SPRWAGON 24
+#define SPRWHEEL 25
+#define SPRTRAIN 26
+#define SPRSTEAMBOAT 27
+#define SPRFLATBOAT 28
+#define SPRCAR 29
+#define SPRTRACTOR 30
+#define SPRPLANE 31
+#define SPRFIRE 32
+#define SPRMONEY 33
+#define SPRCOINS 34
+#define SPRCHEST 35
+#define SPRCARDS 36
+#define SPRBOTTLE 37
+#define SPRORB 38
+#define SPRMETEOR 39
+#define SPRTORNADO 40
+#define SPRFLAKE 41
+#define SPRSUN 42
+#define SPRCLOUD 43
+#define SPRBOLT 44
+#define SPRGHOST 45
+#define SPRSIGN 46
+#define SPRPAPER 47
+#define SPRBOOK 48
+#define SPRDERRICK 49
+#define SPRHEART 50
+#define SPRBED 51
+#define SPRPLOW 52
+#define SPRFENCE 53
+#define SPRPHONE 54
+#define SPRRADIO 55
+#define SPRSCREEN 56
+#define SPRFLAG 57
+#define SPRGRAVE 58
+#define SPRROCKS 59
+#define SPRBRIDGE 60
+#define SPRCRACK 61
+#define SPRPICKET 62
+#define SPRBOOM 63
+#define SPRBABY 64
+#define SPRLANTERN 65
+#define SPRFIDDLE 66
+#define SPRSTUMP 67
+#define SPRROWS 68
+#define SPRGUN 69
+#define SPRBELL 70
+#define SPRMASK 71
+#define SPRBUNK 72
+#define SPRSHOP 73
+#define SPRDUST 74
+#define SPRCAGE 75
+#define SPRITES 76
+#define SPRITEROWS 14
+
+/* Begin comma spacing override so lots of rows fit on a line */
+const char* sprite_rows[SPRITES][SPRITEROWS]={
+    { NULL },
+    /* man */ { "..nnnn",".nnnnnn","..SSSS","..SKSK","..SSSS",".BBBBBB","SBBBBBBS","S.BBBB.S","..nnnn","..n..n","..n..n",".KK..KK" },
+    /* bandit */ { "..KKKK",".KKKKKK","..SSSS","..KWKW","..RRRR",".gggggg","SggggggS","SggggggK","..KKKK","..K..K","..K..K",".KK..KK" },
+    /* woman */ { "..nnnn",".nnnnnn",".nSSSSn",".nSKSKn","..SSSS",".MMMMMM","SMMMMMMS","S.MMMM.S","..MMMM",".MMMMMM",".MMMMMM","..K..K" },
+    /* kid */ { ".NNNN",".SSSS",".SKSK",".SSSS","SLLLLS",".LLLL",".nnnn",".n..n",".K..K" },
+    /* soldier */ { "..bbbb..g","..bbbbb.g","..SSSS..g","..SKSK..g","..SSSS..N",".bbYYbb.N","SbbbbbbSS","S.bbbb..N","..CCCC","..C..C","..C..C",".KK..KK" },
+    /* suit */ { "..KKKK","..KKKK",".KKKKKK","..SKSK","..SSSS",".KKWWKK","SKKRKKKS","SKKWKKKS","..KKKK","..K..K","..K..K",".KK..KK" },
+    /* cow */ { ".WW","WWWW......W","KWWWWWWWWWWW","PPWWKKWWWWK","PPWWKKKWWWW","...WWWWWWWW","...WW...WW","...WW...WW","...KK...KK" },
+    /* pig */ { ".P......PP","PPPPPPPPP","KPPPPPPPP","rrPPPPPPP",".PPPPPPPP","..PP..PP","..rr..rr" },
+    /* horse */ { ".nN","NNNn","NKNNn","NNNNNNNNNNNn","N..NNNNNNNNn","...NNNNNNNNn","...NNNNNNNN","...NN...NN","...NN...NN","...KK...KK" },
+    /* dog */ { ".nN","nNNN...N","KNNN..NN",".WNNNNNN","..NNNNN","..NN.NN","..NN.NN" },
+    /* crow */ { "..KK","OKWK","..KKKKK","...KKKKK","....O" },
+    /* bug */ { ".K....K","..K..K",".LLLLLL","KLlLlLlK",".LLLLLL","K.K..K.K" },
+    /* beaver */ { ".nn","nnnnnn","KnnnnnnnKKK","WnnnnnnnKgK",".nnnnnnnKKK","..n...n" },
+    /* chicken */ { "..RR","..WW...W","OWKW..WW",".RWWWWWW","..WWWWW","...WWW","...O.O" },
+    /* barn */ { ".....RR","...RRRRRR","..RRRRRRRR",".RRRRWWRRRR","nRRRRWWRRRRn",".RRRRRRRRRR",".RRWWWWWWRR",".RRWRWWRWRR",".RRWWRRWWRR",".RRWWRRWWRR",".RRWRWWRWRR",".RRWWWWWWRR" },
+    /* house */ { ".........gg","....nn...gg","..nnnnnn.gg",".nnnnnnnnnn","nnnnnnnnnnnn",".TTTTTTTTTT",".TYYTTTTYYT",".TYYTNNTYYT",".TTTTNNTTTT",".TTTTNNTTTT" },
+    /* church */ { "....Y","...YYY","....Y","...WWW","..WWWWW","..WWKWW","..WWWWWnnn","..WWWWnnnn","..WWWWWWWW","..WWCWWCWW","..WWCWWCWW","..WNNWWWWW","..WNNWWWWW" },
+    /* tent */ { "......Y",".....RRR","....RWRWR","...RRWRWRR","..RRWWRWWRR",".RRRWWRWWRRR","RRRWWRRRWWRRR",".RWWWRKRWWWR",".RWWWRKRWWWR",".RWWWKKKWWWR" },
+    /* bank */ { ".....TT","...TTTTTT",".TTTTDDTTTT","TTTTTTTTTTTT",".T.TT..TT.T",".T.TT..TT.T",".T.TTnnTT.T",".T.TTnnTT.T","TTTTTTTTTTTT" },
+    /* capitol */ { ".......Y","......WWW",".....WWWWW",".....WgWgW","....WWWWWWW",".WWWWWWWWWWWW","WWWWWWWWWWWWWW",".WgWgWgWgWgWg",".WgWgWKKWgWgW",".WgWgWKKWgWgW","WWWWWWWWWWWWWW" },
+    /* tree */ { "...LLLL",".LLLLLLLL","LLLlLLLLLL","LLLLLLlLLL",".LLlLLLLL","..LLnnLL","....nn","....nn","....nn" },
+    /* pine */ { "...l","..lll","..lll",".lllll","..lll",".lllll","lllllll","...n","...n" },
+    /* scarecrow */ { "....nnn","..nnnnnnn","...DDDD","...DKDK","...DDDD","DBBBBBBBBD","D.BBRBBB.D","...BBBB","...NNNN","....NN","....NN","....NN" },
+    /* wagon */ { "..WWWWWWWWW",".WWWWWWWWWWW",".WWTWWWTWWWW",".WWTWWWTWWWW","nnnnnnnnnnnnnn",".NNNNNNNNNNN",".nnn....nnn","n.n.n..n.n.n","nnnnn..nnnnn","n.n.n..n.n.n",".nnn....nnn" },
+    /* wheel */ { "...nnnnn","..n..n..n",".n.n.n.n.n","n...nnn...n","nnnnnKnnnnn","n...nnn...n",".n.n.n.n.n","..n..n","...nnn...nn" },
+    /* train */ { "..gg","..gg....KKKKK",".gggg...K.K.K","..KK....K.K.K",".KKKKKKKKKKKK","KKKKKKKKKKRRR","YKKKKKKKKKRRR","KKKKKKKKKKRRR",".gg.ggg.ggg",".ggggKgggKg","..g..ggg.ggg" },
+    /* steamboat */ { "....K...K","....K...K","....K...K","..WWWWWWWWWW","..WCWCWCWCWW.RR",".WWWWWWWWWWWRYYR",".WCWCWCWCWCWYRRY","nnnnnnnnnnnnYRRY",".nnnnnnnnnn.RYYR",".............RR" },
+    /* flatboat */ { ".......n",".TTTTT.n",".TnnTT.n.OOO","nTnnTTnnOOOOO","NNNNNNNNNNNNNN",".NNNNNNNNNNNN" },
+    /* car */ { "....KKKKKK","...K..K..K","...K..K..K","KKKKKKKKKKKK","KKKKKKKKKKKKY",".ggg...ggg",".gKg...gKg",".ggg...ggg" },
+    /* tractor */ { ".g",".g....KKKK","RRRRR.K..K","RRRRRRRRRR","RRRRRRRRR",".ggg.ggggg",".gKggg...gg",".ggg.g.K.g",".....g...g",".....ggggg" },
+    /* plane */ { "g.RRRRRRRRR","g...K..K","gRRRRRRRRRRRRR","gRRRRRRRRRRRR","g..K..K","..RRRRRRRRR","...KK" },
+    /* fire */ { "...R","...RR.R",".R.ORRR",".RROORRR","RROOOORR","RROYYOOR","ROOYYYOR",".OOYYYO" },
+    /* money */ { "...TT","...nn","..TTTT",".TTllTT","TTlTTTTT","TTTllTTT","TTTTTlTT","TTTllTTT",".TTTTTT" },
+    /* coins */ { "...DDD","..DYYYD","..DDDDD",".DDDDDDD","DYYYYDDD","DDDDDDDD","DDDDDDDD" },
+    /* chest */ { "..nnnnnnn",".nNNNNNNNn","nnnnDDDnnnn","nDYDYDYDYDn","nNNNDKDNNNn","nNNNNNNNNNn","nnnnnnnnnnn" },
+    /* cards */ { "WWWWW","WRWWWWWWW","WWRRWKWWW","WWRRWWWKW","WWWWWKKKW","WWWRWWKWW","WWWWWWWWW","....WWWKW" },
+    /* bottle */ { "..nn","..LL","..LL",".LLLL","LLLLLL","LWWWWL","LWKKWL","LWWWWL","LLLLLL" },
+    /* orb */ { "..CCCC",".CWWCCC","CWWCCMCC","CWCCMMCC","CCCMCCCC",".CCCCCC","..CCCC",".DDDDDD","DDDDDDDD" },
+    /* meteor */ { "YY",".YOY","..OROO","...ORROO","....OggggO",".....gKggg",".....ggggK",".....ggKgg","......ggg" },
+    /* tornado */ { "gggggggggggg",".GGGGGGGGGG",".gggggggggg","..GGGGGGGG","...ggggggg","...GGGGGG","....ggggg","....GGGG",".....ggg",".....GG","....gg","....G" },
+    /* flake */ { "...W",".W.W.W","..WWW","WWWWWWW","..WWW",".W.W.W","...W" },
+    /* sun */ { "Y..Y...Y","..YYYY",".YYYYYY","YYYYYYYY",".YYYYYY",".YYYYYY","..YYYY","Y..Y...Y" },
+    /* cloud */ { "....GGGG","..GGGGGGGG",".GGGGGGGGGG","GGGGGGGGGGGG",".GGGGGGGGGG" },
+    /* bolt */ { "...YY","..YY",".YY","YYYYY","..YY",".YY","YY","Y" },
+    /* ghost */ { "..WWWW",".WWWWWW",".WKWWKW",".WKWWKW",".WWWWWW",".WWKKWW",".WWWWWW",".WWWWWW",".W.WW.W" },
+    /* sign */ { "NNNNNNNNNN","NWWWWWWWWN","NWRRWRRRWN","NWWWWWWWWN","NWRRRRWWWN","NNNNNNNNNN","....nn","....nn","....nn" },
+    /* paper */ { "WWWWWWWW","WKKKKKKW","WWWWWWWW","WGGGGGWW","WWWWWWWW","WGGGGGGW","WWWWWWWW","WGGGWRRW","WWWWWRRW" },
+    /* book */ { ".bbbb.bbbb","bWWWWbWWWWb","bWGGWbWGGWb","bWWWWbWWWWb","bWGGWbWGGWb","bWWWWbWWWWb","bbbbbbbbbbb" },
+    /* derrick */ { "...KKK","....K","...KKK","...K.K","...KKK","..K.K.K","..KKKKK","..K...K",".K.K.K.K",".KKKKKKK",".K.....K","K..KKK..K" },
+    /* heart */ { ".RR.RR","RRRRRRR","RWRRRRR",".RRRRR","..RRR","...R" },
+    /* bed */ { "n","n.SSS","nWSKS","nWSSSRRRRRRRRn","nWWWWRWRWRWRRn","nnnnnnnnnnnnnn","n............n" },
+    /* plow */ { "n.........n",".n.......n","..nnnnnnn","...nn..n","gg..nnnn",".gggggn","..ggggg","...ggg" },
+    /* fence */ { ".N...N...N","NNNNNNNNNNNN",".N...N...N",".N...N...N","NNNNNNNNNNNN",".N...N...N" },
+    /* phone */ { ".nnnnnn",".nDnnDn",".nnnnnn","KnnKKnnK","KnnKKnnK",".nnnnnn",".nNNNNn",".nnnnnn" },
+    /* radio */ { "...nnnn",".nnnnnnnn","nnNNNNNNnn","nnNnNnNNnn","nnNnNnNNnn","nnNNNNNNnn","nnnDnnDnnn","nnnnnnnnnn" },
+    /* screen */ { "RWWWWWWWWWWWWR","RWWKKWWWWWWWWR","RWKKKKWWWKKWWR","RWWKKWWWKKKKWR","RWKKKKWWWKKWWR","RWWKKWWWKKKKWR","RWWWWWWWWWWWWR","nnnnnnnnnnnnnn" },
+    /* flag */ { "n","nbbbbRRRRRR","nbWbWWWWWWW","nbbbbRRRRRR","nWWWWWWWWWW","nRRRRRRRRRR","n","n","n","n","n" },
+    /* grave */ { "..GGGG",".GGGGGG","GGGKKGGG","GGKKKKGG","GGGKKGGG","GGGKKGGG","GGGGGGGG","GGGGGGGG" },
+    /* rocks */ { "....ggg","..ggGGgg",".gGGGgggg","gGGgggGGGg","gggggGGgggg" },
+    /* bridge */ { "RRRRR......RRRRR","nNNNn......nNNNn","nNNNnn....nnNNNn","nNNN........NNNn","nN............Nn","gg............gg" },
+    /* crack */ { "nnnnn..nnnnnnn","nnnnnK.nnnnnnn","nnnnKK..nnnnnn","nnnnnKK.nnnnnn","nnnnnnK..nnnnn","nnnnnnnK.nnnnn" },
+    /* picket */ { "RRRRRRRR","RWWRWWWR","RWRWWRWR","RRRRRRRR","...NN","...NN","...NN","...NN" },
+    /* boom */ { ".....Y","R...YY...R",".RYYOOYYR",".YOOWWOOY","YYOWWWWOOYY",".OOWWWWOO",".YOOWWOOY",".RYYOOYYRR","R..YY.Y...R","...Y" },
+    /* baby */ { ".SSSS",".SKSKWW",".SSSSWWW","WWWWWWWW","nNNNNNNn",".nNNNNn","n.nnnn.n" },
+    /* lantern */ { "..nn",".n..n",".gggg",".YYYY",".YWWY",".YWWY",".YYYY",".gggg" },
+    /* fiddle */ { "...n","...n","...K",".NNKNN",".NNKNN","..NKN",".NNKNN","NNNKNNN",".NNNNN" },
+    /* stump */ { ".TTTTTT","nNNNNNNn","nnnnnnnn","nnnnnnnn" },
+    /* rows */ { ".L..L..L..L..L","LLLLLLLLLLLLLLL",".l..l..l..l..l","nnnnnnnnnnnnnnn" },
+    /* gun */ { "..........gggggg","NNNNgggggggggggg","NNNNNNNNNN","NNN..g","NN" },
+    /* bell */ { "...DD","..DDDD","..DYDD",".DDYDDD",".DDYDDD","DDDDDDDD","...KK" },
+    /* mask */ { "..PPPP",".WWWWWW",".LWWWWL",".WLLLLW",".WWWWWW","..WWWW" },
+    /* bunk */ { "nnnnnnnnnnnn",".NNNNNNNNNN",".NYYNNNNYYN",".NYYNnnNYYN",".NNNNnnNNNN",".NNNNnnNNNN" },
+    /* shop */ { "RWRWRWRWRWRW","RWRWRWRWRWRW",".TTTTTTTTTT",".TCCCTTnnTT",".TCCCTTnnTT",".TTTTTTnnTT" },
+    /* dust */ { "..ooooooo","oooooooooooo",".ooooooooooooo","ooooooooooooo","..oooooooooooo","oooooooooooooo" },
+    /* cage */ { "RRRRRRRRRRRR","Y.K.O.K..K.Y","Y.KOOOKO.K.Y","Y.KOKOKOOK.Y","Y.KOOOKOOK.Y","RRRRRRRRRRRR",".gg......gg",".gg......gg" }
+};
+
+struct scene { const char* name;int back;int things[SCENETHINGS*3]; }; /* things are what, x and y */
+#define SCENECOUNT 373
+const struct scene scene_table[SCENECOUNT]={
+    { "Something for the wall",SCENEDAY, { SPRSIGN,4,10,SPRMAN,18,14 } },
+    { "A man with a homemade badge",SCENEROAD, { SPRMAN,4,14,SPRFENCE,13,17,SPRSIGN,21,4 } },
+    { "Tale of the sign",SCENEDAY, { SPRSIGN,3,11,SPRMAN,15,14,SPRWOMAN,22,14 } },
+    { "Tale of the winter",SCENESNOW, { SPRMAN,4,13,SPRFLAKE,18,3,SPRFLAKE,24,9 } },
+    { "Tale of the ghost",SCENENIGHT, { SPRHOUSE,3,14,SPRGHOST,19,11 } },
+    { "Tale of the bell",SCENEDAY, { SPRBELL,4,8,SPRMAN,18,14 } },
+    { "Tale of the bank",SCENEROAD, { SPRBANK,3,11,SPRMAN,22,15 } },
+    { "Tale of the protest",SCENERAIN, { SPRPICKET,3,12,SPRMAN,13,14,SPRMAN,21,14 } },
+    { "Tale of the dog",SCENERIVER, { SPRDOG,4,14,SPRMAN,18,13 } },
+    { "Tale of the church",SCENEDAY, { SPRCHURCH,8,6 } },
+    { "Tale of the door",SCENEROAD, { SPRHOUSE,3,13,SPRWOMAN,20,14 } },
+    { "Tale of the leg",SCENEROOM, { SPRMAN,4,13,SPRSTUMP,18,18 } },
+    { "Tale of the tavern",SCENEROOM, { SPRMAN,3,13,SPRBOTTLE,14,14,SPRMAN,21,13 } },
+    { "Tale of the house",SCENEDAY, { SPRMAN,4,14,SPRHOUSE,16,13 } },
+    { "Tale of the paper",SCENEROOM, { SPRPAPER,5,8,SPRMAN,18,13 } },
+    { "Tale of the jail",SCENEROOM, { SPRCAGE,3,10,SPRMAN,21,14 } },
+    { "Tale of the pantry",SCENEROOM, { SPRBOTTLE,4,14,SPRWOMAN,12,13,SPRKID,22,15 } },
+    { "Tale of the hole",SCENEROAD, { SPRCRACK,4,20,SPRMAN,22,13 } },
+    { "Tale of the cats",SCENEROOM, { SPRBED,3,14,SPRWOMAN,21,13 } },
+    { "Sacks with holes in them",SCENENIGHT, { SPRBANDIT,3,14,SPRBANDIT,12,15,SPRHORSE,20,18 } },
+    { "Sitting on the hill",SCENEDAY, { SPRMAN,3,14,SPRMAN,12,14,SPRPICKET,21,12 } },
+    { "The bell at the mine",SCENENIGHT, { SPRBELL,3,6,SPRROCKS,12,19,SPRLANTERN,24,15 } },
+    { "A box with noses",SCENEROAD, { SPRCHEST,4,18,SPRDOG,17,18 } },
+    { "Two little holes",SCENEROOM, { SPRBED,3,16,SPRGHOST,21,4 } },
+    { "Somebody's building something",SCENEDAY, { SPRMAN,3,14,SPRFENCE,14,8,SPRFENCE,14,15 } },
+    { "The empty pantry",SCENEROOM, { SPRKID,3,15,SPRMAN,11,13,SPRBOTTLE,24,14 } },
+    { "Somebody's got an idea",SCENEDAY, { SPRMAN,5,13,SPRSUN,20,2,SPRBOOK,17,17 } },
+    { "A hat full of buttons",SCENEROOM, { SPRMAN,4,13,SPRCOINS,17,18,SPRPAPER,21,5 } },
+    { "The snow's over the door",SCENESNOW, { SPRHOUSE,8,14,SPRFLAKE,2,3,SPRFLAKE,22,5 } },
+    { "A wagon full of books",SCENEROAD, { SPRWAGON,2,16,SPRBOOK,18,18,SPRBOOK,4,9 } },
+    { "The bridge is out",SCENERIVER, { SPRBRIDGE,8,12 } },
+    { "The river came in",SCENERIVER, { SPRHOUSE,2,13,SPRHOUSE,18,15 } },
+    { "The swamp",SCENERIVER, { SPRTREE,2,9,SPRSTUMP,18,18 } },
+    { "A faucet in every kitchen",SCENEROOM, { SPRMAN,4,12,SPRWOMAN,20,14 } },
+    { "Something in the coffee",SCENEROOM, { SPRBED,9,16,SPRBOTTLE,2,19 } },
+    { "Bandits",SCENEDRY, { SPRBANDIT,2,15,SPRBANDIT,21,15,SPRMONEY,12,18 } },
+    { "Pickpocket",SCENEROAD, { SPRSUIT,5,14,SPRBANDIT,13,15,SPRMONEY,23,19 } },
+    { "Rich Uncle",SCENEDAY, { SPRSUIT,4,15,SPRMONEY,13,18,SPRMONEY,21,20 } },
+    { "Buried Treasure",SCENEDRY, { SPRTREE,20,9,SPRCHEST,5,20 } },
+    { "County Fair",SCENEDAY, { SPRTENT,2,13,SPRTENT,17,13 } },
+    { "Tax Collector",SCENEROAD, { SPRSUIT,4,15,SPRPAPER,15,13,SPRCOINS,23,21 } },
+    { "Loan Offer",SCENEROAD, { SPRBANK,2,15,SPRSUIT,18,15 } },
+    { "Gypsy Camp",SCENEROAD, { SPRWAGON,1,17,SPRFIRE,15,20,SPRHORSE,21,16 } },
+    { "Snake Oil",SCENEROAD, { SPRSUIT,3,15,SPRBOTTLE,14,18,SPRBOTTLE,22,18 } },
+    { "Card Game",SCENEROOM, { SPRCARDS,4,9,SPRCARDS,16,13,SPRCOINS,11,22 } },
+    { "Barn Fire",SCENENIGHT, { SPRBARN,5,15,SPRFIRE,3,10,SPRFIRE,13,8,SPRSCARECROW,21,17 } },
+    { "Fence Dispute",SCENEDAY, { SPRFENCE,10,21,SPRMAN,1,16,SPRMAN,23,16 } },
+    { "Bake Sale",SCENEROOM, { SCENEGOOD+GOODPIE,3,10,SCENEGOOD+GOODPIE,18,10,SCENEGOOD+GOODBREAD,10,20 } },
+    { "Meteorite",SCENENIGHT, { SPRMETEOR,4,4,SPRTREE,21,17 } },
+    { "Lost Cow",SCENEDAY, { SPRCOW,9,18,SPRTREE,21,9,SPRSIGN,1,7 } },
+    { "Broken Plow",SCENEDRY, { SPRPLOW,4,18,SPRBOOM,17,8 } },
+    { "Scarecrow Contest",SCENEDAY, { SPRSCARECROW,1,15,SPRSCARECROW,11,13,SPRSCARECROW,21,15 } },
+    { "Fortune Teller",SCENEROOM, { SPRWOMAN,3,13,SPRORB,14,15,SPRCARDS,21,5 } },
+    { "Mysterious Stranger",SCENENIGHT, { SPRSUIT,12,15,SPRLANTERN,23,17 } },
+    { "Bank Panic",SCENERAIN, { SPRBANK,10,13,SPRMAN,1,16,SPRWOMAN,23,16 } },
+    { "Drought",SCENEDRY, { SPRSUN,11,3,SPRCRACK,2,22,SPRCRACK,17,22 } },
+    { "Flood",SCENERIVER, { SPRCLOUD,3,1,SPRCLOUD,17,3,SPRHOUSE,10,14 } },
+    { "Hailstorm",SCENERAIN, { SPRCLOUD,3,2,SPRCLOUD,16,3,SPRROWS,8,24,SPRFLAKE,5,11,SPRFLAKE,19,13 } },
+    { "Perfect Rain",SCENERAIN, { SPRCLOUD,10,2,SPRROWS,1,24,SPRROWS,16,24 } },
+    { "Tornado",SCENEDRY, { SPRTORNADO,4,3,SPRBARN,19,16 } },
+    { "Early Frost",SCENESNOW, { SPRFLAKE,3,4,SPRFLAKE,20,6,SPRROWS,9,23 } },
+    { "Locusts",SCENEDRY, { SPRBUG,2,4,SPRBUG,20,3,SPRBUG,12,11,SPRBUG,3,17,SPRROWS,16,23 } },
+    { "Grasshoppers",SCENEDRY, { SPRBUG,3,5,SPRBUG,21,10,SPRBUG,11,16,SPRROWS,9,25 } },
+    { "Potato Blight",SCENERAIN, { SCENEGOOD+GOODPOTATOES,4,18,SCENEGOOD+GOODPOTATOES,18,19,SPRGRAVE,12,11 } },
+    { "Bugs",SCENEDAY, { SPRBUG,4,7,SPRBUG,19,12,SPRROWS,1,23,SPRROWS,16,23 } },
+    { "Boll Weevils",SCENEDRY, { SPRBUG,3,5,SPRBUG,21,7,SCENEGOOD+GOODCOTTON,11,16,SPRBUG,2,21 } },
+    { "Worn Out Soil",SCENEDRY, { SPRCRACK,2,23,SPRCRACK,17,23,SPRMAN,12,12 } },
+    { "Beaver Dam",SCENERIVER, { SPRBEAVER,10,16,SCENEGOOD+GOODTIMBER,1,18,SCENEGOOD+GOODTIMBER,21,18 } },
+    { "Year Without Summer",SCENESNOW, { SPRSUN,11,2,SPRFLAKE,2,9,SPRFLAKE,22,9,SPRROWS,9,23 } },
+    { "Earthquake",SCENEDRY, { SPRHOUSE,1,11,SPRCRACK,9,22,SPRTREE,21,12 } },
+    { "Pig Escape",SCENEDAY, { SPRFENCE,0,19,SPRPIG,11,22,SPRPIG,20,14 } },
+    { "A pig in the corn",SCENEDAY, { SCENEGOOD+GOODCORN,2,13,SCENEGOOD+GOODCORN,20,13,SPRPIG,11,21 } },
+    { "Crows",SCENEDAY, { SPRCROW,3,5,SPRCROW,19,9,SPRCROW,9,12,SPRROWS,9,24 } },
+    { "Land Boom",SCENEDAY, { SPRSIGN,3,15,SPRCOINS,14,22,SPRHOUSE,19,15 } },
+    { "Land Bust",SCENEDRY, { SPRSIGN,3,15,SPRCRACK,16,24,SPRHOUSE,18,13 } },
+    { "Oil!",SCENEDRY, { SPRDERRICK,12,12,SPRFIRE,1,19,SPRCOINS,23,22 } },
+    { "The Oil Man Is Back",SCENEDRY, { SPRDERRICK,3,13,SPRSUIT,14,15,SPRMONEY,23,19 } },
+    { "Railroad Survey",SCENEDAY, { SPRPAPER,3,8,SPRMAN,13,16,SPRFENCE,20,22 } },
+    { "Homestead Act",SCENEDAY, { SPRHOUSE,4,15,SPRPAPER,20,10 } },
+    { "Squatters",SCENENIGHT, { SPRWAGON,2,17,SPRMAN,18,16,SPRFIRE,24,20 } },
+    { "Neighbors Moving West",SCENEDRY, { SPRWAGON,13,17,SPRHORSE,0,18 } },
+    { "Haunted Barn",SCENENIGHT, { SPRBARN,3,16,SPRGHOST,18,9,SPRGHOST,24,19 } },
+    { "Surveyor",SCENEDAY, { SPRPAPER,4,7,SPRSUIT,14,15,SPRFENCE,20,23 } },
+    { "New Crop: Wheat",SCENEDAY, { SCENEGOOD+GOODWHEAT,2,12,SCENEGOOD+GOODWHEAT,11,14,SCENEGOOD+GOODWHEAT,20,12 } },
+    { "New Crop: Tomatoes",SCENEDAY, { SCENEGOOD+GOODTOMATOES,2,15,SCENEGOOD+GOODTOMATOES,12,18,SCENEGOOD+GOODTOMATOES,21,14 } },
+    { "New Crop: Cotton",SCENEDAY, { SCENEGOOD+GOODCOTTON,2,14,SCENEGOOD+GOODCOTTON,11,17,SCENEGOOD+GOODCOTTON,20,14 } },
+    { "New Crop: Peanuts",SCENEDAY, { SCENEGOOD+GOODPEANUTS,2,15,SCENEGOOD+GOODPEANUTS,12,18,SCENEGOOD+GOODPEANUTS,21,14 } },
+    { "New Crop: Pumpkins",SCENEDAY, { SCENEGOOD+GOODPUMPKINS,2,15,SCENEGOOD+GOODPUMPKINS,12,19,SCENEGOOD+GOODPUMPKINS,21,14 } },
+    { "Cigar Craze",SCENEROOM, { SCENEGOOD+GOODTOBACCO,3,9,SCENEGOOD+GOODCIGARS,16,12,SPRSUIT,12,15 } },
+    { "Cheap Imports",SCENERIVER, { SPRSTEAMBOAT,8,13,SPRSIGN,1,3 } },
+    { "Army Contract",SCENEDAY, { SPRSOLDIER,2,15,SPRSOLDIER,21,15,SPRMONEY,12,18 } },
+    { "Army Supply",SCENEDAY, { SPRWAGON,2,17,SPRSOLDIER,20,15 } },
+    { "Fad",SCENEROAD, { SPRWOMAN,4,15,SPRHEART,13,6,SPRMAN,20,15 } },
+    { "Health Scare",SCENEROOM, { SPRMASK,12,7,SPRBOTTLE,4,18,SCENEGOOD+GOODTOMATOES,18,18 } },
+    { "Underground Railroad",SCENENIGHT, { SPRLANTERN,3,14,SPRMAN,11,15,SPRWOMAN,20,15 } },
+    { "Railroad Comes to Town",SCENERAILS, { SPRTRAIN,9,16 } },
+    { "Gold Rush",SCENEDRY, { SPRMAN,3,15,SPRROCKS,13,23,SPRCOINS,21,17 } },
+    { "Wagon Train",SCENEDRY, { SPRWAGON,1,16,SPRWAGON,17,18 } },
+    { "Smallpox",SCENEROOM, { SPRBED,9,16,SPRMASK,3,5,SPRBOTTLE,2,19 } },
+    { "Measles",SCENEROOM, { SPRBED,9,16,SPRKID,2,17 } },
+    { "Scarlet fever",SCENEROOM, { SPRBED,9,16,SPRLANTERN,2,16 } },
+    { "Typhoid",SCENERIVER, { SPRHOUSE,2,13,SPRBOTTLE,20,17 } },
+    { "The strangles",SCENEROOM, { SPRBED,9,16,SPRSUIT,1,12 } },
+    { "The hiccups",SCENEDAY, { SPRMAN,6,14,SPRMAN,15,11,SPRMAN,24,14 } },
+    { "The animal tent",SCENEDAY, { SPRTENT,1,13,SPRPIG,15,20,SPRSUIT,23,14 } },
+    { "The money vote",SCENEDAY, { SPRBANK,1,14,SPRCOINS,18,6,SPRMAN,22,15 } },
+    { "Land fever",SCENEROAD, { SPRSUIT,4,14,SPRPAPER,13,8,SPRSIGN,22,13 } },
+    { "Cholera",SCENEROOM, { SPRBED,9,16,SPRBOTTLE,2,19,SPRMASK,14,6 } },
+    { "Dysentery",SCENEROOM, { SPRBED,9,16,SPRBOTTLE,2,19 } },
+    { "The Flu",SCENEROOM, { SPRBED,9,17,SPRMASK,4,5,SPRMASK,19,6 } },
+    { "Erie Canal",SCENERIVER, { SPRFLATBOAT,11,15,SPRHORSE,0,10 } },
+    { "Canal",SCENERIVER, { SPRFLATBOAT,9,15,SPRTREE,1,5 } },
+    { "Grange",SCENEROOM, { SPRMAN,3,14,SPRWOMAN,12,14,SPRPICKET,22,9 } },
+    { "Strike",SCENEROAD, { SPRMAN,3,16,SPRPICKET,12,6,SPRMAN,13,16,SPRPICKET,22,8 } },
+    { "Circus",SCENEDAY, { SPRTENT,9,6,SPRCAGE,2,21,SPRKID,23,20 } },
+    { "Wedding",SCENEDAY, { SPRCHURCH,1,11,SPRWOMAN,13,16,SPRSUIT,22,16,SPRHEART,17,6 } },
+    { "Dry Creek",SCENEDRY, { SPRCRACK,2,22,SPRROCKS,17,23,SPRSUN,3,3 } },
+    { "Traveling Salesman",SCENEROAD, { SPRWAGON,1,16,SPRSUIT,16,15,SPRBOTTLE,25,19 } },
+    { "Tractor Trouble",SCENEDRY, { SPRTRACTOR,6,17,SPRBOOM,2,5 } },
+    { "Puppies!",SCENEDAY, { SPRDOG,2,21,SPRDOG,12,17,SPRDOG,21,21,SPRHEART,13,6 } },
+    { "Grain Dust Explosion",SCENENIGHT, { SPRBARN,3,16,SPRBOOM,9,5,SPRBOOM,19,11 } },
+    { "The Scarecrow Walks",SCENENIGHT, { SPRSCARECROW,11,13,SPRROWS,1,25,SPRROWS,17,25 } },
+    { "Mule Kick",SCENEDAY, { SPRHORSE,2,18,SPRMAN,21,12,SPRBOOM,14,5 } },
+    { "Fertilizer Shortage",SCENEDRY, { SPRSHOP,2,20,SPRSIGN,18,13 } },
+    { "The Almanac Was Wrong",SCENERAIN, { SPRBOOK,4,12,SPRCLOUD,17,3 } },
+    { "Centennial Exposition",SCENEDAY, { SPRFLAG,3,11,SPRTENT,16,13 } },
+    { "Patent Office Fire",SCENENIGHT, { SPRBANK,6,18,SPRFIRE,6,10,SPRFIRE,16,9 } },
+    { "Mail-Order Catalog",SCENEROOM, { SPRBOOK,4,9,SCENEGOOD+GOODCLOTHES,18,9,SCENEGOOD+GOODFURNITURE,11,19 } },
+    { "Party Line",SCENEROOM, { SPRPHONE,12,8,SPRWOMAN,2,14,SPRWOMAN,23,14 } },
+    { "Picture Show",SCENEROOM, { SPRSCREEN,9,6,SPRMAN,4,18,SPRWOMAN,19,18 } },
+    { "County Agent",SCENEDAY, { SPRSUIT,4,15,SPRBOOK,14,11,SPRROWS,14,24 } },
+    { "Tractor Show",SCENEDAY, { SPRTRACTOR,2,17,SPRTRACTOR,17,15 } },
+    { "Barnstormer",SCENEDAY, { SPRPLANE,6,4,SPRBARN,18,16,SPRKID,5,21 } },
+    { "Bootlegger",SCENENIGHT, { SPRCAR,4,19,SCENEGOOD+GOODWHISKEY,20,18 } },
+    { "Chautauqua",SCENEDAY, { SPRTENT,1,13,SPRSUIT,16,15,SPRBOOK,20,4 } },
+    { "Tin Can Tourists",SCENEROAD, { SPRCAR,2,19,SPRTREE,19,11 } },
+    { "Radio",SCENEROOM, { SPRRADIO,11,10,SPRKID,3,18,SPRKID,23,18 } },
+    { "Corn Show",SCENEROOM, { SCENEGOOD+GOODCORN,2,9,SCENEGOOD+GOODCORN,12,13,SCENEGOOD+GOODCORN,21,9,SPRCOINS,13,23 } },
+    { "Rainmaker",SCENEDRY, { SPRSUIT,4,15,SPRCLOUD,16,3,SPRWAGON,15,17 } },
+    { "Black Blizzard",SCENEDUSTY, { SPRDUST,0,3,SPRDUST,15,5,SPRHOUSE,9,16 } },
+    { "Dust Storm Family",SCENEDUSTY, { SPRMAN,3,15,SPRWOMAN,12,15,SPRKID,22,18,SPRDUST,14,3 } },
+    { "Dry Farming",SCENEDRY, { SPRMAN,3,14,SPRROWS,13,23,SPRSUN,20,3 } },
+    { "Clover",SCENEDAY, { SPRROWS,1,23,SPRROWS,16,23,SPRCOW,8,13 } },
+    { "Windbreak",SCENEDAY, { SPRPINE,1,14,SPRPINE,9,12,SPRPINE,17,13,SPRPINE,24,14 } },
+    { "Mud Season",SCENERAIN, { SPRWAGON,9,18,SPRCRACK,1,25,SPRCRACK,17,26 } },
+    { "Late Planting",SCENERAIN, { SPRMAN,3,14,SPRPLOW,14,19,SPRCLOUD,16,3 } },
+    { "Long Warm Fall",SCENEDAY, { SPRSUN,20,3,SCENEGOOD+GOODPUMPKINS,3,19,SCENEGOOD+GOODCORN,14,16,SPRTREE,21,14 } },
+    { "Weather Bureau",SCENEDAY, { SPRFLAG,3,11,SPRHOUSE,15,13,SPRCLOUD,18,2 } },
+    { "Dust on the Snow",SCENESNOW, { SPRDUST,1,3,SPRDUST,16,6,SPRHOUSE,9,14 } },
+    { "Heat Wave",SCENEDRY, { SPRSUN,3,2,SPRSUN,20,2,SPRMAN,12,15 } },
+    { "Praying for Rain",SCENEDRY, { SPRCHURCH,2,11,SPRMAN,14,16,SPRWOMAN,22,16 } },
+    { "Railroad Jobs",SCENERAILS, { SPRMAN,4,13,SPRMAN,17,13,SCENEGOOD+GOODTOOLS,11,21 } },
+    { "Hurt Worker",SCENEROOM, { SPRBED,9,16,SPRMAN,1,14 } },
+    { "Harvest Dance",SCENENIGHT, { SPRFIDDLE,2,17,SPRMAN,12,15,SPRWOMAN,20,15,SPRLANTERN,14,3 } },
+    { "Napping Workers",SCENEDAY, { SPRTREE,2,9,SPRMAN,14,16,SPRROWS,16,25 } },
+    { "Bunkhouse",SCENEDAY, { SPRBUNK,4,17,SPRMAN,20,16 } },
+    { "Sundays Off",SCENEDAY, { SPRCHURCH,3,11,SPRMAN,18,16 } },
+    { "Newcomers",SCENEROAD, { SPRMAN,2,15,SPRWOMAN,12,15,SPRKID,22,18 } },
+    { "Threshing Crew",SCENEDAY, { SPRTRACTOR,2,17,SCENEGOOD+GOODWHEAT,17,16,SPRMAN,24,16 } },
+    { "Union",SCENEROAD, { SPRPICKET,3,8,SPRMAN,3,16,SPRPICKET,20,8,SPRMAN,20,16 } },
+    { "Barn Raising",SCENEDAY, { SPRBARN,3,14,SPRMAN,16,16,SPRMAN,24,16 } },
+    { "barn to raise",SCENEDAY, { SPRBARN,3,14,SPRMAN,17,16,SCENEGOOD+GOODTIMBER,22,6 } },
+    { "Chicken Thief",SCENENIGHT, { SPRBANDIT,4,15,SPRCHICKEN,15,21,SPRCHICKEN,23,14 } },
+    { "Singing Worker",SCENEDAY, { SPRMAN,4,15,SPRFIDDLE,15,16,SPRBELL,22,5 } },
+    { "Rival Farmer",SCENEDAY, { SPRSUIT,3,15,SPRFENCE,11,22,SPRMAN,23,15 } },
+    { "Fishing Day",SCENERIVER, { SCENEGOOD+GOODFISH,2,21,SCENEGOOD+GOODFISH,20,21,SPRFLATBOAT,9,14,SPRMAN,11,5 } },
+    { "Horse Thief",SCENENIGHT, { SPRHORSE,2,17,SPRBANDIT,17,15 } },
+    { "Broken Wheel",SCENEROAD, { SPRWHEEL,3,18,SPRWAGON,16,12 } },
+    { "Tipped Over",SCENEROAD, { SPRWHEEL,3,18,SPRWAGON,15,17 } },
+    { "Plank Road",SCENEROAD, { SCENEGOOD+GOODTIMBER,2,18,SCENEGOOD+GOODTIMBER,12,20,SCENEGOOD+GOODTIMBER,21,18 } },
+    { "Bridge Out",SCENERIVER, { SPRBRIDGE,8,12 } },
+    { "Snowed In",SCENESNOW, { SPRHOUSE,10,15,SPRFLAKE,2,5,SPRFLAKE,22,5 } },
+    { "Low Water",SCENEDRY, { SPRFLATBOAT,9,18,SPRROCKS,1,24,SPRROCKS,20,24 } },
+    { "River Frozen",SCENESNOW, { SPRSTEAMBOAT,8,14,SPRFLAKE,2,3,SPRFLAKE,23,4 } },
+    { "Rate Hike",SCENERAILS, { SPRTRAIN,2,16,SPRMONEY,21,6 } },
+    { "Train Hits Cow",SCENERAILS, { SPRTRAIN,15,16,SPRCOW,1,17 } },
+    { "Sparks",SCENERAILS, { SPRTRAIN,2,16,SPRFIRE,19,17,SPRFIRE,24,10 } },
+    { "Spooked Horses",SCENEROAD, { SPRHORSE,2,17,SPRCAR,17,19 } },
+    { "Breakdown",SCENEROAD, { SPRCAR,8,18,SPRBOOM,1,7 } },
+    { "Coal Strike",SCENEDRY, { SCENEGOOD+GOODCOAL,3,19,SPRMAN,14,15,SPRPICKET,22,9 } },
+    { "Sick Team",SCENEDAY, { SPRHORSE,10,17,SPRBOTTLE,3,19 } },
+    { "Car Salesman",SCENEROAD, { SPRCAR,2,19,SPRSUIT,19,15 } },
+    { "Flat Tire",SCENEROAD, { SPRCAR,3,19,SPRWHEEL,19,19 } },
+    { "Speed Trap",SCENEROAD, { SPRCAR,1,20,SPRSOLDIER,18,14 } },
+    { "Snag",SCENERIVER, { SPRFLATBOAT,11,14,SPRTREE,0,12 } },
+    { "River Pirates",SCENERIVER, { SPRFLATBOAT,9,17,SPRBANDIT,12,6 } },
+    { "Glut in New Orleans",SCENERIVER, { SPRFLATBOAT,1,13,SPRFLATBOAT,16,17,SPRFLATBOAT,4,22 } },
+    { "Boiler Explosion",SCENERIVER, { SPRSTEAMBOAT,8,14,SPRBOOM,7,3 } },
+    { "Steamboat Race",SCENERIVER, { SPRSTEAMBOAT,1,10,SPRSTEAMBOAT,15,19 } },
+    { "Muddy Towpath",SCENERIVER, { SPRHORSE,2,9,SPRFLATBOAT,15,17 } },
+    { "Train Wreck",SCENERAILS, { SPRTRAIN,10,16,SPRBOOM,1,9,SPRFIRE,23,9 } },
+    { "Commission Merchant",SCENEROAD, { SPRSHOP,1,17,SPRSUIT,15,15,SPRMONEY,24,19 } },
+    { "Epizootic",SCENEROOM, { SPRHORSE,9,16,SPRMASK,2,8,SPRBOTTLE,24,19 } },
+    { "Flatboats",SCENERIVER, { SPRFLATBOAT,9,16 } },
+    { "Steamboats",SCENERIVER, { SPRSTEAMBOAT,8,14 } },
+    { "Steam Wagon",SCENEROAD, { SPRTRACTOR,9,17 } },
+    { "Motor Wagon",SCENEROAD, { SPRCAR,9,18 } },
+    { "Refrigerator Cars",SCENERAILS, { SPRTRAIN,9,16,SPRFLAKE,3,4,SPRFLAKE,21,4 } },
+    { "Railroad",SCENERAILS, { SPRTRAIN,9,16 } },
+    { "Rate War",SCENERAILS, { SPRTRAIN,1,16,SPRTRAIN,17,16 } },
+    { "Woods Cut Down",SCENEDRY, { SPRSTUMP,3,23,SPRSTUMP,13,20,SPRSTUMP,22,24 } },
+    { "New Orleans Closed",SCENERIVER, { SPRFLATBOAT,9,17,SPRSIGN,11,4 } },
+    { "River Closed",SCENERIVER, { SPRFLATBOAT,9,17,SPRSIGN,11,4 } },
+    { "Road",SCENEROAD, { SPRWAGON,13,16,SPRHORSE,0,17 } },
+    { "New at the General Store",SCENEROAD, { SPRSHOP,3,18,SPRSIGN,19,13 } },
+    { "General Store",SCENEROAD, { SPRSHOP,3,18,SPRSIGN,19,13 } },
+    { "Smugglers",SCENENIGHT, { SPRFLATBOAT,13,20,SPRBANDIT,3,15,SPRLANTERN,12,12 } },
+    { "Draft",SCENEROAD, { SPRSOLDIER,3,15,SPRPAPER,14,11,SPRMAN,23,15 } },
+    { "Called up",SCENEROAD, { SPRSOLDIER,3,15,SPRPAPER,14,11,SPRMAN,23,15 } },
+    { "War Bonds",SCENEDAY, { SPRFLAG,3,10,SPRPAPER,15,12,SPRCOINS,23,21 } },
+    { "letter from the war",SCENEROOM, { SPRPAPER,12,9,SPRSOLDIER,2,15 } },
+    { "Home from the war",SCENEDAY, { SPRHOUSE,1,14,SPRSOLDIER,17,15,SPRHEART,23,6 } },
+    { "Letter",SCENEROOM, { SPRPAPER,12,10,SPRHEART,22,8 } },
+    { "letter",SCENEROOM, { SPRPAPER,12,10,SPRLANTERN,23,14 } },
+    { "Sunday caller",SCENEDAY, { SPRHOUSE,1,14,SPRSUIT,15,15,SPRHEART,23,8 } },
+    { "knock at the door",SCENEROAD, { SPRHOUSE,2,14,SPRWOMAN,16,15,SPRKID,25,18 } },
+    { "High noon",SCENEDRY, { SPRSUN,12,2,SPRMAN,2,15,SPRBANDIT,22,15 } },
+    { "visit from Father",SCENEDAY, { SPRHOUSE,1,14,SPRSUIT,14,15,SPRKID,24,18 } },
+    { "Fined",SCENEROAD, { SPRSUIT,4,15,SPRPAPER,14,13,SPRCOINS,23,21 } },
+    { "Looking for Work",SCENEROAD, { SPRMAN,2,15,SPRWOMAN,12,15,SPRKID,22,18 } },
+    { "Exodusters",SCENEDRY, { SPRWAGON,1,16,SPRMAN,16,15,SPRWOMAN,24,15 } },
+    { "Moving North",SCENEDRY, { SPRWAGON,1,16,SPRMAN,16,15,SPRWOMAN,24,15 } },
+    { "Freedom",SCENEDAY, { SPRMAN,3,15,SPRWOMAN,13,15,SPRSUN,21,3 } },
+    { "Fugitive Slave Act",SCENENIGHT, { SPRPAPER,4,10,SPRLANTERN,15,14,SPRSUIT,22,15 } },
+    { "Sharecropping",SCENEDRY, { SPRROWS,1,24,SPRPAPER,4,8,SPRMAN,18,14 } },
+    { "College",SCENEDAY, { SPRBANK,1,15,SPRBOOK,17,8,SPRKID,20,20 } },
+    { "Grown Up",SCENEDAY, { SPRHOUSE,1,14,SPRMAN,17,15,SPRSIGN,22,4 } },
+    { "Mischief",SCENEDAY, { SPRKID,4,20,SPRCHICKEN,13,21,SPRKID,23,16 } },
+    { "A wedding",SCENEDAY, { SPRCHURCH,2,11,SPRSUIT,14,15,SPRWOMAN,22,15,SPRHEART,19,5 } },
+    { "The wedding",SCENEROOM, { SPRSUIT,6,15,SPRWOMAN,15,15,SPRHEART,12,5,SPRFIDDLE,24,18 } },
+    { "A funeral",SCENERAIN, { SPRGRAVE,3,19,SPRSUIT,13,14,SPRWOMAN,21,14 } },
+    { "The will",SCENEROOM, { SPRPAPER,4,8,SPRSUIT,15,13,SPRCHEST,22,20 } },
+    { "Stay the night",SCENENIGHT, { SPRHOUSE,3,14,SPRLANTERN,18,18,SPRHEART,24,6 } },
+    { "A late supper",SCENEROOM, { SPRFIRE,2,16,SPRWOMAN,14,14,SPRMAN,23,14 } },
+    { "Dad wants a job",SCENEDAY, { SPRBARN,2,14,SPRMAN,15,15,SPRPLOW,22,18 } },
+    { "Room for one more",SCENEDAY, { SPRHOUSE,2,14,SPRWOMAN,16,15,SPRMAN,23,15 } },
+    { "The farm is yours",SCENEDAY, { SPRBARN,2,14,SPRMAN,15,15,SPRPAPER,22,7 } },
+    { "Hat in hand",SCENEDAY, { SPRHOUSE,2,14,SPRSUIT,18,16,SPRCOINS,23,6 } },
+    { "The money comes back",SCENEROAD, { SPRWAGON,3,16,SPRMONEY,20,6 } },
+    { "The fence line",SCENERIVER, { SPRFENCE,2,18,SPRMAN,17,14 } },
+    { "Supper for two",SCENEROOM, { SPRMAN,2,14,SPRWOMAN,23,14,SPRBOLT,14,4 } },
+    { "Christmas",SCENESNOW, { SPRPINE,3,12,SPRHOUSE,14,14,SPRFIDDLE,23,4 } },
+    { "What you know",SCENEROOM, { SPRPAPER,4,8,SPRMAN,17,14,SPRMASK,23,5 } },
+    { "It came out",SCENEROOM, { SPRBOTTLE,3,17,SPRMAN,12,12,SPRWOMAN,22,14 } },
+    { "The heirloom",SCENEROOM, { SPRCHEST,3,18,SPRWOMAN,18,14 } },
+    { "Somebody was in",SCENENIGHT, { SPRHOUSE,2,13,SPRBANDIT,18,16 } },
+    { "The new preacher",SCENEDAY, { SPRTENT,1,13,SPRSUIT,18,15 } },
+    { "Running away to sea",SCENERIVER, { SPRKID,4,17,SPRFLATBOAT,14,14 } },
+    { "The brown jug",SCENEDAY, { SPRPIG,3,20,SPRBOTTLE,14,19,SPRKID,23,18 } },
+    { "Not a farmer",SCENEDAY, { SPRKID,5,17,SPRCROW,16,5,SPRCROW,22,12,SPRPAPER,17,20 } },
+    { "The good plate",SCENEROOM, { SPRKID,6,17,SPRCRACK,14,23 } },
+    { "Home for good",SCENEDAY, { SPRHOUSE,2,14,SPRMAN,18,16,SPRCHEST,24,24 } },
+    { "Who's getting",SCENEDAY, { SPRBARN,3,13,SPRMAN,19,15 } },
+    { "The wrong bed",SCENENIGHT, { SPRBED,8,18,SPRBOLT,5,6 } },
+    { "Her mother",SCENEROOM, { SPRWOMAN,5,14,SPRWOMAN,15,13,SPRBOLT,23,4 } },
+    { "A letter you",SCENEROOM, { SPRPAPER,5,9,SPRWOMAN,18,14 } },
+    { "Her cooking",SCENEROOM, { SPRWOMAN,4,14,SPRFIRE,14,20,SPRDOG,22,22 } },
+    { "The old man's pipe",SCENEDAY, { SPRBARN,3,14,SPRFIRE,8,5,SPRMAN,20,15 } },
+    { "Moving in",SCENEDAY, { SPRHOUSE,2,13,SPRWAGON,15,18 } },
+    { "The recipe",SCENEROOM, { SPRBED,2,17,SPRWOMAN,20,14 } },
+    { "Brother against",SCENEDAY, { SPRMAN,5,14,SPRMAN,17,14,SPRBOLT,12,3 } },
+    { "A partner",SCENEROOM, { SPRSUIT,4,14,SPRPAPER,14,7,SPRMAN,21,14 } },
+    { "The hat mill",SCENERIVER, { SPRWHEEL,3,14,SPRHOUSE,14,13 } },
+    { "By the pond",SCENERIVER, { SPRMAN,6,13,SPRWOMAN,14,13,SPRHEART,12,3 } },
+    { "The cousin from",SCENEDUSTY, { SPRHORSE,3,17,SPRMAN,17,14,SPRGUN,23,8 } },
+    { "The letter with no",SCENEROOM, { SPRPAPER,5,9,SPRCARDS,17,17 } },
+    { "The Bible with",SCENEROOM, { SPRBOOK,9,11,SPRLANTERN,23,16 } },
+    { "Not speaking",SCENEDAY, { SPRHOUSE,2,13,SPRCLOUD,14,3,SPRMAN,20,15 } },
+    { "They're building",SCENEDAY, { SPRFENCE,2,17,SPRFENCE,16,17,SPRMAN,12,6 } },
+    { "The duel",SCENEDRY, { SPRMAN,2,15,SPRMAN,23,15,SPRGUN,12,14 } },
+    { "The poison pen",SCENEROOM, { SPRPAPER,3,8,SPRPAPER,13,14,SPRMASK,22,6 } },
+    { "The family picture",SCENEDAY, { SPRMAN,3,15,SPRWOMAN,11,15,SPRKID,19,19,SPRSCREEN,17,3 } },
+    { "Out of the will",SCENEROOM, { SPRPAPER,4,8,SPRCRACK,14,16 } },
+    { "The seance",SCENENIGHT, { SPRORB,11,17,SPRGHOST,12,3,SPRWOMAN,1,15,SPRWOMAN,24,15 } },
+    { "News from the gold",SCENEDRY, { SPRCHEST,9,17,SPRCOINS,12,7 } },
+    { "The snake oil",SCENEROAD, { SPRBOTTLE,4,16,SPRSUIT,14,13,SPRWAGON,19,20 } },
+    { "The other side",SCENERAIN, { SPRSOLDIER,4,14,SPRPAPER,16,8,SPRDOG,20,22 } },
+    { "The telephone",SCENEROOM, { SPRPHONE,5,9,SPRMAN,18,14 } },
+    { "The car",SCENEROAD, { SPRCAR,8,18,SPRDUST,1,20 } },
+    { "The reunion",SCENEDAY, { SPRTENT,1,12,SPRMAN,14,16,SPRWOMAN,20,16,SPRKID,27,20 } },
+    { "The dog",SCENEDAY, { SPRDOG,10,20,SPRHOUSE,17,12 } },
+    { "Who broke the wagon",SCENEDAY, { SPRWAGON,2,18,SPRTREE,18,9,SPRWHEEL,20,3 } },
+    { "Baby",SCENEROOM, { SPRBABY,12,17,SPRHEART,13,7 } },
+    { "School",SCENEDAY, { SPRHOUSE,3,14,SPRBELL,14,4,SPRKID,19,20 } },
+    { "Sick Kid",SCENEROOM, { SPRBED,9,16,SPRBOTTLE,2,19 } },
+    { "death in the family",SCENEDAY, { SPRGRAVE,12,18,SPRTREE,1,13,SPRCROW,22,5 } },
+    { "loss at home",SCENEDAY, { SPRGRAVE,12,18,SPRTREE,1,13,SPRCROW,22,5 } },
+    { "gun in the yard",SCENEDAY, { SPRMAN,3,15,SPRGUN,14,14,SPRHOUSE,19,18 } },
+    { "neighbor needs money",SCENEROAD, { SPRMAN,4,15,SPRCOINS,15,21,SPRHOUSE,19,12 } },
+    { "Your fence",SCENEDAY, { SPRFENCE,0,21,SPRFENCE,12,21,SPRMAN,21,13 } },
+    { "Pick a side",SCENEDAY, { SPRHOUSE,10,8,SPRMAN,1,16,SPRMAN,23,16 } },
+    { "Fire on the hill",SCENENIGHT, { SPRHOUSE,10,17,SPRFIRE,9,9,SPRFIRE,17,9 } },
+    { "Somebody's mad at you",SCENEROAD, { SPRMAN,4,15,SPRBOLT,16,6,SPRSUIT,21,15 } },
+    { "church roof",SCENERAIN, { SPRCHURCH,5,12,SPRMAN,20,16 } },
+    { "paper wants a word",SCENEROOM, { SPRPAPER,4,9,SPRSUIT,15,14,SPRBOOK,20,3 } },
+    { "mayor",SCENEROOM, { SPRSUIT,4,14,SPRPAPER,15,11,SPRBELL,23,8 } },
+    { "Walking Off",SCENEROAD, { SPRMAN,3,15,SPRMAN,13,16,SPRMAN,23,17 } },
+    { "Men with guns",SCENEDAY, { SPRSOLDIER,1,15,SPRSOLDIER,11,16,SPRSOLDIER,21,15 } },
+    { "quartermaster",SCENEDAY, { SPRSOLDIER,2,15,SPRPAPER,13,13,SPRBARN,20,14 } },
+    { "Riders at night",SCENENIGHT, { SPRHORSE,1,18,SPRHORSE,17,16,SPRLANTERN,12,8 } },
+    { "Deserters",SCENEDAY, { SPRSOLDIER,3,15,SPRSOLDIER,19,15,SCENEGOOD+GOODCORN,11,17 } },
+    { "militia",SCENEDAY, { SPRTENT,1,14,SPRSOLDIER,20,15 } },
+    { "wagon and a flag",SCENEDAY, { SPRFLAG,1,9,SPRWAGON,14,17 } },
+    { "Visitors at the crossing",SCENEDAY, { SPRTREE,1,11,SPRMAN,13,15,SPRWOMAN,22,15 } },
+    { "Rebellion",SCENEDAY, { SPRFLAG,2,9,SPRSOLDIER,13,15,SPRSOLDIER,22,15 } },
+    { "Invasion",SCENEDAY, { SPRFLAG,2,9,SPRSOLDIER,13,15,SPRSOLDIER,22,15 } },
+    { "Wounded Knee",SCENESNOW, { SPRGRAVE,4,19,SPRGRAVE,20,19,SPRFLAKE,13,5 } },
+    { "Emancipation",SCENEDAY, { SPRPAPER,3,8,SPRMAN,13,15,SPRWOMAN,22,15 } },
+    { "Trail of Tears",SCENESNOW, { SPRMAN,1,15,SPRWOMAN,10,15,SPRKID,19,18,SPRPINE,25,13 } },
+    { "Indian Removal",SCENEDAY, { SPRPAPER,3,8,SPRSOLDIER,20,15 } },
+    { "Slave Trade",SCENENIGHT, { SPRPAPER,4,10,SPRLANTERN,15,14 } },
+    { "Slave Power",SCENEDAY, { SPRCAPITOL,9,12,SPRBOLT,1,5,SPRBOLT,26,5 } },
+    { "Embargo",SCENERIVER, { SPRSTEAMBOAT,1,14,SPRSIGN,21,5 } },
+    { "Raid",SCENENIGHT, { SPRHORSE,1,18,SPRHORSE,17,16,SPRFIRE,13,9 } },
+    { "Federal Reserve",SCENEDAY, { SPRBANK,3,14,SPRCOINS,19,21 } },
+    { "Income Tax",SCENEROAD, { SPRSUIT,4,15,SPRPAPER,15,13,SPRCOINS,23,21 } },
+    { "Peace in Europe",SCENEDAY, { SPRFLAG,2,9,SPRSOLDIER,14,15,SPRHEART,24,7 } },
+    { "Bleeding Kansas",SCENEDRY, { SPRMAN,2,15,SPRBOOM,10,5,SPRMAN,22,15 } },
+    { "Border Fight",SCENEDAY, { SPRMAN,2,15,SPRSIGN,11,13,SPRMAN,22,15 } },
+    { "Treaty",SCENEROOM, { SPRSUIT,2,14,SPRPAPER,12,9,SPRSUIT,22,14 } },
+    { "Compromise",SCENEROOM, { SPRSUIT,2,14,SPRPAPER,12,9,SPRSUIT,22,14 } },
+    { "settlement",SCENEROOM, { SPRSUIT,2,14,SPRPAPER,12,9,SPRSUIT,22,14 } },
+    { "Pact",SCENEROOM, { SPRSUIT,2,14,SPRPAPER,12,9,SPRSUIT,22,14 } },
+    { "Nebraska Act",SCENEROOM, { SPRSUIT,2,14,SPRPAPER,12,9,SPRSUIT,22,14 } },
+    { "Secession",SCENEDAY, { SPRFLAG,1,9,SPRCRACK,16,24,SPRCAPITOL,15,11 } },
+    { "Peaceful Split",SCENEDAY, { SPRFLAG,1,9,SPRSUIT,14,15,SPRSUIT,23,15 } },
+    { "vote",SCENEROAD, { SPRPAPER,3,8,SPRMAN,13,15,SPRWOMAN,22,15 } },
+    { "Nitrogen Fertilizer",SCENEDAY, { SPRSHOP,2,19,SPRROWS,16,24 } },
+    { "Peanut Butter",SCENEROOM, { SCENEGOOD+GOODPEANUTS,3,18,SCENEGOOD+GOODPEANUTS,19,18,SPRBOTTLE,13,10 } },
+    { "War",SCENEDAY, { SPRSOLDIER,1,15,SPRSOLDIER,21,15,SPRBOOM,10,6 } },
+    { "Purchase",SCENEROOM, { SPRPAPER,4,9,SPRSUIT,14,14,SPRMONEY,23,18 } },
+    { "Election",SCENEDAY, { SPRCAPITOL,9,12,SPRFLAG,0,2 } },
+    { "Gold",SCENEDRY, { SPRMAN,3,15,SPRCOINS,14,21 } },
+    { "Tariff",SCENERIVER, { SPRSTEAMBOAT,8,14,SPRSIGN,1,3 } },
+    { "Women Vote",SCENEROAD, { SPRWOMAN,2,15,SPRWOMAN,12,15,SPRPICKET,22,8 } },
+    { "Prohibition",SCENEROOM, { SPRBOTTLE,5,12,SPRSIGN,15,10 } },
+    { "Jury duty",SCENEROOM, { SPRMAN,2,15,SPRPAPER,13,9,SPRSUIT,22,14 } },
+    { "The locked barn",SCENENIGHT, { SPRBARN,8,12,SPRLANTERN,2,18 } },
+    { "Something in the corn",SCENENIGHT, { SPRROWS,2,24,SPRROWS,17,24,SPRDOG,9,14 } },
+    { "A thing with a name",SCENEDAY, { SPRMAN,3,15,SPRCHEST,17,19 } },
+    { "What people say",SCENEROOM, { SPRWOMAN,1,14,SPRMAN,12,14,SPRSUIT,22,14 } },
+    { "On the fence",SCENEDAY, { SPRFENCE,2,20,SPRMAN,12,11 } },
+    { "A club",SCENEROOM, { SPRMAN,1,14,SPRFLAG,11,5,SPRSUIT,22,14 } },
+    { "The bell is gone",SCENENIGHT, { SPRCHURCH,2,6,SPRBELL,18,18,SPRBANDIT,23,15 } },
+    { "The county seat",SCENEDAY, { SPRCAPITOL,2,12,SPRWAGON,19,18 } },
+    { "The ball game",SCENEDAY, { SPRMAN,3,15,SPRPICKET,12,20,SPRSUIT,22,15 } },
+    { "A town is dying",SCENEDUSTY, { SPRHOUSE,2,12,SPRSIGN,20,15 } },
+    { "A road to the next",SCENEROAD, { SPRWAGON,3,16,SPRMAN,21,15 } },
+    { "Fire in town",SCENENIGHT, { SPRHOUSE,1,11,SPRFIRE,4,6,SPRMAN,21,15 } },
+    { "A shop went broke",SCENEDAY, { SPRSHOP,2,10,SPRMAN,21,15 } },
+    { "Somebody from church",SCENEDAY, { SPRCHURCH,2,7,SPRSUIT,20,15 } },
+    { "A song at the store",SCENEROOM, { SPRFIDDLE,4,14,SPRMAN,12,15,SPRWOMAN,22,15 } },
+    { "A town holiday",SCENEDAY, { SPRFLAG,1,6,SPRMAN,9,15,SPRKID,18,18,SPRWOMAN,24,15 } },
+    { "Behind the tavern",SCENENIGHT, { SPRMAN,5,15,SPRBOOM,13,10,SPRBANDIT,20,15 } },
+    { "The empty town",SCENEDUSTY, { SPRHOUSE,2,12,SPRGHOST,20,13 } },
+    { "Where it lives",SCENENIGHT, { SPRPINE,1,8,SPRMASK,12,12,SPRMAN,23,15 } },
+    { "Down the river",SCENEDAY, { SPRFLATBOAT,3,16,SPRMAN,22,15 } },
+    { "In the woods",SCENEDAY, { SPRPINE,1,8,SPRPINE,10,10,SPRMAN,22,15 } },
+    { "On the road",SCENEROAD, { SPRWAGON,2,16,SPRHORSE,17,17 } },
+    { "A town you don't know",SCENEDAY, { SPRSIGN,2,14,SPRSHOP,10,11,SPRWOMAN,25,15 } },
+    { "You sat down in the",SCENEDRY, { SPRMAN,10,16,SPRCROW,2,18,SPRCROW,24,18 } },
+    { "You had an idea",SCENENIGHT, { SPRBARN,2,10,SPRLANTERN,22,16 } },
+    { "The newspaper came",SCENEROOM, { SPRPAPER,4,14,SPRSUIT,20,15 } },
+    { "Somebody's still here",SCENENIGHT, { SPRHOUSE,2,12,SPRGHOST,19,13 } },
+    { "Somebody has a plan",SCENENIGHT, { SPRBANDIT,3,15,SPRLANTERN,14,18,SPRMAN,22,15 } },
+    { "A wagon full of",SCENEROAD, { SPRWAGON,2,16,SPRCROW,17,12,SPRMAN,23,15 } },
+    { "The door under",SCENENIGHT, { SPRROCKS,3,18,SPRLANTERN,14,16,SPRMAN,21,15 } },
+    { "Somebody's secret",SCENEDAY, { SPRHORSE,2,17,SPRMAN,20,15 } },
+    { "The hissing jug",SCENEROOM, { SPRBOTTLE,13,12,SPRBOOM,12,3 } },
+    { "A letter about gas",SCENEROOM, { SPRPAPER,4,9,SPRSUIT,18,14 } },
+    { "The steel bottle",SCENENIGHT, { SPRBOTTLE,5,16,SPRMAN,17,15 } },
+    { "The propane car",SCENEROAD, { SPRCAR,8,18,SPRBOTTLE,1,17 } },
+    { "The oil company",SCENEDAY, { SPRSUIT,3,15,SPRCAR,14,18 } }
+};
+/* anything that isn't in the table is something Congress did */
+const struct scene scene_other={ "",SCENEDAY, { SPRCAPITOL,9,13,SPRFLAG,0,3 } };
+/* End comma spacing override */
+
+unsigned int sprite_color(char dot) {
+    switch (dot) {
+        case 'K': { return COLRGB(34,30,40); }
+        case 'W': { return COLRGB(240,240,236); }
+        case 'G': { return COLRGB(168,168,176); }
+        case 'g': { return COLRGB(98,98,108); }
+        case 'R': { return COLRGB(200,48,44); }
+        case 'r': { return COLRGB(206,110,116); }
+        case 'P': { return COLRGB(244,160,164); }
+        case 'O': { return COLRGB(240,136,36); }
+        case 'Y': { return COLRGB(250,220,80); }
+        case 'D': { return COLRGB(222,170,50); }
+        case 'L': { return COLRGB(76,156,66); }
+        case 'l': { return COLRGB(40,96,50); }
+        case 'C': { return COLRGB(140,200,240); }
+        case 'B': { return COLRGB(56,104,190); }
+        case 'b': { return COLRGB(40,62,124); }
+        case 'M': { return COLRGB(138,76,150); }
+        case 'N': { return COLRGB(158,104,60); }
+        case 'n': { return COLRGB(98,62,38); }
+        case 'T': { return COLRGB(222,194,146); }
+        case 'S': { return COLRGB(248,212,182); }
+        case 'o': { return COLRGB(166,124,80); }
+    }
+    return BLACK;
+}
+
+/* the graphs give every good its own color, but in a picture a potato looks like a potato */
+unsigned int good_paint(int good) {
+    switch (good) {
+        case GOODCORN: case GOODWHEAT: { return COLRGB(240,200,70); }
+        case GOODPOTATOES: case GOODPEANUTS: { return COLRGB(186,136,84); }
+        case GOODTOMATOES: { return COLRGB(206,50,42); }
+        case GOODCOTTON: { return COLRGB(244,244,240); }
+        case GOODPUMPKINS: { return COLRGB(232,120,30); }
+        case GOODTOBACCO: { return COLRGB(76,136,60); }
+        case GOODFISH: { return COLRGB(150,176,196); }
+        case GOODTIMBER: case GOODFURNITURE: case GOODCIGARS: { return COLRGB(140,90,52); }
+        case GOODCOAL: { return COLRGB(44,42,50); }
+        case GOODCLOTHES: { return COLRGB(74,104,170); }
+        case GOODBREAD: case GOODPIE: case GOODWHISKEY: { return COLRGB(206,146,70); }
+    }
+    return COLRGB(120,124,136);
+}
+
+void draw_sprite(int sprite,int x,int y,int scale) {
+    int i,j;
+    if (sprite>=SCENEGOOD) { draw_icon_as(sprite-SCENEGOOD,x,y,scale,0,good_paint(sprite-SCENEGOOD));return; }
+    for (i=0;i<SPRITEROWS&&sprite_rows[sprite][i]!=NULL;i++) {
+        for (j=0;sprite_rows[sprite][i][j]!='\0';j++) {
+            if (sprite_rows[sprite][i][j]!='.') { gfx_rect_fill(x+j*scale,y+i*scale,scale,scale,sprite_color(sprite_rows[sprite][i][j])); }
+        }
+    }
+}
+
+/* the sky, the ground and whatever's falling. Everything stands on about row 20 to 27 */
+void scene_back(int back,int x,int y,int scale) {
+    const unsigned int skies[10]={ COLRGB(132,190,232),COLRGB(240,206,140),COLRGB(176,192,210),COLRGB(108,122,142),COLRGB(132,190,232),COLRGB(206,178,134),COLRGB(26,30,66),COLRGB(150,200,232),COLRGB(150,200,232),COLRGB(196,154,104) };
+    const unsigned int grounds[10]={ COLRGB(92,168,76),COLRGB(190,146,86),COLRGB(236,240,246),COLRGB(82,120,66),COLRGB(48,104,176),COLRGB(142,102,66),COLRGB(36,62,48),COLRGB(178,148,104),COLRGB(140,160,90),COLRGB(140,102,64) };
+    int n;
+    gfx_rect_fill(x,y,SCENESIZE*scale,20*scale,skies[back]);
+    gfx_rect_fill(x,y+20*scale,SCENESIZE*scale,12*scale,grounds[back]);
+    if (back==SCENERAIN) { for (n=0;n<16;n++) { gfx_rect_fill(x+(n*7%31)*scale,y+(3+n*5%25)*scale,scale,2*scale,COLRGB(150,184,226)); } }
+    if (back==SCENESNOW) { for (n=0;n<16;n++) { gfx_rect_fill(x+(n*7%31)*scale,y+(n*5%20)*scale,scale,scale,WHITE); } }
+    if (back==SCENENIGHT) { gfx_rect_fill(x+25*scale,y+3*scale,4*scale,4*scale,COLRGB(236,232,200));for (n=0;n<9;n++) { gfx_rect_fill(x+(n*11%30)*scale,y+(n*5%14)*scale,scale,scale,WHITE); } }
+    if (back==SCENERIVER) { for (n=0;n<9;n++) { gfx_rect_fill(x+(n*11%28)*scale,y+(22+n*4%10)*scale,3*scale,scale,COLRGB(120,170,226)); } }
+    if (back==SCENERAILS) {
+        for (n=0;n<8;n++) { gfx_rect_fill(x+(n*4+1)*scale,y+27*scale,2*scale,2*scale,COLRGB(98,62,38)); }
+        gfx_rect_fill(x,y+27*scale,SCENESIZE*scale,scale,COLRGB(98,98,108));
+    }
+}
+
+/* 1 if name has part in it */
+int name_has(const char* name,const char* part) {
+    int n;
+    for (;*name;name++) {
+        for (n=0;part[n]&&name[n]==part[n];n++) { }
+        if (!part[n]) { return 1; }
+    }
+    return 0;
+}
+
+const struct scene* find_scene(const char* name) {
+    int n;
+    for (n=0;n<SCENECOUNT;n++) { if (name_has(name,scene_table[n].name)) { return &scene_table[n]; } }
+    return &scene_other;
+}
+
+/* the picture for an event, SCENESIZE*scale dots wide and high. Things that go past the edge get their edge covered by whoever draws the frame */
+void draw_scene(const char* name,int x,int y,int scale) {
+    const struct scene *scene=find_scene(name);
+    int n;
+    scene_back(scene->back,x,y,scale);
+    for (n=0;n<SCENETHINGS;n++) {
+        if (scene->things[n*3]!=SPRNONE) { draw_sprite(scene->things[n*3],x+scene->things[n*3+1]*scale,y+scene->things[n*3+2]*scale,scale); }
+    }
+}
+
+/* ═══ everything that can happen ════════════════════════════════════════ */
+
+/* event choices can be long, so these buttons go most of the way across */
+void event_buttons(const char** options,int option_count,int y) {
+    int n;
+    for (n=0;n<option_count;n++) { add_button(UILEFT,y+10+n*UIROW,SCREENW-2*UILEFT-120,UIBUTTONH,(char*)options[n],n+1,0,0); }
+    ui_hint(ui_step==0?"Pick an answer and the harvest goes on. The tabs let you check your farm first.":"Pick an answer. The tabs let you check your farm first.");
+}
 
 void gui_event(const struct event_info* event,const char* text,const char** options,int option_count) {
     int n,text_bottom,top=UITOP;
@@ -215,9 +1797,7 @@ void gui_event(const struct event_info* event,const char* text,const char** opti
         for (n=0;n<14;n++) { gfx_hline(SCREENW-UILEFT-122,SCREENW-UILEFT-108+n-4,top+50-n,WHITE); }
         gfx_draw_raw(SCREENW-UILEFT-138-8*(int)my_strlen(event_speech),top+35,event_speech,BLACK);
         text_bottom=gfx_draw_wrapped(UILEFT,top+72,76,text,WHITE);
-        if (text_bottom<top+100) { text_bottom=top+100; }
-        for (n=0;n<option_count;n++) { add_button(UILEFT,text_bottom+10+n*UIROW,SCREENW-2*UILEFT-120,UIBUTTONH,(char*)options[n],n+1,0,0); }
-        ui_hint("Choose an answer to continue the harvest. The tabs let you check your farm first.");
+        event_buttons(options,option_count,bigger(text_bottom,top+100));
         return;
     }
     if (!event_portrait(SCREENW-UILEFT-100,top)) {
@@ -238,10 +1818,7 @@ void gui_event(const struct event_info* event,const char* text,const char** opti
     if (scene_now!=NULL) { gfx_draw_string(UILEFT,top,event->name,event->color);text_bottom+=18; }
     if (event_before[0]) { text_bottom=gfx_draw_wrapped(UILEFT,text_bottom,76,event_before,GRAY)+10; }
     text_bottom=gfx_draw_wrapped(UILEFT,text_bottom,76,text,WHITE);
-    if (text_bottom<top+100) { text_bottom=top+100; }
-    /* event choices can be long, so these buttons go most of the way across */
-    for (n=0;n<option_count;n++) { add_button(UILEFT,text_bottom+10+n*UIROW,SCREENW-2*UILEFT-120,UIBUTTONH,(char*)options[n],n+1,0,0); }
-    ui_hint("Choose an answer to continue the harvest. The tabs let you check your farm first.");
+    event_buttons(options,option_count,bigger(text_bottom,top+100));
 }
 
 /* shows the event in the terminal and GUI. Returns which option they picked */
@@ -263,15 +1840,8 @@ int turn_open(int kind) { return watching||(!turn_events&&(kind==turn_kind||rand
 
 int show_event(const struct event_info* event,const char* text,const char** options,int option_count,int* ans) {
     char prompt[300];
-    int n;
-
     if (option_count>1) { outcome_show(ans); }
-    prompt[0]='\0';
-    for (n=0;n<option_count;n++) {
-        if (n>0) { text_add(prompt,", "); }
-        text_add_int(prompt,n+1);text_add(prompt,"-");text_add(prompt,tr(options[n]));
-    }
-    text_add(prompt,". ");text_add(prompt,tr("What do"));text_add(prompt,": ");
+    options_prompt(prompt,options,option_count);
 
     say("\n*** ");say(event->name);say(" ***\n");
     if (event_before[0]) { say(event_before);say("\n"); }
@@ -292,18 +1862,7 @@ int show_event(const struct event_info* event,const char* text,const char** opti
     }
     if (option_count>1) { turn_events++; }
     gui_event(event,text,options,option_count);
-    say(prompt);
-    *ans=0;
-
-    while (*ans==0) {
-        ui_wait(ans);
-        if (*ans>option_count||*ans<0) {
-            feedback_update("Num too large.\n");
-            *ans=0;
-            say(prompt);
-        }
-    }
-    free_buttons();
+    wait_for_pick(prompt,option_count,ans);
     /* "Loan Offer: Take the loan" so the History has what you picked */
     if (option_count>1) {
         prompt[0]='\0';
@@ -1082,7 +2641,7 @@ void event_traveling_salesman(struct game* game,const struct event_info* event,i
     int item=0,tries,price;
     for (tries=0;tries<20;tries++) {
         item=rand_range(0,ITEMCOUNT-1);
-        if (game->items.in_stock[item]||!item_ready(&game->items,game->crops,game->farms,item)) { continue; }
+        if (game->items.in_stock[item]||!item_ready(game->crops,game->farms,item)) { continue; }
         if (!items_table[item].per_farm&&game->items.owned[item]) { continue; }
         if (items_table[item].per_farm&&farms_without(game->farms,item)==0) { continue; }
         break;
